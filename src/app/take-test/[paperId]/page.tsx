@@ -54,6 +54,12 @@ import { getPyqQuestionCanonicalPath } from "@/lib/question-seo";
 import { resolvePaperId, getPaperSlug } from "@/lib/paper-slugs";
 import { isPaperTranslatorAllowed } from "@/lib/paper-pdf-store";
 import { promptGuestLoginGate } from "@/components/GuestSessionGateModal";
+import SscZoneLoader from "@/components/SscZoneLoader";
+import {
+  resolveExamTimerRule,
+  type ExamTimerPolicyConfig,
+  type ExamMarkingPolicyConfig,
+} from "@/lib/mobile-app-config";
 
 const OPTIONS = ["A", "B", "C", "D"] as const;
 type Option = (typeof OPTIONS)[number];
@@ -86,7 +92,8 @@ function splitBilingualText(text: string): { english: string; hindi: string; isB
   }
 
   const firstHi = text.search(devanagariRegex);
-  const prefix = text.substring(0, firstHi).trim();
+  const rawPrefix = text.substring(0, firstHi);
+  const prefix = rawPrefix.trim();
 
   // If prefix is very short (< 15 chars or < 3 words) and doesn't end in sentence punctuation,
   // it is just a Hindi question starting with an acronym (e.g. "CPU का मुख्य कार्य क्या है?", "MS Word में...")
@@ -95,11 +102,35 @@ function splitBilingualText(text: string): { english: string; hindi: string; isB
     return { english: text.trim(), hindi: text.trim(), isBilingual: false };
   }
 
+  // Prefer an explicit blank-line boundary before the Hindi block. This keeps list items
+  // and math expressions on the English side instead of dragging them into the Hindi text.
+  const lastBlank = rawPrefix.lastIndexOf("\n\n");
+  if (lastBlank !== -1) {
+    const afterBlank = rawPrefix.substring(lastBlank + 2).trim();
+    const looksLikeEnglishTail =
+      /[A-Za-z]{3,}/.test(afterBlank) ||
+      /[?!.]/.test(afterBlank) ||
+      /^[A-Za-z]{1,3}\s*:$/.test(afterBlank);
+    if (afterBlank.length <= 40 && !looksLikeEnglishTail) {
+      const en = text.substring(0, lastBlank).trim();
+      const hi = text.substring(lastBlank).trim();
+      if (hi.length > 0 && en.length > 0) {
+        return { english: en, hindi: hi, isBilingual: true };
+      }
+    }
+  }
+
   // Look for sentence-ending punctuation (? or .\s or .\n or :) right before firstHi
   const m = prefix.match(/(\?|\.\s|\.\n|\:\s*)\s*(["'\w\s\d\+\-\=\/\^\{\}\(\)\[\]]{0,60})$/);
   if (m && m.index !== undefined) {
     const isDecimal = m[1].startsWith(".") && m.index > 0 && /\d/.test(prefix[m.index - 1]);
-    if (!isDecimal) {
+    // A colon split is only trustworthy when the Hindi side starts with Devanagari
+    // or a short acronym/code. If a full English phrase follows the colon, the colon
+    // belongs to the English question (e.g. "... does not satisfy: Sum of digits ...").
+    const hiHead = m[1].startsWith(":") ? prefix.substring(m.index + m[1].length).trim() : "";
+    const hiHeadWords = hiHead ? hiHead.split(/\s+/).filter(Boolean).length : 0;
+    const colonLooksEnglish = hiHeadWords >= 2 && /[a-z]{2,}/.test(hiHead);
+    if (!isDecimal && !colonLooksEnglish) {
       const punctPos = m.index + m[1].length;
       const en = text.substring(0, punctPos).trim();
       const hi = text.substring(punctPos).trim();
@@ -186,10 +217,15 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
     isTranslationsDone: false,
   });
 
-  // Timer Mode: Composite (SSC CGL 60-Min Server Clock) vs Sectional (15 Min / Section with auto-switch)
-  const [timerMode, setTimerMode] = useState<"composite" | "sectional">("composite");
+  // Timer Mode: Composite (Full Duration) vs Sectional (Per Section Locked)
+  const [timerMode, setTimerMode] = useState<"composite" | "sectional">("sectional");
+  const [adminDefaultTimerMode, setAdminDefaultTimerMode] = useState<"composite" | "sectional">("sectional");
+  const [allowStudentSwitch, setAllowStudentSwitch] = useState(true);
+  const [sectionMinutes, setSectionMinutes] = useState(15);
+  const [compositeDurationMinutes, setCompositeDurationMinutes] = useState(60);
   const [sectionTimeLeft, setSectionTimeLeft] = useState(900); // 15 mins default
   const [showSectionSwitchModal, setShowSectionSwitchModal] = useState(false);
+  const [showSectionSubmitConfirm, setShowSectionSubmitConfirm] = useState(false);
   const [switchCountdown, setSwitchCountdown] = useState(5);
 
   // Mobile Drawer State
@@ -223,8 +259,9 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
   const [visited, setVisited] = useState<Record<number, boolean>>({ 0: true });
   const [currentSectionId, setCurrentSectionId] = useState(1);
 
-  // Timer
+  // Timer & Remote Marking Policy
   const [timeLeft, setTimeLeft] = useState(3600); // default 60 mins
+  const [markingPolicy, setMarkingPolicy] = useState<ExamMarkingPolicyConfig | null>(null);
 
   const attemptIdRef = useRef<number | string | null>(null);
   const userRef = useRef<any>(null);
@@ -293,10 +330,11 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
       }
 
       try {
-        const [paperRes, questionsRes, settingsRes] = await Promise.all([
-          supabase.from("previous_papers").select("*, exams(title)").eq("id", resolvedId).maybeSingle(),
+        const [paperRes, questionsRes, settingsRes, appConfigRes] = await Promise.all([
+          supabase.from("previous_papers").select("*, exams(title, slug)").eq("id", resolvedId).maybeSingle(),
           fetch(`/api/papers/questions?paperId=${resolvedId}&t=${Date.now()}`).then((r) => r.json()).catch(() => ({ questions: [] })),
-          fetch(`/api/papers/settings?t=${Date.now()}`).then((r) => r.json()).catch(() => ({}))
+          fetch(`/api/papers/settings?t=${Date.now()}`).then((r) => r.json()).catch(() => ({})),
+          fetch(`/api/app-config?t=${Date.now()}`).then((r) => r.json()).catch(() => null),
         ]);
 
         if (!isMounted) return;
@@ -323,7 +361,28 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
           setPaper(fullPaper);
           const qs = questionsRes.questions ?? questionsRes.data ?? [];
           setQuestions(qs);
-          setTimeLeft((paperRes.data.duration_minutes || 60) * 60);
+
+          const policy: ExamTimerPolicyConfig | null = appConfigRes?.examTimerPolicy || null;
+          setMarkingPolicy(appConfigRes?.examMarkingPolicy || null);
+          const examIdentifier =
+            paperRes.data?.exams?.slug ||
+            paperRes.data?.exams?.title ||
+            paperRes.data?.title ||
+            "";
+          const rule = resolveExamTimerRule(policy, examIdentifier);
+          const compMins =
+            rule.compositeMinutes && rule.compositeMinutes > 0
+              ? rule.compositeMinutes
+              : paperRes.data.duration_minutes || 60;
+          const secMins = rule.sectionMinutes || 15;
+
+          setAdminDefaultTimerMode(rule.defaultTimerMode);
+          setTimerMode(rule.defaultTimerMode);
+          setAllowStudentSwitch(rule.allowStudentSwitch);
+          setSectionMinutes(secMins);
+          setCompositeDurationMinutes(compMins);
+          setTimeLeft(compMins * 60);
+          setSectionTimeLeft(secMins * 60);
 
           // Default initial language mode is always English; users can switch via top bar option
           setLanguageMode("english");
@@ -352,14 +411,15 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
     return count >= 3;
   }, [questions]);
 
-  // 4. Sections Definition (Standard SSC CGL 4-Section Split)
+  // 4. Sections Definition (Standard SSC 4-Section Split with Admin Policy Timing)
   const sections: SectionDef[] = useMemo(() => {
     const total = questions.length || 100;
-    const durMins = paper?.duration_minutes || 60;
-    const s1Mins = Math.round(durMins * 0.25);
-    const s2Mins = Math.round(durMins * (10 / 60));
-    const s3Mins = Math.round(durMins * (20 / 60));
-    const s4Mins = Math.max(5, durMins - (s1Mins + s2Mins + s3Mins));
+    const durMins = compositeDurationMinutes || paper?.duration_minutes || 60;
+    const isSecMode = timerMode === "sectional";
+    const s1Mins = isSecMode ? sectionMinutes : Math.round(durMins * 0.25);
+    const s2Mins = isSecMode ? sectionMinutes : Math.round(durMins * (10 / 60));
+    const s3Mins = isSecMode ? sectionMinutes : Math.round(durMins * (20 / 60));
+    const s4Mins = isSecMode ? sectionMinutes : Math.max(5, durMins - (s1Mins + s2Mins + s3Mins));
 
     if (total === 100) {
       return [
@@ -449,7 +509,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
         },
       ];
     }
-  }, [questions.length, paper?.duration_minutes]);
+  }, [questions.length, paper?.duration_minutes, compositeDurationMinutes, timerMode, sectionMinutes]);
 
   // Helper to find question's section
   const getQuestionSection = (idx: number) => {
@@ -468,6 +528,27 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
   // 5. Dual Countdown Timer Hook (Composite vs Sectional)
   useEffect(() => {
     if (!started || finished || submitting) return;
+
+    if (timerMode === "sectional") {
+      if (showSectionSwitchModal || showSectionSubmitConfirm) return;
+      if (sectionTimeLeft <= 0) {
+        handleSectionTimeExpired();
+        return;
+      }
+      const timer = setInterval(() => {
+        setTimeLeft(prev => Math.max(0, prev - 1));
+        setSectionTimeLeft(prevSec => {
+          if (prevSec <= 1) {
+            clearInterval(timer);
+            handleSectionTimeExpired();
+            return 0;
+          }
+          return prevSec - 1;
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+
     if (timeLeft <= 0) {
       void handleSubmitTest();
       return;
@@ -482,28 +563,18 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
         }
         return prev - 1;
       });
-
-      // If Strict Sectional Timer is active and not currently in auto-switch dialog
-      if (timerMode === "sectional" && !showSectionSwitchModal) {
-        setSectionTimeLeft(prevSec => {
-          if (prevSec <= 1) {
-            handleSectionTimeExpired();
-            return 0;
-          }
-          return prevSec - 1;
-        });
-      }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [started, finished, submitting, timeLeft, timerMode, showSectionSwitchModal, currentSectionId]);
+  }, [started, finished, submitting, timeLeft, sectionTimeLeft, timerMode, showSectionSwitchModal, showSectionSubmitConfirm, currentSectionId]);
 
   function handleSectionTimeExpired() {
+    setShowSectionSubmitConfirm(false);
     if (currentSectionId < sections.length) {
       setSwitchCountdown(5);
       setShowSectionSwitchModal(true);
     } else {
-      // Last section (English) finished -> auto-submit full test and show result!
+      // Last section finished -> auto-submit full test and show result!
       void handleSubmitTest();
     }
   }
@@ -526,13 +597,15 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
 
   function proceedToNextSection() {
     setShowSectionSwitchModal(false);
+    setShowSectionSubmitConfirm(false);
     const nextSecId = currentSectionId + 1;
     const nextSec = sections.find(s => s.id === nextSecId);
     if (nextSec) {
+      const nextMins = sectionMinutes || nextSec.recommendedMinutes || 15;
       setCurrentSectionId(nextSec.id);
       setCurrentIndex(nextSec.startIdx);
-      setSectionTimeLeft((nextSec.recommendedMinutes || 15) * 60);
-      toast.success(`Section ${nextSec.id}: ${nextSec.shortName} started! (${nextSec.recommendedMinutes || 15} Mins)`);
+      setSectionTimeLeft(nextMins * 60);
+      toast.success(`Section ${nextSec.id}: ${nextSec.shortName} started! (${nextMins} Mins)`);
     } else {
       void handleSubmitTest();
     }
@@ -794,8 +867,12 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
     }
 
     if (timerMode === "sectional") {
-      const firstSecTime = (sections[0]?.recommendedMinutes || 15) * 60;
+      const firstSecTime = (sectionMinutes || sections[0]?.recommendedMinutes || 15) * 60;
+      setCurrentSectionId(1);
+      setCurrentIndex(0);
       setSectionTimeLeft(firstSecTime);
+    } else {
+      setTimeLeft((compositeDurationMinutes || paper?.duration_minutes || 60) * 60);
     }
 
     setStarted(true);
@@ -809,9 +886,11 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
       getMarkingScheme({
         paperTitle: paper?.title,
         examTitle: paper?.exams?.title,
+        examSlug: paper?.exams?.slug,
         questionCount: questions.length,
+        markingPolicy,
       }),
-    [paper, questions.length]
+    [paper, questions.length, markingPolicy]
   );
 
   // 7. Submit Exam & Calculate Official Score (Server-Side Grading)
@@ -850,6 +929,10 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
 
         // Also persist attempt into user attempts store for guaranteed dashboard history
         try {
+          const totalAllocSecs =
+            timerMode === "sectional"
+              ? sectionMinutes * sections.length * 60
+              : (compositeDurationMinutes || paper?.duration_minutes || 60) * 60;
           saveUserAttempt({
             type: "mock_test",
             title: paper?.title || `SSC CBT Shift Paper #${paperId}`,
@@ -862,7 +945,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
             score: data.score || 0,
             maxScore: data.maxMarks || (questions.length * 2),
             accuracy: parseFloat(data.accuracy) || 0,
-            timeSpentSeconds: 3600,
+            timeSpentSeconds: Math.max(1, totalAllocSecs - timeLeft),
           });
         } catch {}
       }
@@ -882,6 +965,18 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
   }
 
   function handleSaveAndNext() {
+    if (timerMode === "sectional") {
+      const activeSec = getQuestionSection(currentIndex);
+      if (currentIndex < activeSec.endIdx) {
+        setCurrentIndex(currentIndex + 1);
+      } else if (currentSectionId < sections.length) {
+        setShowSectionSubmitConfirm(true);
+      } else {
+        setShowSubmitModal(true);
+      }
+      return;
+    }
+
     if (currentIndex < questions.length - 1) {
       setCurrentIndex(currentIndex + 1);
     } else {
@@ -904,6 +999,18 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
     if (q) {
       setMarkedForReview(prev => ({ ...prev, [q.id]: true }));
     }
+    if (timerMode === "sectional") {
+      const activeSec = getQuestionSection(currentIndex);
+      if (currentIndex < activeSec.endIdx) {
+        setCurrentIndex(currentIndex + 1);
+      } else if (currentSectionId < sections.length) {
+        setShowSectionSubmitConfirm(true);
+      } else {
+        setShowSubmitModal(true);
+      }
+      return;
+    }
+
     if (currentIndex < questions.length - 1) {
       setCurrentIndex(currentIndex + 1);
     } else {
@@ -912,7 +1019,8 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
   }
 
   function handlePrevious() {
-    if (currentIndex > 0) {
+    const minIdx = timerMode === "sectional" ? getQuestionSection(currentIndex).startIdx : 0;
+    if (currentIndex > minIdx) {
       setCurrentIndex(currentIndex - 1);
     }
   }
@@ -1157,13 +1265,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
 
   // Loading state
   if (loading) {
-    return (
-      <div className="h-screen w-full flex flex-col items-center justify-center bg-slate-900 text-white p-4">
-        <div className="h-12 w-12 rounded-full border-4 border-blue-500 border-t-transparent animate-spin mb-4" />
-        <h2 className="text-lg font-bold">Loading SSC Zone CBT Practice...</h2>
-        <p className="text-xs text-slate-400 mt-1">Loading shift paper, sectional categories, and bilingual questions</p>
-      </div>
-    );
+    return <SscZoneLoader variant="dark" label="Loading..." />;
   }
 
   // Error state
@@ -1270,10 +1372,12 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200">
-                    100 Questions • 200 Marks
+                    {questions.length || 100} Questions • {(questions.length || 100) * markingScheme.positive} Marks
                   </span>
                   <span className="text-xs font-black text-blue-700 bg-blue-50 px-3 py-1 rounded-lg border border-blue-200">
-                    Duration: {paper.duration_minutes || 60} Minutes
+                    {timerMode === "sectional"
+                      ? `${sectionMinutes}m × ${sections.length} Sections (Locked)`
+                      : `Duration: ${compositeDurationMinutes} Minutes`}
                   </span>
                 </div>
               </div>
@@ -1290,8 +1394,8 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                     </div>
                     <span className="text-[11px] font-bold text-blue-800 bg-blue-100/90 px-2.5 py-0.5 rounded-full border border-blue-200">
                       {timerMode === "composite"
-                        ? `Total Time: ${paper.duration_minutes || 60} Mins (Composite Server Clock)`
-                        : "Strict Sectional Timer: 15 Mins / Section"}
+                        ? `Total Time: ${compositeDurationMinutes} Mins (Composite Server Clock)`
+                        : `Sectional Timer: ${sectionMinutes} Mins / Section (Locked)`}
                     </span>
                   </div>
 
@@ -1332,7 +1436,9 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                           <td className="p-2 text-center text-emerald-700 font-black">+2.00</td>
                           <td className="p-2 text-center text-red-600 font-black">-0.50</td>
                           <td className="p-2 text-center text-blue-900 font-black bg-blue-200/80">
-                            {paper.duration_minutes || 60} Mins (Composite)
+                            {timerMode === "sectional"
+                              ? `${sectionMinutes * sections.length} Mins (${sectionMinutes}m/Sec)`
+                              : `${compositeDurationMinutes} Mins (Composite)`}
                           </td>
                         </tr>
                       </tfoot>
@@ -1678,48 +1784,27 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                 </span>
               </label>
 
-              {/* Timer & Section Navigation Mode (Composite 60 Mins vs Strict Sectional 15 Mins) */}
+              {/* Timer & Section Navigation Mode (Admin Default Policy + Toggle) */}
               <div className="pt-3 border-t border-slate-100 space-y-2">
-                <label className="text-[11px] font-black text-slate-800 uppercase tracking-wide flex items-center gap-1">
-                  <Clock className="h-3 w-3 text-blue-600" />
-                  <span>Timer & Section Navigation Mode:</span>
-                </label>
+                <div className="flex items-center justify-between gap-1.5">
+                  <label className="text-[11px] font-black text-slate-800 uppercase tracking-wide flex items-center gap-1">
+                    <Clock className="h-3 w-3 text-blue-600" />
+                    <span>Timer &amp; Section Mode:</span>
+                  </label>
+                  <span className="text-[9.5px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                    {allowStudentSwitch ? "2 Options Available" : "Exam Policy Locked"}
+                  </span>
+                </div>
                 <div className="space-y-2">
                   <label
-                    onClick={() => setTimerMode("composite")}
-                    className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
-                      timerMode === "composite"
-                        ? "border-blue-600 bg-blue-50/70 shadow-2xs"
-                        : "border-slate-200 bg-slate-50/50 hover:bg-slate-100"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="timerModeRadio"
-                      value="composite"
-                      checked={timerMode === "composite"}
-                      onChange={() => setTimerMode("composite")}
-                      className="mt-0.5 h-3.5 w-3.5 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
-                        <span>Composite Timer (60 Mins)</span>
-                        <span className="text-[9px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded">
-                          SSC CGL Standard
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-slate-600 mt-0.5 leading-tight">
-                        60 मिनट का संयुक्त सर्वर टाइमर। अभ्यर्थी किसी भी समय किसी भी सेक्शन में स्वतंत्र रूप से जा सकते हैं।
-                      </p>
-                    </div>
-                  </label>
-
-                  <label
-                    onClick={() => setTimerMode("sectional")}
-                    className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
-                      timerMode === "sectional"
-                        ? "border-blue-600 bg-blue-50/70 shadow-2xs"
-                        : "border-slate-200 bg-slate-50/50 hover:bg-slate-100"
+                    onClick={() => allowStudentSwitch && setTimerMode("sectional")}
+                    className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all select-none ${
+                      !allowStudentSwitch && timerMode !== "sectional"
+                        ? "opacity-45 cursor-not-allowed border-slate-200 bg-slate-50"
+                        : "cursor-pointer " +
+                          (timerMode === "sectional"
+                            ? "border-blue-600 bg-blue-50/70 shadow-2xs"
+                            : "border-slate-200 bg-slate-50/50 hover:bg-slate-100")
                     }`}
                   >
                     <input
@@ -1727,18 +1812,56 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                       name="timerModeRadio"
                       value="sectional"
                       checked={timerMode === "sectional"}
-                      onChange={() => setTimerMode("sectional")}
+                      disabled={!allowStudentSwitch && timerMode !== "sectional"}
+                      onChange={() => allowStudentSwitch && setTimerMode("sectional")}
                       className="mt-0.5 h-3.5 w-3.5 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="text-xs font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
-                        <span>Sectional Timer (15 Min / Section)</span>
-                        <span className="text-[9px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded">
-                          Eduquity / Strict
-                        </span>
+                        <span>Sectional Timer ({sectionMinutes} Min / Section)</span>
+                        {adminDefaultTimerMode === "sectional" && (
+                          <span className="text-[9px] font-bold bg-blue-600 text-white px-1.5 py-0.2 rounded">
+                            Default
+                          </span>
+                        )}
                       </div>
                       <p className="text-[10px] text-slate-600 mt-0.5 leading-tight">
-                        प्रत्येक सेक्शन के लिए 15 मिनट। सेक्शन का समय समाप्त होने पर अगला सेक्शन स्वतः चालू हो जाएगा।
+                        हर सेक्शन के लिए {sectionMinutes} मिनट। वर्तमान सेक्शन पूरा या सबमिट किए बिना दूसरे सेक्शन में नहीं जा सकते।
+                      </p>
+                    </div>
+                  </label>
+
+                  <label
+                    onClick={() => allowStudentSwitch && setTimerMode("composite")}
+                    className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all select-none ${
+                      !allowStudentSwitch && timerMode !== "composite"
+                        ? "opacity-45 cursor-not-allowed border-slate-200 bg-slate-50"
+                        : "cursor-pointer " +
+                          (timerMode === "composite"
+                            ? "border-blue-600 bg-blue-50/70 shadow-2xs"
+                            : "border-slate-200 bg-slate-50/50 hover:bg-slate-100")
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="timerModeRadio"
+                      value="composite"
+                      checked={timerMode === "composite"}
+                      disabled={!allowStudentSwitch && timerMode !== "composite"}
+                      onChange={() => allowStudentSwitch && setTimerMode("composite")}
+                      className="mt-0.5 h-3.5 w-3.5 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
+                        <span>Composite Timer ({compositeDurationMinutes} Mins)</span>
+                        {adminDefaultTimerMode === "composite" && (
+                          <span className="text-[9px] font-bold bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded">
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-600 mt-0.5 leading-tight">
+                        कुल {compositeDurationMinutes} मिनट का संयुक्त टाइमर — किसी भी समय किसी भी सेक्शन में स्वतंत्र रूप से स्विच करें।
                       </p>
                     </div>
                   </label>
@@ -2657,9 +2780,9 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
 
                 {timerMode === "sectional" && currentSectionId < sections.length ? (
                   <button
-                    onClick={handleSectionTimeExpired}
+                    onClick={() => setShowSectionSubmitConfirm(true)}
                     className="rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 text-xs font-black transition-all shadow-xs cursor-pointer whitespace-nowrap flex items-center gap-1 active:scale-95"
-                    title="Finish current section and move to next"
+                    title="Submit current section and unlock next section"
                   >
                     <span>Next Section</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -2679,7 +2802,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
               <div className="flex items-center gap-2">
                 <button
                   onClick={handlePrevious}
-                  disabled={currentIndex === 0}
+                  disabled={timerMode === "sectional" ? currentIndex <= currentSection.startIdx : currentIndex === 0}
                   className="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-700 px-3.5 py-2 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap active:scale-95"
                 >
                   <ChevronLeft className="h-4 w-4" /> Prev
@@ -2689,7 +2812,13 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                   onClick={handleSaveAndNext}
                   className="flex-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-5 py-2 text-xs font-black transition-all shadow-xs cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
                 >
-                  <span>Save & Next</span>
+                  <span>
+                    {timerMode === "sectional" && currentIndex >= currentSection.endIdx
+                      ? currentSectionId < sections.length
+                        ? "Submit Section & Next"
+                        : "Review & Submit"
+                      : "Save & Next"}
+                  </span>
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
@@ -2717,7 +2846,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
               <div className="flex items-center gap-2">
                 <button
                   onClick={handlePrevious}
-                  disabled={currentIndex === 0}
+                  disabled={timerMode === "sectional" ? currentIndex <= currentSection.startIdx : currentIndex === 0}
                   className="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-700 px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
                 >
                   <ChevronLeft className="h-4 w-4" /> Prev
@@ -2727,7 +2856,13 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                   onClick={handleSaveAndNext}
                   className="rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-5 py-1.5 text-xs font-black transition-all shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap hover:shadow"
                 >
-                  <span>Save & Next</span>
+                  <span>
+                    {timerMode === "sectional" && currentIndex >= currentSection.endIdx
+                      ? currentSectionId < sections.length
+                        ? "Submit Section & Next"
+                        : "Review & Submit"
+                      : "Save & Next"}
+                  </span>
                   <ChevronRight className="h-4 w-4" />
                 </button>
 
@@ -2736,9 +2871,9 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
 
                 {timerMode === "sectional" && currentSectionId < sections.length ? (
                   <button
-                    onClick={handleSectionTimeExpired}
+                    onClick={() => setShowSectionSubmitConfirm(true)}
                     className="rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 text-xs font-black transition-all shadow-xs cursor-pointer whitespace-nowrap flex items-center gap-1"
-                    title="Finish current section and move to next"
+                    title="Submit current section and move to next"
                   >
                     <span>Next Section</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -2766,7 +2901,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
             <button
               onClick={() => {
                 if (timerMode === "sectional" && currentSectionId < sections.length) {
-                  handleSectionTimeExpired();
+                  setShowSectionSubmitConfirm(true);
                 } else {
                   setShowSubmitModal(true);
                 }
@@ -2776,7 +2911,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
               <Send className="h-3.5 w-3.5" />
               <span>
                 {timerMode === "sectional" && currentSectionId < sections.length
-                  ? `Finish Section ${currentSectionId} & Next →`
+                  ? `Submit Section ${currentSectionId} & Next →`
                   : "Final Submit Test"}
               </span>
             </button>
@@ -2804,12 +2939,89 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
               <button
                 onClick={() => {
                   setMobilePaletteOpen(false);
-                  setShowSubmitModal(true);
+                  if (timerMode === "sectional" && currentSectionId < sections.length) {
+                    setShowSectionSubmitConfirm(true);
+                  } else {
+                    setShowSubmitModal(true);
+                  }
                 }}
                 className="w-full rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white py-2 text-xs font-black shadow-md cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>Submit Exam</span>
+                <span>
+                  {timerMode === "sectional" && currentSectionId < sections.length
+                    ? `Submit Section ${currentSectionId} & Next →`
+                    : "Submit Exam"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Manual Section Submit Confirmation Modal (Strict Sectional Mode) ── */}
+      {showSectionSubmitConfirm && timerMode === "sectional" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-800">
+                  Section {currentSectionId} of {sections.length}
+                </span>
+                <h3 className="mt-1.5 text-base font-black text-slate-900">
+                  Submit {currentSection?.shortName} &amp; Unlock Next?
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowSectionSubmitConfirm(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              सेक्शन सबमिट करने के बाद आप वापस इस सेक्शन के प्रश्नों को बदल नहीं पाएंगे। अगला सेक्शन नए <b>{sectionMinutes}:00 मिनट</b> के टाइमर के साथ अनलॉक होगा।
+            </p>
+
+            {(() => {
+              const secQs = questions.slice(currentSection.startIdx, currentSection.endIdx + 1);
+              const secAns = secQs.filter((q) => !!answers[q.id]).length;
+              const nextSec = sections.find((s) => s.id === currentSectionId + 1);
+              return (
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 font-semibold">Questions Answered:</span>
+                    <span className="font-black text-emerald-700">{secAns} / {secQs.length}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 font-semibold">Remaining Section Time:</span>
+                    <span className="font-black text-slate-900">{formatTimer(sectionTimeLeft)}</span>
+                  </div>
+                  {nextSec && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-600 font-semibold">Next Section:</span>
+                      <span className="font-black text-blue-700">{nextSec.shortName} ({sectionMinutes}m)</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowSectionSubmitConfirm(false)}
+                className="flex-1 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 py-2.5 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Stay in Section
+              </button>
+              <button
+                type="button"
+                onClick={proceedToNextSection}
+                className="flex-1 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white py-2.5 text-xs font-black shadow-md cursor-pointer"
+              >
+                Lock &amp; Next Section →
               </button>
             </div>
           </div>
@@ -2829,7 +3041,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                 Section {currentSectionId} Time Expired! (समय समाप्त)
               </h3>
               <p className="text-xs text-slate-600">
-                {currentSection?.name} का 15 मिनट का समय पूरा हो गया है। अब अगला सेक्शन प्रारंभ हो रहा है।
+                {currentSection?.name} का {sectionMinutes} मिनट का समय पूरा हो गया है। अब अगला सेक्शन प्रारंभ हो रहा है।
               </p>
             </div>
 
@@ -2869,7 +3081,9 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                   Question Paper (संपूर्ण प्रश्न पत्र)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Click on any question to directly jump to it in your test.
+                  {timerMode === "sectional"
+                    ? `Active Section Only (${currentSection.shortName}) — other sections remain locked until completed.`
+                    : "Click on any question to directly jump to it in your test."}
                 </p>
               </div>
               <button
@@ -2883,30 +3097,57 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
             {/* Section Filter inside QP modal */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0 [&::-webkit-scrollbar]:hidden">
               <button
-                onClick={() => setQpModalSectionId("all")}
-                className={`px-3 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                  qpModalSectionId === "all" ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700"
+                onClick={() => {
+                  if (timerMode === "sectional") {
+                    toast.error("Sectional Timer active: Only current section questions can be viewed.");
+                    return;
+                  }
+                  setQpModalSectionId("all");
+                }}
+                disabled={timerMode === "sectional"}
+                className={`px-3 py-1 text-xs font-bold rounded-lg border transition-all ${
+                  timerMode === "sectional"
+                    ? "opacity-45 cursor-not-allowed bg-slate-100 text-slate-400"
+                    : "cursor-pointer " +
+                      (qpModalSectionId === "all" ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700")
                 }`}
               >
-                All (100)
+                All ({questions.length})
               </button>
-              {sections.map(s => (
-                <button
-                  key={s.id}
-                  onClick={() => setQpModalSectionId(s.id)}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                    qpModalSectionId === s.id ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  {s.shortName}
-                </button>
-              ))}
+              {sections.map(s => {
+                const lockedTab = timerMode === "sectional" && s.id !== currentSectionId;
+                const activeTab = timerMode === "sectional" ? s.id === currentSectionId : qpModalSectionId === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => {
+                      if (lockedTab) {
+                        toast.error(`Section ${s.id} is locked until current section finishes.`);
+                        return;
+                      }
+                      setQpModalSectionId(s.id);
+                    }}
+                    className={`px-3 py-1 text-xs font-bold rounded-lg border transition-all ${
+                      lockedTab
+                        ? "opacity-45 cursor-not-allowed bg-slate-100 text-slate-400"
+                        : "cursor-pointer " +
+                          (activeTab ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-700")
+                    }`}
+                  >
+                    {lockedTab ? `🔒 ${s.shortName}` : s.shortName}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Question List */}
             <div className="flex-1 overflow-y-auto space-y-3 pr-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full">
               {questions
                 .filter(q => {
+                  if (timerMode === "sectional") {
+                    const idx = questions.indexOf(q);
+                    return idx >= currentSection.startIdx && idx <= currentSection.endIdx;
+                  }
                   if (qpModalSectionId === "all") return true;
                   const sec = sections.find(s => s.id === qpModalSectionId);
                   if (!sec) return true;
@@ -2921,6 +3162,10 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                     <div
                       key={q.id}
                       onClick={() => {
+                        if (timerMode === "sectional" && (idx < currentSection.startIdx || idx > currentSection.endIdx)) {
+                          toast.error("Section locked! Complete or submit current section first.");
+                          return;
+                        }
                         setCurrentIndex(idx);
                         setShowQuestionPaperModal(false);
                       }}
@@ -3022,7 +3267,15 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                   ))}
                 </div>
                 <p className="text-[10px] text-blue-950 font-medium leading-relaxed">
-                  ⏱️ <b>Composite Clock:</b> SSC CGL में कोई सेक्शनल टाइम बाउंडेशन नहीं है। कुल 60 मिनट का कंपोजिट टाइमर चल रहा है। आप किसी भी समय किसी भी सेक्शन में जा सकते हैं।
+                  {timerMode === "sectional" ? (
+                    <>
+                      ⏱️ <b>Sectional Timer ({sectionMinutes} Mins / Section):</b> इस मोड में प्रत्येक सेक्शन के लिए {sectionMinutes} मिनट निर्धारित हैं। वर्तमान सेक्शन पूरा या सबमिट किए बिना दूसरे सेक्शन में नहीं जा सकते।
+                    </>
+                  ) : (
+                    <>
+                      ⏱️ <b>Composite Clock ({compositeDurationMinutes} Mins):</b> इस मोड में कुल {compositeDurationMinutes} मिनट का कंपोजिट टाइमर चल रहा है। आप किसी भी समय किसी भी सेक्शन में जा सकते हैं।
+                    </>
+                  )}
                 </p>
               </div>
 

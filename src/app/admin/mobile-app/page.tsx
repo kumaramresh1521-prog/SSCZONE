@@ -40,6 +40,10 @@ import {
   CustomStudyModuleColor,
   CustomStudyModuleIcon,
   CustomStudyModuleActionType,
+  ExamTimerMode,
+  ExamTimerRule,
+  ExamMarkingRule,
+  FocusTimerPresetItem,
 } from "@/lib/mobile-app-config";
 
 type AdminTab =
@@ -125,6 +129,41 @@ export default function MobileAppAdminPage() {
   const [newChapHindi, setNewChapHindi] = useState("");
   const [newChapExpQ, setNewChapExpQ] = useState("2-3 Qs");
   const [newChapHighWt, setNewChapHighWt] = useState(true);
+  const [newPolicyExamSlug, setNewPolicyExamSlug] = useState("");
+  const [newMarkingSlug, setNewMarkingSlug] = useState("");
+
+  // Push Notification Broadcast State (FCM)
+  const [pushStatus, setPushStatus] = useState<{
+    configured: boolean;
+    projectId: string;
+    registeredDevicesCount: number;
+    byExam: Record<string, number>;
+    byFlavor: Record<string, number>;
+    history: Array<{
+      id: string;
+      title: string;
+      body: string;
+      topic: string;
+      sentAt: string;
+    }>;
+  } | null>(null);
+  const [pushTitle, setPushTitle] = useState("");
+  const [pushBody, setPushBody] = useState("");
+  const [pushTopic, setPushTopic] = useState("all_users");
+  const [pushActionType, setPushActionType] = useState("daily_quiz");
+  const [pushActionTarget, setPushActionTarget] = useState("");
+  const [pushAddToFeed, setPushAddToFeed] = useState(true);
+  const [sendingPush, setSendingPush] = useState(false);
+
+  const fetchPushStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/mobile-push/send", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setPushStatus(json);
+      }
+    } catch {}
+  }, []);
 
   const fetchTelemetry = useCallback(async () => {
     try {
@@ -162,7 +201,44 @@ export default function MobileAppAdminPage() {
   useEffect(() => {
     void fetchConfig();
     void fetchTelemetry();
-  }, [fetchConfig, fetchTelemetry]);
+    void fetchPushStatus();
+  }, [fetchConfig, fetchTelemetry, fetchPushStatus]);
+
+  const handleSendPush = async () => {
+    if (!pushTitle.trim() || !pushBody.trim()) {
+      toast.error("Push title and message are required");
+      return;
+    }
+    try {
+      setSendingPush(true);
+      const res = await fetch("/api/mobile-push/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: pushTitle.trim(),
+          body: pushBody.trim(),
+          topic: pushTopic,
+          actionType: pushActionType,
+          actionTarget: pushActionTarget.trim(),
+          alsoAddToFeed: pushAddToFeed,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json?.error || "Failed to send push notification");
+        return;
+      }
+      toast.success(`Push sent to ${json.topic || pushTopic}!`);
+      setPushTitle("");
+      setPushBody("");
+      if (pushAddToFeed) void fetchConfig();
+      void fetchPushStatus();
+    } catch {
+      toast.error("Network error sending push notification");
+    } finally {
+      setSendingPush(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!config) return;
@@ -1013,6 +1089,142 @@ export default function MobileAppAdminPage() {
                         )}
                       </div>
                     ))
+                  )}
+                </div>
+              </div>
+
+              {/* Lock-Screen Firebase Push Notification Composer (#4) */}
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-6 shadow-sm dark:border-indigo-900/50 dark:bg-indigo-950/20">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-100 pb-4 dark:border-indigo-900/40">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Bell className="h-4 w-4 text-indigo-600" />
+                      <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                        Lock-Screen Push Notification (Firebase FCM)
+                      </h2>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                          pushStatus?.configured
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {pushStatus?.configured
+                          ? "FCM READY"
+                          : "NEEDS FIREBASE_SERVICE_ACCOUNT_JSON"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Send instant Android system notifications directly to students&apos; notification bar (Firebase project: <code className="font-bold">{pushStatus?.projectId || "ssczone-app-push"}</code> · Registered Devices: <strong>{pushStatus?.registeredDevicesCount ?? 0}</strong>).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void fetchPushStatus()}
+                    className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Refresh
+                  </button>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      placeholder="Notification Title (e.g. 🔥 SSC CHSL Shift 1 Live!)"
+                      value={pushTitle}
+                      onChange={(e) => setPushTitle(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        value={pushTopic}
+                        onChange={(e) => setPushTopic(e.target.value)}
+                        className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        <option value="all_users">All App Users</option>
+                        <option value="exam_ssc_cgl">Target: SSC CGL</option>
+                        <option value="exam_ssc_chsl">Target: SSC CHSL</option>
+                        <option value="exam_ssc_cpo">Target: SSC CPO</option>
+                        <option value="exam_ssc_mts">Target: SSC MTS</option>
+                        <option value="exam_ssc_gd">Target: SSC GD</option>
+                        <option value="flavor_website">APK Users Only</option>
+                        <option value="flavor_play">Play Store Users Only</option>
+                      </select>
+                      <select
+                        value={pushActionType}
+                        onChange={(e) => setPushActionType(e.target.value)}
+                        className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        <option value="daily_quiz">Open Daily Quiz</option>
+                        <option value="papers">Open PYQ Papers</option>
+                        <option value="question_bank">Open Question Bank</option>
+                        <option value="focus_timer">Open Focus Timer</option>
+                        <option value="syllabus">Open Syllabus</option>
+                        <option value="notifications">Open Updates Feed</option>
+                        <option value="url">Open Web URL</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    placeholder="Notification Message (e.g. Attempt today's 25-question bilingual speed quiz and check your rank!)"
+                    value={pushBody}
+                    onChange={(e) => setPushBody(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+
+                  {pushActionType === "url" && (
+                    <input
+                      type="text"
+                      placeholder="https://ssczone.com/..."
+                      value={pushActionTarget}
+                      onChange={(e) => setPushActionTarget(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={pushAddToFeed}
+                        onChange={(e) => setPushAddToFeed(e.target.checked)}
+                      />
+                      Also save into In-App Updates Feed
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleSendPush()}
+                      disabled={sendingPush}
+                      className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                      <Zap className="h-3.5 w-3.5" />
+                      {sendingPush ? "Sending Push..." : "Send Push Notification Now"}
+                    </button>
+                  </div>
+
+                  {(pushStatus?.history?.length || 0) > 0 && (
+                    <div className="mt-3 space-y-1.5 border-t border-indigo-100 pt-3 dark:border-indigo-900/40">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                        Recent Sent Pushes ({pushStatus!.history.length})
+                      </p>
+                      {pushStatus!.history.slice(0, 4).map((h) => (
+                        <div
+                          key={h.id}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-1.5 text-xs dark:bg-slate-900"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-900 dark:text-white">{h.title}</span>
+                            <span className="ml-2 text-slate-500">{h.body}</span>
+                          </div>
+                          <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                            {h.topic}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -1940,6 +2152,627 @@ export default function MobileAppAdminPage() {
                   )}
                 </div>
 
+                {/* Exam Timer Defaults (Sectional 15m/Sec vs Composite 60m — Web & Android App) */}
+                <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50/40 p-5 dark:border-blue-900/50 dark:bg-blue-950/20">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 pb-3 dark:border-blue-900/40">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-blue-600" />
+                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          CBT Exam Timer Policy (Sectional vs Composite)
+                        </h3>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                            config.examTimerPolicy.enabled
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {config.examTimerPolicy.enabled ? "LIVE SYNCED" : "USING APP FALLBACK"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Decide default timer per exam (15m/section locked vs 60m composite) across both Website and Android App. Future exams automatically inherit the Global Default below or can be customized anytime.
+                      </p>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={config.examTimerPolicy.enabled}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            examTimerPolicy: {
+                              ...config.examTimerPolicy,
+                              enabled: e.target.checked,
+                            },
+                          })
+                        }
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-blue-600 peer-checked:after:translate-x-full dark:bg-slate-700" />
+                    </label>
+                  </div>
+
+                  {/* Global Default Rule for Unconfigured / Future Exams */}
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          Global Default Rule (For New / Unlisted Exams)
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Applied automatically whenever a new exam is added in /admin/exams
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <select
+                          value={config.examTimerPolicy.defaultRule.defaultTimerMode}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              examTimerPolicy: {
+                                ...config.examTimerPolicy,
+                                defaultRule: {
+                                  ...config.examTimerPolicy.defaultRule,
+                                  defaultTimerMode: e.target.value as ExamTimerMode,
+                                },
+                              },
+                            })
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        >
+                          <option value="sectional">Sectional Timer (Section Locked)</option>
+                          <option value="composite">Composite Timer (Free Switch)</option>
+                        </select>
+
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min={1}
+                            max={120}
+                            value={config.examTimerPolicy.defaultRule.sectionMinutes}
+                            onChange={(e) =>
+                              setConfig({
+                                ...config,
+                                examTimerPolicy: {
+                                  ...config.examTimerPolicy,
+                                  defaultRule: {
+                                    ...config.examTimerPolicy.defaultRule,
+                                    sectionMinutes: Math.max(1, Number(e.target.value) || 15),
+                                  },
+                                },
+                              })
+                            }
+                            className="w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-center text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                          <span className="text-[11px] font-semibold text-slate-500">m/sec</span>
+                        </div>
+
+                        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={config.examTimerPolicy.defaultRule.allowStudentSwitch}
+                            onChange={(e) =>
+                              setConfig({
+                                ...config,
+                                examTimerPolicy: {
+                                  ...config.examTimerPolicy,
+                                  defaultRule: {
+                                    ...config.examTimerPolicy.defaultRule,
+                                    allowStudentSwitch: e.target.checked,
+                                  },
+                                },
+                              })
+                            }
+                          />
+                          Allow Student Toggle
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Per-Exam Rules List (Live DB Exams + Preconfigured + Custom Future Slugs) */}
+                  <div className="mt-3 space-y-2">
+                    {(() => {
+                      const examRowMap = new Map<string, string>();
+                      examOptions.forEach((ex) => examRowMap.set(ex.slug, ex.label));
+                      (telemetry?.exams || []).forEach((ex) => {
+                        if (ex.slug) examRowMap.set(ex.slug.toLowerCase(), ex.title || ex.slug);
+                      });
+                      Object.keys(config.examTimerPolicy.byExam || {}).forEach((slug) => {
+                        if (!examRowMap.has(slug)) examRowMap.set(slug, slug.toUpperCase());
+                      });
+
+                      const updateExamRule = (slug: string, patch: Partial<ExamTimerRule>) => {
+                        const existing =
+                          config.examTimerPolicy.byExam[slug] ||
+                          config.examTimerPolicy.defaultRule;
+                        setConfig({
+                          ...config,
+                          examTimerPolicy: {
+                            ...config.examTimerPolicy,
+                            byExam: {
+                              ...config.examTimerPolicy.byExam,
+                              [slug]: {
+                                ...existing,
+                                ...patch,
+                              },
+                            },
+                          },
+                        });
+                      };
+
+                      const removeExamRule = (slug: string) => {
+                        const nextMap = { ...config.examTimerPolicy.byExam };
+                        delete nextMap[slug];
+                        setConfig({
+                          ...config,
+                          examTimerPolicy: {
+                            ...config.examTimerPolicy,
+                            byExam: nextMap,
+                          },
+                        });
+                      };
+
+                      return Array.from(examRowMap.entries()).map(([slug, label]) => {
+                        const explicitRule = config.examTimerPolicy.byExam[slug];
+                        const effRule = explicitRule || config.examTimerPolicy.defaultRule;
+                        return (
+                          <div
+                            key={slug}
+                            className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+                          >
+                            <div className="min-w-[140px]">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                                  {label}
+                                </span>
+                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800">
+                                  {slug}
+                                </span>
+                              </div>
+                              <p className="text-[10.5px] text-slate-500">
+                                {explicitRule
+                                  ? `Custom rule (${effRule.defaultTimerMode === "sectional" ? `${effRule.sectionMinutes}m/sec locked` : `${effRule.compositeMinutes || 60}m composite`})`
+                                  : "Inherits Global Default"}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select
+                                value={effRule.defaultTimerMode}
+                                onChange={(e) =>
+                                  updateExamRule(slug, {
+                                    defaultTimerMode: e.target.value as ExamTimerMode,
+                                  })
+                                }
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                              >
+                                <option value="sectional">Sectional (Locked)</option>
+                                <option value="composite">Composite (Free Switch)</option>
+                              </select>
+
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={120}
+                                  value={effRule.sectionMinutes}
+                                  onChange={(e) =>
+                                    updateExamRule(slug, {
+                                      sectionMinutes: Math.max(1, Number(e.target.value) || 15),
+                                    })
+                                  }
+                                  className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-center text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                />
+                                <span className="text-[10.5px] text-slate-500">m/sec</span>
+                              </div>
+
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={240}
+                                  value={effRule.compositeMinutes ?? 0}
+                                  onChange={(e) =>
+                                    updateExamRule(slug, {
+                                      compositeMinutes: Math.max(0, Number(e.target.value) || 0),
+                                    })
+                                  }
+                                  title="Composite total mins (0 = paper duration)"
+                                  className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-center text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                />
+                                <span className="text-[10.5px] text-slate-500">tot m</span>
+                              </div>
+
+                              <label className="flex cursor-pointer items-center gap-1 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                                <input
+                                  type="checkbox"
+                                  checked={effRule.allowStudentSwitch}
+                                  onChange={(e) =>
+                                    updateExamRule(slug, {
+                                      allowStudentSwitch: e.target.checked,
+                                    })
+                                  }
+                                />
+                                Allow Switch
+                              </label>
+
+                              {explicitRule && !examOptions.some((x) => x.slug === slug) && (
+                                <button
+                                  type="button"
+                                  onClick={() => removeExamRule(slug)}
+                                  className="rounded-md p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950"
+                                  title="Remove custom slug rule"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+
+                  {/* Quick Add Future Exam Rule */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={newPolicyExamSlug}
+                      onChange={(e) => setNewPolicyExamSlug(e.target.value)}
+                      placeholder="Pre-add future exam slug (e.g. ssc-steno, ssc-je)"
+                      className="flex-1 min-w-[210px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanSlug = newPolicyExamSlug
+                          .trim()
+                          .toLowerCase()
+                          .replace(/\s+/g, "-");
+                        if (!cleanSlug) {
+                          toast.error("Enter an exam slug first");
+                          return;
+                        }
+                        setConfig({
+                          ...config,
+                          examTimerPolicy: {
+                            ...config.examTimerPolicy,
+                            byExam: {
+                              ...config.examTimerPolicy.byExam,
+                              [cleanSlug]: {
+                                ...config.examTimerPolicy.defaultRule,
+                              },
+                            },
+                          },
+                        });
+                        setNewPolicyExamSlug("");
+                        toast.success(`Added timer policy for ${cleanSlug}`);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-blue-500"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add Exam Rule
+                    </button>
+                  </div>
+                </div>
+
+                {/* Exam Marking Scheme Policy (#1) */}
+                <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 pb-3 dark:border-emerald-900/40">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Target className="h-4 w-4 text-emerald-600" />
+                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          Exam Marking Scheme (+Correct / -Negative)
+                        </h3>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                            config.examMarkingPolicy.enabled
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {config.examMarkingPolicy.enabled ? "LIVE SYNCED" : "DEFAULT SCHEME"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Control per-exam positive &amp; negative marks across both Website CBT and Android App without updating code.
+                      </p>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={config.examMarkingPolicy.enabled}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            examMarkingPolicy: {
+                              ...config.examMarkingPolicy,
+                              enabled: e.target.checked,
+                            },
+                          })
+                        }
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-emerald-600 peer-checked:after:translate-x-full dark:bg-slate-700" />
+                    </label>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {Object.entries(config.examMarkingPolicy.byExam).map(([slug, rule]) => (
+                      <div
+                        key={slug}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900"
+                      >
+                        <span className="text-xs font-extrabold uppercase text-slate-800 dark:text-white">
+                          {slug}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <label className="flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                            +Marks
+                            <input
+                              type="number"
+                              step="0.25"
+                              min="0.5"
+                              max="20"
+                              value={rule.positiveMarks}
+                              onChange={(e) =>
+                                setConfig({
+                                  ...config,
+                                  examMarkingPolicy: {
+                                    ...config.examMarkingPolicy,
+                                    byExam: {
+                                      ...config.examMarkingPolicy.byExam,
+                                      [slug]: {
+                                        ...rule,
+                                        positiveMarks: Math.max(0.5, Number(e.target.value) || 1),
+                                      },
+                                    },
+                                  },
+                                })
+                              }
+                              className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-center text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                            />
+                          </label>
+                          <label className="flex items-center gap-1 text-[11px] font-bold text-rose-600">
+                            -Neg
+                            <input
+                              type="number"
+                              step="0.05"
+                              min="0"
+                              max="10"
+                              value={rule.negativeMarks}
+                              onChange={(e) =>
+                                setConfig({
+                                  ...config,
+                                  examMarkingPolicy: {
+                                    ...config.examMarkingPolicy,
+                                    byExam: {
+                                      ...config.examMarkingPolicy.byExam,
+                                      [slug]: {
+                                        ...rule,
+                                        negativeMarks: Math.max(0, Number(e.target.value) || 0),
+                                      },
+                                    },
+                                  },
+                                })
+                              }
+                              className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-center text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={newMarkingSlug}
+                      onChange={(e) => setNewMarkingSlug(e.target.value)}
+                      placeholder="Add exam/tier slug (e.g. rrb-ntpc, ssc-chsl-tier-2)"
+                      className="flex-1 min-w-[200px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanSlug = newMarkingSlug.trim().toLowerCase().replace(/\s+/g, "-");
+                        if (!cleanSlug) return;
+                        setConfig({
+                          ...config,
+                          examMarkingPolicy: {
+                            ...config.examMarkingPolicy,
+                            byExam: {
+                              ...config.examMarkingPolicy.byExam,
+                              [cleanSlug]: {
+                                ...(config.examMarkingPolicy.defaultRule || {
+                                  positiveMarks: 2,
+                                  negativeMarks: 0.5,
+                                }),
+                              },
+                            },
+                          },
+                        });
+                        setNewMarkingSlug("");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-500"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add Marking Rule
+                    </button>
+                  </div>
+                </div>
+
+                {/* Focus Timer Presets & Study Goal Defaults (#3a) */}
+                <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/40 p-5 dark:border-amber-900/50 dark:bg-amber-950/20">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 pb-3 dark:border-amber-900/40">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-amber-600" />
+                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          Focus Timer Presets &amp; Daily Goal Default
+                        </h3>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Manage Focus Timer session buttons and default daily study goal (mins).
+                      </p>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={config.focusTimerConfig.enabled}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            focusTimerConfig: {
+                              ...config.focusTimerConfig,
+                              enabled: e.target.checked,
+                            },
+                          })
+                        }
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-amber-600 peer-checked:after:translate-x-full dark:bg-slate-700" />
+                    </label>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 dark:bg-slate-900">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Default Daily Study Goal (Minutes)
+                    </span>
+                    <input
+                      type="number"
+                      min={15}
+                      max={600}
+                      value={config.focusTimerConfig.defaultDailyGoalMinutes}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          focusTimerConfig: {
+                            ...config.focusTimerConfig,
+                            defaultDailyGoalMinutes: Math.max(15, Number(e.target.value) || 120),
+                          },
+                        })
+                      }
+                      className="w-24 rounded-lg border border-slate-300 px-2.5 py-1 text-center text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {config.focusTimerConfig.presets.map((preset, idx) => (
+                      <div
+                        key={preset.id}
+                        className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-2.5 sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
+                      >
+                        <input
+                          type="text"
+                          value={preset.labelEn}
+                          placeholder="English label"
+                          onChange={(e) => {
+                            const next = [...config.focusTimerConfig.presets];
+                            next[idx] = { ...preset, labelEn: e.target.value };
+                            setConfig({
+                              ...config,
+                              focusTimerConfig: { ...config.focusTimerConfig, presets: next },
+                            });
+                          }}
+                          className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs sm:col-span-4 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        />
+                        <input
+                          type="text"
+                          value={preset.labelHi}
+                          placeholder="Hindi label"
+                          onChange={(e) => {
+                            const next = [...config.focusTimerConfig.presets];
+                            next[idx] = { ...preset, labelHi: e.target.value };
+                            setConfig({
+                              ...config,
+                              focusTimerConfig: { ...config.focusTimerConfig, presets: next },
+                            });
+                          }}
+                          className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs sm:col-span-3 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          max={180}
+                          value={preset.minutes}
+                          onChange={(e) => {
+                            const next = [...config.focusTimerConfig.presets];
+                            next[idx] = {
+                              ...preset,
+                              minutes: Math.max(1, Number(e.target.value) || 25),
+                            };
+                            setConfig({
+                              ...config,
+                              focusTimerConfig: { ...config.focusTimerConfig, presets: next },
+                            });
+                          }}
+                          className="rounded-lg border border-slate-300 px-2 py-1 text-center text-xs font-bold sm:col-span-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        />
+                        <select
+                          value={preset.mode}
+                          onChange={(e) => {
+                            const next = [...config.focusTimerConfig.presets];
+                            next[idx] = {
+                              ...preset,
+                              mode: e.target.value === "break" ? "break" : "focus",
+                            };
+                            setConfig({
+                              ...config,
+                              focusTimerConfig: { ...config.focusTimerConfig, presets: next },
+                            });
+                          }}
+                          className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold sm:col-span-2 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        >
+                          <option value="focus">Focus</option>
+                          <option value="break">Break</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (config.focusTimerConfig.presets.length <= 1) return;
+                            const next = config.focusTimerConfig.presets.filter(
+                              (p) => p.id !== preset.id
+                            );
+                            setConfig({
+                              ...config,
+                              focusTimerConfig: { ...config.focusTimerConfig, presets: next },
+                            });
+                          }}
+                          className="flex items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 sm:col-span-1"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextItem: FocusTimerPresetItem = {
+                        id: `preset_${Date.now()}`,
+                        labelEn: "30m Sprint",
+                        labelHi: "30 मि स्प्रिंट",
+                        minutes: 30,
+                        mode: "focus",
+                      };
+                      setConfig({
+                        ...config,
+                        focusTimerConfig: {
+                          ...config.focusTimerConfig,
+                          presets: [...config.focusTimerConfig.presets, nextItem],
+                        },
+                      });
+                    }}
+                    className="mt-3 inline-flex items-center gap-1 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-500"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add Timer Preset
+                  </button>
+                </div>
+
                 {/* Live Sync Shortcut to Candidate Tools CMS */}
                 <div className="mt-4 flex flex-col gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-indigo-900/50 dark:bg-indigo-950/30">
                   <div>
@@ -2319,7 +3152,7 @@ export default function MobileAppAdminPage() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-500">
-                      Connect DB subscription packages to paper access limits when enabled.
+                      Website Direct APK builds only (automatically disabled inside Google Play Store builds).
                     </p>
                   </div>
                   <label className="relative inline-flex cursor-pointer items-center">
@@ -2693,6 +3526,29 @@ export default function MobileAppAdminPage() {
                   </div>
                 </div>
 
+                <div className="mt-4">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Google Play Store Listing URL (For Play Store Builds)
+                  </label>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Play Store app builds use this listing URL for update prompts (never APK sideload).
+                  </p>
+                  <input
+                    type="text"
+                    value={
+                      config.version.playStoreUrl ||
+                      "https://play.google.com/store/apps/details?id=com.ssczone.app"
+                    }
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        version: { ...config.version, playStoreUrl: e.target.value },
+                      })
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     Release Notes
@@ -2708,6 +3564,93 @@ export default function MobileAppAdminPage() {
                     }
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
+                </div>
+
+                {/* Support Contact, Legal & Community Links (#3b) */}
+                <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        Support Email, Legal &amp; Community Links
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Update support email, domain links, Telegram or YouTube live inside Account tab.
+                      </p>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={config.appLinks.enabled}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            appLinks: { ...config.appLinks, enabled: e.target.checked },
+                          })
+                        }
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-blue-600 peer-checked:after:translate-x-full dark:bg-slate-700" />
+                    </label>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {[
+                      { key: "supportEmail", label: "Support Email", placeholder: "support@ssczone.com" },
+                      { key: "websiteBaseUrl", label: "Website Base URL", placeholder: "https://ssczone.com" },
+                      { key: "privacyUrl", label: "Privacy Policy URL", placeholder: "https://ssczone.com/privacy" },
+                      { key: "termsUrl", label: "Terms URL", placeholder: "https://ssczone.com/terms" },
+                      { key: "deleteAccountUrl", label: "Delete Account URL", placeholder: "https://ssczone.com/delete-account" },
+                      { key: "telegramUrl", label: "Telegram Community URL (Optional)", placeholder: "https://t.me/..." },
+                      { key: "youtubeUrl", label: "YouTube Channel URL (Optional)", placeholder: "https://youtube.com/@..." },
+                    ].map((field) => (
+                      <div key={field.key}>
+                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                          {field.label}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={field.placeholder}
+                          value={(config.appLinks as any)[field.key] || ""}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              appLinks: { ...config.appLinks, [field.key]: e.target.value },
+                            })
+                          }
+                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Push Client Settings */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      Enable Mobile FCM Push Registration ({config.pushNotifications.projectId})
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Prompts Android 13+ permission once after onboarding and subscribes to topic updates.
+                    </p>
+                  </div>
+                  <label className="relative inline-flex cursor-pointer items-center">
+                    <input
+                      type="checkbox"
+                      checked={config.pushNotifications.enabled}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          pushNotifications: {
+                            ...config.pushNotifications,
+                            enabled: e.target.checked,
+                          },
+                        })
+                      }
+                      className="peer sr-only"
+                    />
+                    <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-600 peer-checked:after:translate-x-full dark:bg-slate-700" />
+                  </label>
                 </div>
               </div>
             </div>

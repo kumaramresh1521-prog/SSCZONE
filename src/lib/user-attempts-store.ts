@@ -208,30 +208,34 @@ export async function syncUserBookmarksWithSupabase(): Promise<void> {
 
     const localList = getUserCollectedQuestions();
 
-    // 1. Push any local bookmarks up to server
-    if (localList.length > 0) {
+    // 1. Only push genuine local/offline bookmarks (never re-upload previously pulled `bm_*` cloud items)
+    const unsyncedLocal = localList.filter((item) => !String(item.id).startsWith("bm_"));
+    if (unsyncedLocal.length > 0) {
       await fetch("/api/bookmarks/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: localList }),
+        body: JSON.stringify({ items: unsyncedLocal }),
       }).catch(() => {});
     }
 
-    // 2. Fetch all cloud bookmarks to hydrate local storage (handles cross-device / after logout-login)
+    // 2. Fetch all cloud bookmarks to hydrate local storage and reflect remote deletions cleanly
     const res = await fetch("/api/bookmarks", { cache: "no-store" });
     const data = await res.json();
 
     if (data.success && Array.isArray(data.bookmarks)) {
       const serverBookmarks = data.bookmarks;
-      const merged = [...localList];
-      const seenIds = new Set(merged.map((m) => m.questionId).filter(Boolean));
-      const seenTexts = new Set(merged.map((m) => m.question_text.trim()));
+      const merged: UserCollectedQuestion[] = [];
+      const seenIds = new Set<number>();
+      const seenTexts = new Set<string>();
 
       for (const bm of serverBookmarks) {
         const qData = bm.question_data;
         if (qData && qData.question_text) {
-          if (!seenTexts.has(qData.question_text.trim())) {
-            seenTexts.add(qData.question_text.trim());
+          const cleanText = qData.question_text.trim();
+          const hasId = Boolean(bm.question_id && seenIds.has(bm.question_id));
+          if (!hasId && !seenTexts.has(cleanText)) {
+            if (bm.question_id) seenIds.add(bm.question_id);
+            seenTexts.add(cleanText);
             merged.push({
               id: `bm_${bm.id}`,
               questionId: bm.question_id || undefined,
@@ -254,6 +258,17 @@ export async function syncUserBookmarksWithSupabase(): Promise<void> {
         }
       }
 
+      // Preserve any still-unpushed local items (e.g., offline or unmigrated PYQ schema) without duplicating cloud
+      for (const item of unsyncedLocal) {
+        const cleanText = item.question_text.trim();
+        const isBank =
+          item.source !== "pyq" && item.source !== "daily_quiz" && Boolean(item.questionId && seenIds.has(item.questionId));
+        if (!isBank && !seenTexts.has(cleanText)) {
+          seenTexts.add(cleanText);
+          merged.push(item);
+        }
+      }
+
       localStorage.setItem(COLLECTED_QUESTIONS_KEY, JSON.stringify(merged));
       window.dispatchEvent(new Event("ssczone-collected-questions-updated"));
     }
@@ -267,21 +282,43 @@ export function removeCollectedQuestion(idOrQuestionId: string | number): void {
   if (typeof window === "undefined") return;
   try {
     const existing = getUserCollectedQuestions();
+    const targetStr = String(idOrQuestionId).trim();
+    const removedMatches: UserCollectedQuestion[] = [];
     const updated = existing.filter((item) => {
-      if (item.id === String(idOrQuestionId)) return false;
-      if (item.questionId && String(item.questionId) === String(idOrQuestionId)) return false;
+      const isMatch =
+        item.id === targetStr ||
+        (item.questionId !== undefined && String(item.questionId) === targetStr) ||
+        item.question_text.trim() === targetStr;
+      if (isMatch) {
+        removedMatches.push(item);
+        return false;
+      }
       return true;
     });
     localStorage.setItem(COLLECTED_QUESTIONS_KEY, JSON.stringify(updated));
     window.dispatchEvent(new Event("ssczone-collected-questions-updated"));
 
-    // Also sync deletion with server in background
+    // Also sync deletion with server in background without parsing digits out of arbitrary question text
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        const numId = typeof idOrQuestionId === "number" ? idOrQuestionId : parseInt(String(idOrQuestionId).replace(/\D/g, ""), 10);
-        if (numId) {
-          fetch(`/api/bookmarks?questionId=${numId}`, { method: "DELETE" }).catch(() => {});
+      if (!session?.user) return;
+      for (const matched of removedMatches) {
+        if (String(matched.id).startsWith("bm_")) {
+          const remoteId = parseInt(String(matched.id).slice(3), 10);
+          if (Number.isFinite(remoteId) && remoteId > 0) {
+            fetch(`/api/bookmarks?id=${remoteId}`, { method: "DELETE" }).catch(() => {});
+            continue;
+          }
         }
+        if (matched.questionId && matched.source !== "pyq" && matched.source !== "daily_quiz") {
+          fetch(`/api/bookmarks?questionId=${matched.questionId}`, { method: "DELETE" }).catch(() => {});
+        } else if (matched.question_text) {
+          fetch(`/api/bookmarks?questionText=${encodeURIComponent(matched.question_text.trim())}`, {
+            method: "DELETE",
+          }).catch(() => {});
+        }
+      }
+      if (removedMatches.length === 0 && typeof idOrQuestionId === "number") {
+        fetch(`/api/bookmarks?questionId=${idOrQuestionId}`, { method: "DELETE" }).catch(() => {});
       }
     }).catch(() => {});
   } catch (e) {

@@ -316,7 +316,11 @@ function formatRawMathText(plainText: string): string {
   );
 
   // 6. Convert multiplication asterisks only when they sit between math terms.
-  formatted = formatted.replace(/([0-9A-Za-z)]|<\/sup>)\s*\*\s*(?=[0-9A-Za-z(])/g, "$1 × ");
+  // Preserve operator-placeholder puzzles (e.g. "replace the asterisks (*)" in `14 * 6 * 40 * 5 * 18 = 44`).
+  const hasAsteriskPuzzlePrompt = /\basterisks?\b|\breplace\s+(?:the\s+)?\*|\(\s*\*\s*\)/i.test(plainText);
+  if (!hasAsteriskPuzzlePrompt) {
+    formatted = formatted.replace(/([0-9A-Za-z)]|<\/sup>)\s*\*\s*(?=[0-9A-Za-z(])/g, "$1 × ");
+  }
 
   // 7. Convert raw LaTex fractions pasted without math delimiters.
   formatted = formatted.replace(/\\(?:d?frac|tfrac)\{([^{}\n]+)\}\{([^{}\n]+)\}/g, (_match, numerator, denominator) => fraction(numerator, denominator));
@@ -342,7 +346,7 @@ function formatRawMathText(plainText: string): string {
   );
   formatted = formatted.replace(
     /&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi,
-    '<u class="underline decoration-2 underline-offset-4 font-semibold">$1</u>'
+    '<u class="bg-amber-100/80 dark:bg-amber-900/40 text-amber-950 dark:text-amber-200 px-1 rounded underline decoration-amber-600 decoration-2 underline-offset-4 font-bold">$1</u>'
   );
 
   // 10. Restore pre-rendered Markdown tables

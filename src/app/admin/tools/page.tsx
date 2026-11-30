@@ -97,6 +97,7 @@ export default function AdminToolsPage() {
   const [toolContentMd, setToolContentMd] = useState("");
   const [toolHasCustomPage, setToolHasCustomPage] = useState(false);
   const [toolIsActive, setToolIsActive] = useState(true);
+  const [toolShowInMobile, setToolShowInMobile] = useState(true);
   const [toolSortOrder, setToolSortOrder] = useState<number>(1);
 
   // Load tools from API / Supabase
@@ -122,7 +123,7 @@ export default function AdminToolsPage() {
     }
   }
 
-  // Save full tool list to Supabase via API
+  // Save full tool list to Supabase via API & trigger live nav sync across website & app
   async function saveToolsToSupabase(toolsToSave: CandidateTool[]) {
     setSavingTools(true);
     try {
@@ -133,8 +134,12 @@ export default function AdminToolsPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        toast.success("Candidate tools synced to Supabase site_settings!");
+        toast.success("Synced live to Website (/toolkit + Navbar) & Mobile App!");
         setCandidateTools(toolsToSave);
+        try {
+          localStorage.setItem("ssczone_nav_ts", String(Date.now()));
+          window.dispatchEvent(new Event("ssczone-navigation-changed"));
+        } catch {}
       } else {
         toast.error(data.error || "Failed to save tools to Supabase");
       }
@@ -180,6 +185,7 @@ export default function AdminToolsPage() {
       category: toolCategory,
       features: cleanFeatures.length > 0 ? cleanFeatures : ["High Precision Candidate Tool", "SSC Exam Aligned"],
       isActive: toolIsActive,
+      showInMobile: toolShowInMobile,
       sortOrder: toolSortOrder || candidateTools.length + 1,
       content_md: toolContentMd.trim() || undefined,
       hasCustomPage: toolHasCustomPage,
@@ -188,16 +194,15 @@ export default function AdminToolsPage() {
     let updatedList: CandidateTool[];
     if (editingToolId) {
       updatedList = candidateTools.map((t) => (t.id === editingToolId ? newOrUpdatedTool : t));
-      toast.success(`Updated "${toolTitle}"! Click "Save to Supabase" to make live.`);
     } else {
       updatedList = [...candidateTools, newOrUpdatedTool];
-      toast.success(`Added "${toolTitle}"! Click "Save to Supabase" to make live.`);
     }
 
-    // Sort by sortOrder
+    // Sort by sortOrder & auto-publish live across web and mobile app
     updatedList.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
     setCandidateTools(updatedList);
     resetToolForm();
+    void saveToolsToSupabase(updatedList);
   }
 
   function handleEditTool(t: CandidateTool) {
@@ -215,15 +220,16 @@ export default function AdminToolsPage() {
     setToolContentMd(t.content_md || "");
     setToolHasCustomPage(t.hasCustomPage || false);
     setToolIsActive(t.isActive !== false);
+    setToolShowInMobile(t.showInMobile !== false);
     setToolSortOrder(t.sortOrder || 1);
   }
 
   function handleDeleteTool(id: string) {
-    if (confirm("Are you sure you want to delete this tool from the hub?")) {
+    if (confirm("Are you sure you want to delete this tool from Website & App?")) {
       const updated = candidateTools.filter((t) => t.id !== id);
       setCandidateTools(updated);
-      toast.success("Tool removed from list. Click 'Save to Supabase' to confirm.");
       if (editingToolId === id) resetToolForm();
+      void saveToolsToSupabase(updated);
     }
   }
 
@@ -232,7 +238,7 @@ export default function AdminToolsPage() {
       t.id === id ? { ...t, isActive: !t.isActive } : t
     );
     setCandidateTools(updated);
-    toast.success("Tool visibility updated!");
+    void saveToolsToSupabase(updated);
   }
 
   function handleMoveTool(index: number, direction: "up" | "down") {
@@ -247,7 +253,7 @@ export default function AdminToolsPage() {
     // Re-assign sortOrder
     const reordered = list.map((item, idx) => ({ ...item, sortOrder: idx + 1 }));
     setCandidateTools(reordered);
-    toast.success("Reordered! Click 'Save to Supabase' to publish order.");
+    void saveToolsToSupabase(reordered);
   }
 
   function handleRestoreDefaults() {
@@ -272,6 +278,7 @@ export default function AdminToolsPage() {
     setToolContentMd("");
     setToolHasCustomPage(false);
     setToolIsActive(true);
+    setToolShowInMobile(true);
     setToolSortOrder(candidateTools.length + 1);
   }
 
@@ -518,7 +525,7 @@ export default function AdminToolsPage() {
                   </span>
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Publish new tools or edit existing ones. Changes sync directly to the <code className="text-amber-300">site_settings</code> database table.
+                  Add or edit any tool link below — changes auto-sync live to <code className="text-amber-300">/toolkit</code>, Website Navbar, and the Android App Tools Hub!
                 </p>
               </div>
             </div>
@@ -761,29 +768,41 @@ export default function AdminToolsPage() {
                   </div>
                 </div>
 
-                {/* Active Toggle & Order */}
-                <div className="flex items-center justify-between border-t border-gray-800 pt-3">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-300">
+                {/* Active Toggle, Mobile App Sync & Order */}
+                <div className="space-y-2.5 border-t border-gray-800 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-300">
+                      <input
+                        type="checkbox"
+                        checked={toolIsActive}
+                        onChange={(e) => setToolIsActive(e.target.checked)}
+                        className="h-4 w-4 rounded border-gray-700 bg-gray-800 text-blue-500"
+                      />
+                      <span>Visible on Website &amp; Navbar</span>
+                    </label>
+
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs text-gray-400 font-bold">Sort Order:</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        value={toolSortOrder}
+                        onChange={(e) => setToolSortOrder(Number(e.target.value))}
+                        className="w-14 rounded-lg border border-gray-700 bg-gray-800 p-1 text-xs font-black text-center text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-emerald-300">
                     <input
                       type="checkbox"
-                      checked={toolIsActive}
-                      onChange={(e) => setToolIsActive(e.target.checked)}
-                      className="h-4 w-4 rounded border-gray-700 bg-gray-800 text-blue-500"
+                      checked={toolShowInMobile}
+                      onChange={(e) => setToolShowInMobile(e.target.checked)}
+                      className="h-4 w-4 rounded border-gray-700 bg-gray-800 text-emerald-500"
                     />
-                    <span>Visible on /toolkit Hub</span>
+                    <span>Show in Android App Tools Hub (opens website URL in-app)</span>
                   </label>
-
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs text-gray-400 font-bold">Sort Order:</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={99}
-                      value={toolSortOrder}
-                      onChange={(e) => setToolSortOrder(Number(e.target.value))}
-                      className="w-14 rounded-lg border border-gray-700 bg-gray-800 p-1 text-xs font-black text-center text-white"
-                    />
-                  </div>
                 </div>
 
                 {/* Submit Button */}

@@ -13,6 +13,7 @@ Usage:
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import sys
@@ -33,6 +34,7 @@ def resolve_apk_source(explicit_path: str | None) -> str:
     candidates.extend([
         os.path.join(REPO_ROOT, "apk", "SSCZone.apk"),
         os.path.join(REPO_ROOT, "android-app", "SSCZone.apk"),
+        os.path.join(REPO_ROOT, "android-app", "android", "app", "build", "outputs", "apk", "website", "release", "app-website-release.apk"),
         os.path.join(REPO_ROOT, "android-app", "android", "app", "build", "outputs", "apk", "release", "app-release.apk"),
     ])
     for c in candidates:
@@ -60,9 +62,20 @@ def upload_apk_key(cfg: dict, data: bytes, key_path: str, filename: str, cache_c
         "content-disposition": f'attachment; filename="{filename}"',
         "cache-control": cache_control,
     }
-    url, hdrs = signed_headers(cfg, "PUT", key_path, payload_bytes=data, extra_headers=extra)
-    resp = requests.put(url, headers=hdrs, data=data, timeout=180)
-    resp.raise_for_status()
+    last_err = None
+    for attempt in range(1, 4):
+        url, hdrs = signed_headers(cfg, "PUT", key_path, payload_bytes=data, extra_headers=extra)
+        try:
+            resp = requests.put(url, headers=hdrs, data=io.BytesIO(data), timeout=600)
+            resp.raise_for_status()
+            last_err = None
+            break
+        except Exception as exc:
+            last_err = exc
+            if attempt < 3:
+                print(f"Retry {attempt}/2 uploading {key_path}: {exc}")
+    if last_err is not None:
+        raise last_err
     public_url = f"{cfg['public_url']}/{key_path.lstrip('/')}" if cfg.get("public_url") else url
     return public_url
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import UserNav from "@/components/UserNav";
 import Footer from "@/components/Footer";
@@ -21,16 +21,24 @@ export default function MainLayoutWrapper({
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith("/admin");
   const isTestRoute = pathname?.startsWith("/take-test");
+  const [isInAppWebView, setIsInAppWebView] = useState(false);
+
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      setIsInAppWebView(sp.get("inapp") === "1");
+    } catch {}
+  }, [pathname]);
 
   if (isAdminRoute) {
     return <main className="min-h-screen bg-slate-900 text-slate-100 font-sans">{children}</main>;
   }
 
-  // Standalone immersive CBT exam hall: No website UserNav, Footer, or MobileBottomNav interference!
-  if (isTestRoute) {
+  // Standalone Android WebView or immersive CBT exam hall: hide website chrome
+  if (isTestRoute || isInAppWebView) {
     return (
-      <main className="h-screen w-full max-w-full overflow-hidden bg-[#F0F2F5] text-slate-900 font-sans">
-        <GuestSessionGateModal />
+      <main className={isTestRoute ? "h-screen w-full max-w-full overflow-hidden bg-[#F0F2F5] text-slate-900 font-sans" : "min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 text-slate-900 font-sans"}>
+        {!isInAppWebView && <GuestSessionGateModal />}
         {children}
       </main>
     );

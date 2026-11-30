@@ -11,6 +11,7 @@ export interface CandidateTool {
   gradient?: string;
   features: string[];
   isActive: boolean;
+  showInMobile?: boolean;
   sortOrder: number;
   category?: "calculator" | "utility" | "practice" | "checklist";
   /** Markdown content for the tool's dynamic page at /toolkit/[slug] */

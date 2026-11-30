@@ -84,50 +84,59 @@ export const DEFAULT_STATIC_PAGES_CONFIG: StaticPagesConfig = {
   },
   privacy: {
     heading: "Privacy Policy",
-    lastUpdated: "January 2026",
+    lastUpdated: "November 2026",
     contentHtml: `<div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">1. Introduction</h2>
-  <p>Welcome to <b>SSCZone</b> ("we", "our", "us"). We value your trust and are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website <b>ssczone.com</b> or use our online services.</p>
+  <p>Welcome to <b>SSCZone</b> ("we", "our", "us"). We value your trust and are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website <b>ssczone.com</b> or use the <b>SSCZone Android Mobile Application</b> (<code>com.ssczone.app</code>).</p>
 </div>
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">2. Information We Collect</h2>
   <ul class="list-disc pl-5 space-y-1">
-    <li><b>Personal Identification:</b> Name, email address, phone number when creating an account or subscribing to a package.</li>
-    <li><b>Payment Information:</b> Payment details processed securely via Razorpay payment gateway (we do not store credit card numbers on our servers).</li>
-    <li><b>Usage & Progress Data:</b> Test attempt scores, question bookmarks, topic accuracy, and learning performance.</li>
+    <li><b>Account Identification (Optional):</b> Email address and optional profile details when you choose to sign in or create an account for cloud sync. You can also practice in Guest mode without creating an account.</li>
+    <li><b>Study Progress &amp; Activity:</b> Test attempt scores, bookmarked questions, syllabus tracker progress, and study activity synced via Supabase for signed-in users, or stored locally on your device.</li>
+    <li><b>Local Device Storage (Mobile App):</b> Cached previous year papers, offline study notes, app preferences, and focus timer sessions stored locally using device storage (AsyncStorage) so offline study works seamlessly.</li>
+    <li><b>Website Payment Information:</b> Optional web subscription transactions on ssczone.com are processed securely via Razorpay payment gateway (we never store card or UPI credentials on our servers).</li>
   </ul>
 </div>
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">3. How We Use Your Data</h2>
-  <p>We use the collected information to manage user accounts, deliver test series, track study progress, process payments, and improve platform features.</p>
+  <p>We use collected information solely to authenticate optional cloud accounts, deliver SSC exam practice content and syllabus tracking, synchronize your test progress across devices, respond to support emails (<b>support@ssczone.com</b>), and maintain platform reliability. We do not sell your personal data to third parties.</p>
 </div>
 <div>
-  <h2 class="text-lg font-bold text-gray-900 mb-2">4. Data Security</h2>
-  <p>We implement industry-standard encryption, SSL certification, and secure cloud database safeguards to protect your personal information.</p>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">4. Data Security &amp; Third-Party Services</h2>
+  <p>All network traffic is encrypted via HTTPS/TLS. Cloud accounts and synced progress use Supabase authentication and database safeguards, and static study assets are delivered over Cloudflare CDN.</p>
 </div>
 <div>
-  <h2 class="text-lg font-bold text-gray-900 mb-2">5. Contact Us</h2>
-  <p>If you have any questions about this Privacy Policy, please email us at <b>support@ssczone.com</b>.</p>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">5. Account &amp; Data Deletion Rights</h2>
+  <p>You can permanently delete your SSCZone account and all synced cloud data anytime directly inside the Android app (<b>Account → Delete Account</b>), online at <a href="https://ssczone.com/delete-account" class="text-blue-600 underline font-semibold">ssczone.com/delete-account</a>, or by emailing <b>support@ssczone.com</b> from your registered email address.</p>
+</div>
+<div>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">6. Educational Disclaimer</h2>
+  <p>SSCZone is an independent educational study app and is <b>not affiliated with, authorized, or endorsed by the Staff Selection Commission (SSC) or the Government of India</b>. Previous year papers and syllabus references are compiled purely for student practice based on publicly available examination patterns.</p>
+</div>
+<div>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">7. Contact Us</h2>
+  <p>If you have any questions about this Privacy Policy or your personal data, please email us at <b>support@ssczone.com</b>.</p>
 </div>`,
   },
   terms: {
     heading: "Terms & Conditions",
-    lastUpdated: "January 2026",
+    lastUpdated: "November 2026",
     contentHtml: `<div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">1. Terms of Use</h2>
-  <p>By accessing or using <b>SSCZone</b>, you agree to comply with and be bound by these Terms and Conditions. If you do not agree with any part of these terms, you should not access the service.</p>
+  <p>By accessing or using <b>SSCZone</b> (website or Android application), you agree to comply with and be bound by these Terms and Conditions. If you do not agree with any part of these terms, you should discontinue using the service.</p>
 </div>
 <div>
-  <h2 class="text-lg font-bold text-gray-900 mb-2">2. Intellectual Property</h2>
-  <p>All questions, solution explanations, UI designs, graphics, and software code on SSCZone are the intellectual property of SSCZone Educational Technologies.</p>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">2. Independent Educational Portal Disclaimer</h2>
+  <p>SSCZone is an independent exam preparation platform. We are not affiliated with, endorsed by, or officially connected with the Staff Selection Commission (SSC), Government of India, or any government recruiting body. For official notifications and admit cards, always refer to <b>ssc.gov.in</b>.</p>
 </div>
 <div>
-  <h2 class="text-lg font-bold text-gray-900 mb-2">3. Subscription & Pass Access</h2>
-  <p>Subscriptions grant access to premium test series and practice modules for the specified duration. Passes are non-transferable and intended for single-user candidate use only.</p>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">3. Intellectual Property</h2>
+  <p>Original solution explanations, UI designs, notes compilation, graphics, and software code on SSCZone are the intellectual property of SSCZone Educational Technologies.</p>
 </div>
 <div>
-  <h2 class="text-lg font-bold text-gray-900 mb-2">4. User Accounts</h2>
-  <p>Users are responsible for maintaining confidentiality of account credentials. Account sharing or unauthorized automated scraping of questions is strictly prohibited.</p>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">4. User Accounts &amp; Fair Use</h2>
+  <p>Users are responsible for maintaining confidentiality of account credentials. Unauthorized automated scraping or abuse of platform APIs is prohibited. You may delete your account anytime at <b>ssczone.com/delete-account</b> or inside the app.</p>
 </div>`,
   },
   refund: {

@@ -146,7 +146,7 @@ export default function Footer() {
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <p>© {new Date().getFullYear()} {config.copyrightText}</p>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {config.legalLinks &&
               config.legalLinks.map((legal, idx) => (
                 <Link
@@ -157,6 +157,11 @@ export default function Footer() {
                   {legal.label}
                 </Link>
               ))}
+            {!config.legalLinks?.some((l) => l.href === "/delete-account") && (
+              <Link href="/delete-account" className="hover:text-slate-400 transition-colors">
+                Delete Account
+              </Link>
+            )}
           </div>
         </div>
       </div>

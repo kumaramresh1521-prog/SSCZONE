@@ -124,10 +124,10 @@ export default function DashboardPage() {
         // Background sync offline bookmarks with cloud
         await syncUserBookmarksWithSupabase().catch(() => {});
 
-        // 1. Fetch genuine database bookmarks with question and topic joins (or direct question_data)
+        // 1. Fetch genuine database bookmarks with question and topic joins (select('*') avoids failing if question_data is not migrated yet)
         const { data: dbBookmarks, count: bookmarkCount } = await supabase
           .from("bookmarks")
-          .select("id, tag, created_at, question_id, question_data, questions(id, question_text, topic_id, option_a, option_b, option_c, option_d, correct_answer, topics(title, subjects(title)))", { count: "exact" })
+          .select("*, questions(id, question_text, topic_id, option_a, option_b, option_c, option_d, correct_answer, topics(title, subjects(title)))", { count: "exact" })
           .eq("user_id", user.id)
           .order("created_at", { ascending: false })
           .limit(20);

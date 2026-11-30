@@ -102,6 +102,23 @@ function splitBilingual(text?: string | null): { english: string; hindi: string 
   // Find where Devanagari Hindi characters start
   const match = trimmed.search(/[\u0900-\u097F]/);
   if (match > 0) {
+    // Prefer an explicit blank-line boundary before the Hindi block. This keeps list items
+    // and math expressions on the English side instead of dragging them into the Hindi text.
+    const rawPrefix = trimmed.slice(0, match);
+    const lastBlank = rawPrefix.lastIndexOf("\n\n");
+    if (lastBlank !== -1) {
+      const afterBlank = rawPrefix.slice(lastBlank + 2).trim();
+      const looksLikeEnglishTail =
+        /[A-Za-z]{3,}/.test(afterBlank) ||
+        /[?!.]/.test(afterBlank) ||
+        /^[A-Za-z]{1,3}\s*:$/.test(afterBlank);
+      if (afterBlank.length <= 40 && !looksLikeEnglishTail) {
+        return {
+          english: trimmed.slice(0, lastBlank).trim(),
+          hindi: trimmed.slice(lastBlank).trim(),
+        };
+      }
+    }
     return {
       english: trimmed.slice(0, match).trim(),
       hindi: trimmed.slice(match).trim(),
@@ -1131,7 +1148,7 @@ export default function SpeedTestClient() {
                 {loadingQuestions ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                    <span>Preparing Speed Test...</span>
+                    <span>Loading...</span>
                   </>
                 ) : (
                   <>

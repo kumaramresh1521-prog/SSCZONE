@@ -41,7 +41,8 @@ function splitBilingualText(text?: string | null): { english: string; hindi: str
   }
 
   const firstHi = text.search(devanagariRegex);
-  const prefix = text.substring(0, firstHi).trim();
+  const rawPrefix = text.substring(0, firstHi);
+  const prefix = rawPrefix.trim();
 
   // If prefix is very short (< 3 words) and doesn't end in sentence punctuation,
   // it is just a Hindi question starting with an acronym (e.g. "CPU का मुख्य कार्य क्या है?")
@@ -50,10 +51,34 @@ function splitBilingualText(text?: string | null): { english: string; hindi: str
     return { english: text.trim(), hindi: text.trim(), isBilingual: false };
   }
 
+  // Prefer an explicit blank-line boundary before the Hindi block. This keeps list items
+  // and math expressions on the English side instead of dragging them into the Hindi text.
+  const lastBlank = rawPrefix.lastIndexOf("\n\n");
+  if (lastBlank !== -1) {
+    const afterBlank = rawPrefix.substring(lastBlank + 2).trim();
+    const looksLikeEnglishTail =
+      /[A-Za-z]{3,}/.test(afterBlank) ||
+      /[?!.]/.test(afterBlank) ||
+      /^[A-Za-z]{1,3}\s*:$/.test(afterBlank);
+    if (afterBlank.length <= 40 && !looksLikeEnglishTail) {
+      const en = text.substring(0, lastBlank).trim();
+      const hi = text.substring(lastBlank).trim();
+      if (hi.length > 0 && en.length > 0) {
+        return { english: en, hindi: hi, isBilingual: true };
+      }
+    }
+  }
+
   const m = prefix.match(/(\?|\.\s|\.\n|\:\s*)\s*(["'\w\s\d\+\-\=\/\^\{\}\(\)\[\]]{0,60})$/);
   if (m && m.index !== undefined) {
     const isDecimal = m[1].startsWith(".") && m.index > 0 && /\d/.test(prefix[m.index - 1]);
-    if (!isDecimal) {
+    // A colon split is only trustworthy when the Hindi side starts with Devanagari
+    // or a short acronym/code. If a full English phrase follows the colon, the colon
+    // belongs to the English question (e.g. "... does not satisfy: Sum of digits ...").
+    const hiHead = m[1].startsWith(":") ? prefix.substring(m.index + m[1].length).trim() : "";
+    const hiHeadWords = hiHead ? hiHead.split(/\s+/).filter(Boolean).length : 0;
+    const colonLooksEnglish = hiHeadWords >= 2 && /[a-z]{2,}/.test(hiHead);
+    if (!isDecimal && !colonLooksEnglish) {
       const punctPos = m.index + m[1].length;
       const en = text.substring(0, punctPos).trim();
       const hi = text.substring(punctPos).trim();

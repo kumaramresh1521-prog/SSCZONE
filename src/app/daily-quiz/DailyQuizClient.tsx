@@ -45,6 +45,7 @@ import { saveUserAttempt } from "@/lib/user-attempts-store";
 import { translateSingleQuestion } from "@/lib/translator";
 import { promptGuestLoginGate } from "@/components/GuestSessionGateModal";
 import type { DailyQuiz, DailyQuizQuestion } from "@/lib/daily-quiz-store";
+import SscZoneLoader from "@/components/SscZoneLoader";
 
 // Audio chime using Web Audio API (Zero external dependencies)
 function playChime(type: "tick" | "warning" | "finish" | "select") {
@@ -565,20 +566,7 @@ export default function DailyQuizClient() {
   // RENDER: LOADING STATE
   // ==========================================
   if (quizState === "loading_quiz") {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-blue-600/10 border border-blue-200 flex items-center justify-center mb-4 animate-bounce">
-          <Zap className="w-8 h-8 text-blue-600" />
-        </div>
-        <h2 className="text-xl font-bold text-slate-800 mb-2">Preparing Your Daily Free Quiz...</h2>
-        <p className="text-sm text-slate-500 max-w-sm mb-6">
-          Loading questions, LaTeX mathematical formulas, and options.
-        </p>
-        <div className="w-48 h-2 bg-slate-200 rounded-full overflow-hidden">
-          <div className="h-full bg-blue-600 rounded-full animate-pulse w-3/4"></div>
-        </div>
-      </div>
-    );
+    return <SscZoneLoader variant="light" label="Loading..." />;
   }
 
   // ==========================================

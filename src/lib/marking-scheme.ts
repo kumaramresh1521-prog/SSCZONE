@@ -1,3 +1,8 @@
+import {
+  resolveExamMarkingRule,
+  type ExamMarkingPolicyConfig,
+} from "@/lib/mobile-app-config";
+
 export interface MarkingScheme {
   positive: number;
   negative: number;
@@ -7,11 +12,13 @@ export interface MarkingScheme {
 interface MarkingSchemeInput {
   paperTitle?: string | null;
   examTitle?: string | null;
+  examSlug?: string | null;
   questionCount?: number | null;
+  markingPolicy?: ExamMarkingPolicyConfig | null;
 }
 
 /**
- * Standard SSC marking schemes.
+ * Standard SSC marking schemes (supports remote Admin overrides via examMarkingPolicy).
  *
  * CGL Tier 1   : +2.00 / -0.50  (100 Q, 200 marks)
  * CGL Tier 2   : +3.00 / -1.00  (130 Q, 390 marks)
@@ -28,11 +35,30 @@ interface MarkingSchemeInput {
 export function getMarkingScheme({
   paperTitle,
   examTitle,
+  examSlug,
   questionCount,
+  markingPolicy,
 }: MarkingSchemeInput): MarkingScheme {
+  const count = Math.max(0, Number(questionCount) || 0);
+
+  if (markingPolicy?.enabled) {
+    const resolved = resolveExamMarkingRule(
+      markingPolicy,
+      examSlug || examTitle,
+      paperTitle
+    );
+    return {
+      positive: resolved.positiveMarks,
+      negative: resolved.negativeMarks,
+      maxMarks:
+        count > 0
+          ? Number((count * resolved.positiveMarks).toFixed(2))
+          : Number((100 * resolved.positiveMarks).toFixed(2)),
+    };
+  }
+
   const paper = (paperTitle || "").toLowerCase();
   const exam = (examTitle || "").toLowerCase();
-  const count = Math.max(0, Number(questionCount) || 0);
 
   const build = (
     positive: number,

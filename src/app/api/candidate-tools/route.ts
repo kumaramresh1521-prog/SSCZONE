@@ -5,17 +5,35 @@ import { requireAdmin } from "@/lib/api-auth";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const showAll = searchParams.get("all") === "true";
+    const mobileOnly = searchParams.get("mobile") === "1";
     const tools = await getCandidateToolsAsync();
-    const result = showAll ? tools : tools.filter((t) => t.isActive !== false);
+    const result = showAll
+      ? tools
+      : tools.filter((t) => {
+          if (t.isActive === false) return false;
+          if (mobileOnly && t.showInMobile === false) return false;
+          return true;
+        });
 
     return NextResponse.json(
       { success: true, count: result.length, tools: result },
       {
         headers: {
+          ...CORS_HEADERS,
           "Cache-Control": "no-store, max-age=0",
         },
       }

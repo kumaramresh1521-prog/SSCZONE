@@ -15,7 +15,7 @@ export function parseQuestionHeading(rawText?: string | null): { instruction: st
   }
 
   // Pattern 2: "Select the most appropriate synonym/antonym of 'XYZ' in the following sentence: ..."
-  m = text.match(/^Select the most appropriate (synonym|antonym) of ([\s\S]+?)\s*:\s*([\s\S]+)$/i);
+  m = text.match(/^Select the most appropriate (synonym|antonym) of ([\s\S]+?)\s*:(?!\/\/)\s*([\s\S]+)$/i);
   if (m) {
     const type = m[1].toLowerCase() === 'synonym' ? 'Synonym' : 'Antonym';
     return {
@@ -25,7 +25,7 @@ export function parseQuestionHeading(rawText?: string | null): { instruction: st
   }
 
   // Pattern 3: Active / Passive Voice
-  m = text.match(/^(?:Select the correct active\/passive voice form of the given sentence|Select the correct active\/passive form of the given sentence|Change into active\/passive voice)\s*:\s*([\s\S]+)$/i);
+  m = text.match(/^(?:Select the correct active\/passive voice form of the given sentence|Select the correct active\/passive form of the given sentence|Change into active\/passive voice)\s*:(?!\/\/)\s*([\s\S]+)$/i);
   if (m) {
     return {
       instruction: 'Active / Passive Voice',
@@ -34,7 +34,7 @@ export function parseQuestionHeading(rawText?: string | null): { instruction: st
   }
 
   // Pattern 4: Direct / Indirect Narration
-  m = text.match(/^(?:Select the correct direct\/indirect form of the given sentence|Select the correct direct\/indirect form)\s*:\s*([\s\S]+)$/i);
+  m = text.match(/^(?:Select the correct direct\/indirect form of the given sentence|Select the correct direct\/indirect form)\s*:(?!\/\/)\s*([\s\S]+)$/i);
   if (m) {
     return {
       instruction: 'Direct / Indirect Narration',
@@ -51,7 +51,7 @@ export function parseQuestionHeading(rawText?: string | null): { instruction: st
     .trim();
 
   // Pattern 5: One-word substitution or Segment substitution
-  m = cleanText.match(/^(?:Select the option that can be used as a one-word substitute for the given phrase|Select option to substitute underlined segment|Select the option that can substitute the bracketed segment)\s*:\s*([\s\S]+)$/i);
+  m = cleanText.match(/^(?:Select the option that can be used as a one-word substitute for the given phrase|Select option to substitute underlined segment|Select the option that can substitute the bracketed segment)\s*:(?!\/\/)\s*([\s\S]+)$/i);
   if (m) {
     return {
       instruction: 'Sentence Improvement / Substitution',
@@ -69,7 +69,7 @@ export function parseQuestionHeading(rawText?: string | null): { instruction: st
   }
 
   // Pattern 7: Idioms and Phrases
-  m = text.match(/^Select the most appropriate meaning of (?:the underlined idiom in the given sentence|the given idiom)\s*:\s*([\s\S]+)$/i);
+  m = text.match(/^Select the most appropriate meaning of (?:the underlined idiom in the given sentence|the given idiom)\s*:(?!\/\/)\s*([\s\S]+)$/i);
   if (m) {
     return {
       instruction: 'Meaning of Idiom / Phrase',
@@ -78,7 +78,7 @@ export function parseQuestionHeading(rawText?: string | null): { instruction: st
   }
 
   // Pattern 8: Grammatical Error Identification
-  m = text.match(/^(?:The following sentence has been split into four segments|Parts of the following sentence have been given as options|Identify the segment in the sentence which contains a grammatical error)\s*\.?\s*(?:Identify the segment that contains a grammatical error|Select the option that contains an error)?\s*:\s*([\s\S]+)$/i);
+  m = text.match(/^(?:The following sentence has been split into four segments|Parts of the following sentence have been given as options|Identify the segment in the sentence which contains a grammatical error)\s*\.?\s*(?:Identify the segment that contains a grammatical error|Select the option that contains an error)?\s*:(?!\/\/)\s*([\s\S]+)$/i);
   if (m) {
     return {
       instruction: 'Identify Grammatical Error',
@@ -124,7 +124,7 @@ export function parseQuestionHeading(rawText?: string | null): { instruction: st
   }
 
   // Generic Pattern: "Instruction text:" followed by main text
-  m = text.match(/^(Select the [^:]+:|Identify the [^:]+:|In the following [^:]+:)\s*([\s\S]+)$/i);
+  m = text.match(/^((?:Select the|Identify the|In the following) [^:\n!]+?:(?!\/\/))\s*([\s\S]+)$/i);
   if (m && m[2].trim().length > 0) {
     return {
       instruction: m[1].replace(/:$/, '').trim(),
@@ -154,7 +154,9 @@ export default function QuestionText({
     const norm = content.replace(/\r\n/g, '\n').trim();
 
     // Check if content is a Reading Comprehension passage with question
-    const passageMatch = norm.match(/(?:^|\n)\s*PASSAGE\s*:\s*([\s\S]+?)\n\s*(?:QUESTION|Q)\s*:\s*([\s\S]+)$/i);
+    const passageMatch =
+      norm.match(/(?:^|\n)\s*PASSAGE\s*:\s*([\s\S]+?)\n\s*(?:QUESTION|Q)\s*:\s*([\s\S]+)$/i) ||
+      norm.match(/^(?:\*\*\s*)?Comprehension(?:\s*\([^)]*\))?(?:\s*\*\*)?\s*:?\s*([\s\S]+?)\n+\s*---+\s*\n+([\s\S]+)$/i);
     if (passageMatch) {
       const passageBody = passageMatch[1].trim();
       const questionPrompt = passageMatch[2].trim();
@@ -219,18 +221,47 @@ export default function QuestionText({
     const devanagariRegex = /[\u0900-\u097F]/;
     if (devanagariRegex.test(trimmed)) {
       const firstHi = trimmed.search(devanagariRegex);
-      const prefix = trimmed.substring(0, firstHi).trim();
+      const rawPrefix = trimmed.substring(0, firstHi);
+      const prefix = rawPrefix.trim();
       const wordsInPrefix = prefix.split(/\s+/).filter(Boolean).length;
 
       // Only treat as bilingual if prefix has at least 4 tokens AND contains lowercase English words (so code chains like "P 16 : R 18" don't split on colons)
       if (wordsInPrefix >= 4 && /\b[A-Za-z]*[a-z]{2,}\b/.test(prefix)) {
-        const m = prefix.match(/(\?|\.\s|\.\n|\:\s*)\s*(["'\w\s\d\+\-\=\/\^\{\}\(\)\[\]]{0,60})$/);
-        let en = prefix;
-        let hi = trimmed.substring(firstHi).trim();
-        if (m && m.index !== undefined) {
-          const punctPos = m.index + m[1].length;
-          en = trimmed.substring(0, punctPos).trim();
-          hi = trimmed.substring(punctPos).trim();
+        let en = "";
+        let hi = "";
+
+        // Prefer an explicit blank-line boundary before the Hindi block. This keeps list items
+        // and math expressions on the English side instead of dragging them into the Hindi text.
+        const lastBlank = rawPrefix.lastIndexOf("\n\n");
+        if (lastBlank !== -1) {
+          const afterBlank = rawPrefix.substring(lastBlank + 2).trim();
+          const looksLikeEnglishTail =
+            /[A-Za-z]{3,}/.test(afterBlank) ||
+            /[?!.]/.test(afterBlank) ||
+            /^[A-Za-z]{1,3}\s*:$/.test(afterBlank);
+          if (afterBlank.length <= 40 && !looksLikeEnglishTail) {
+            en = trimmed.substring(0, lastBlank).trim();
+            hi = trimmed.substring(lastBlank).trim();
+          }
+        }
+
+        if (!en || !hi) {
+          const m = prefix.match(/(\?|\.\s|\.\n|\:\s*)\s*(["'\w\s\d\+\-\=\/\^\{\}\(\)\[\]]{0,60})$/);
+          en = prefix;
+          hi = trimmed.substring(firstHi).trim();
+          if (m && m.index !== undefined) {
+            // A colon split is only trustworthy when the Hindi side starts with Devanagari
+            // or a short acronym/code. If a full English phrase follows the colon, the colon
+            // belongs to the English question (e.g. "... does not satisfy: Sum of digits ...").
+            const hiHead = m[1].startsWith(":") ? prefix.substring(m.index + m[1].length).trim() : "";
+            const hiHeadWords = hiHead ? hiHead.split(/\s+/).filter(Boolean).length : 0;
+            const colonLooksEnglish = hiHeadWords >= 2 && /[a-z]{2,}/.test(hiHead);
+            if (!colonLooksEnglish) {
+              const punctPos = m.index + m[1].length;
+              en = trimmed.substring(0, punctPos).trim();
+              hi = trimmed.substring(punctPos).trim();
+            }
+          }
         }
 
         if (en && hi) {

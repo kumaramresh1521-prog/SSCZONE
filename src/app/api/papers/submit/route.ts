@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase-server";
 import { getMarkingScheme } from "@/lib/marking-scheme";
+import { mergeMobileAppConfig } from "@/lib/mobile-app-config";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -10,44 +11,84 @@ const supabaseAdmin = createSupabaseClient(supabaseUrl, supabaseServiceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
+interface EvaluatedSolution {
+  correct_answer: string;
+  explanation: string | null;
+  is_correct: boolean;
+}
+
+async function saveUserAnswers(
+  attemptId: number,
+  questions: { id: number }[],
+  answers: Record<string, string | undefined>,
+  solutions: Record<number, EvaluatedSolution>
+) {
+  const userAnswersPayload = questions.map((q) => ({
+    attempt_id: attemptId,
+    question_id: q.id,
+    selected_answer: answers[q.id] ?? null,
+    is_correct: solutions[q.id].is_correct,
+  }));
+  await supabaseAdmin.from("user_answers").insert(userAnswersPayload);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { paperId, answers, timeSpentSeconds, attemptId } = body;
+    const { paperId, answers, attemptId } = body;
 
     if (!paperId || !answers || typeof answers !== "object") {
       return NextResponse.json({ error: "Invalid submission payload" }, { status: 400 });
     }
 
-    // 1. Fetch paper details and genuine questions
-    const [paperRes, questionsRes] = await Promise.all([
-      supabaseAdmin.from("previous_papers").select("*, exams(title)").eq("id", paperId).single(),
-      supabaseAdmin.from("paper_questions").select("*").eq("paper_id", paperId).order("question_number", { ascending: true })
+    // 1. Fetch only the fields needed to score & return explanations + live marking policy
+    const [paperRes, questionsRes, cfgRes] = await Promise.all([
+      supabaseAdmin.from("previous_papers").select("title, exams(title, slug)").eq("id", paperId).single(),
+      supabaseAdmin
+        .from("paper_questions")
+        .select("id, correct_answer, explanation")
+        .eq("paper_id", paperId),
+      supabaseAdmin
+        .from("site_settings")
+        .select("value")
+        .eq("key", "mobile_app_config")
+        .maybeSingle(),
     ]);
 
     if (!paperRes.data || !questionsRes.data) {
       return NextResponse.json({ error: "Exam paper questions not found" }, { status: 404 });
     }
 
-    const paper = paperRes.data;
+    const paper = paperRes.data as {
+      title: string;
+      exams?: { title?: string; slug?: string } | { title?: string; slug?: string }[] | null;
+    };
     const questions = questionsRes.data;
+    const examObj = Array.isArray(paper.exams) ? paper.exams[0] : paper.exams;
+    const examTitle = examObj?.title;
+    const examSlug = examObj?.slug;
+    const markingPolicy = cfgRes?.data?.value
+      ? mergeMobileAppConfig(cfgRes.data.value).examMarkingPolicy
+      : null;
 
-    // 2. Standard SSC marking scheme (shared with the client scorecard)
+    // 2. Standard SSC marking scheme (honors Admin examMarkingPolicy if enabled)
     const {
       positive: positiveMarks,
       negative: negativeMarks,
       maxMarks,
     } = getMarkingScheme({
       paperTitle: paper.title,
-      examTitle: paper.exams?.title,
+      examTitle,
+      examSlug,
       questionCount: questions.length,
+      markingPolicy,
     });
 
     // 3. Evaluate candidate answers on server
     let correctCount = 0;
     let wrongCount = 0;
     let unattemptedCount = 0;
-    const solutions: Record<number, { correct_answer: string; explanation: string | null; is_correct: boolean }> = {};
+    const solutions: Record<number, EvaluatedSolution> = {};
 
     questions.forEach((q) => {
       const selected = answers[q.id];
@@ -77,74 +118,86 @@ export async function POST(req: NextRequest) {
     const attemptedCount = correctCount + wrongCount;
     const accuracy = attemptedCount > 0 ? parseFloat(((correctCount / attemptedCount) * 100).toFixed(1)) : 0;
 
-    // 4. Save attempt in DB if user is logged in
-    try {
-      const serverSupabase = await createClient();
-      const { data: { user } } = await serverSupabase.auth.getUser();
+    // 4. Save attempt in DB only when caller carries Supabase auth context
+    const cookieHeader = req.headers.get("cookie") || "";
+    const hasAuthContext = cookieHeader.includes("sb-") || Boolean(req.headers.get("authorization"));
+    const requestedAttemptId = Number(attemptId);
+    const hasAttemptId = Number.isFinite(requestedAttemptId) && requestedAttemptId > 0;
 
-      let savedAttemptId = attemptId;
-      if (user) {
-        const requestedAttemptId = Number(attemptId);
-        const hasAttemptId =
-          Number.isFinite(requestedAttemptId) && requestedAttemptId > 0;
-
+    if (hasAuthContext) {
+      try {
         if (hasAttemptId) {
-          // IDOR guard: only the owner of this attempt (and this paper) may update it.
-          const { data: ownedAttempt } = await supabaseAdmin
-            .from("test_attempts")
-            .select("id")
-            .eq("id", requestedAttemptId)
-            .eq("user_id", user.id)
-            .eq("paper_id", Number(paperId))
-            .maybeSingle();
+          const serverSupabase = await createClient();
+          const { data: { user } } = await serverSupabase.auth.getUser();
 
-          if (!ownedAttempt) {
-            return NextResponse.json(
-              { error: "Attempt not found for this user." },
-              { status: 403 }
-            );
+          if (user) {
+            // IDOR guard: only the owner of this attempt (and this paper) may update it.
+            const { data: ownedAttempt } = await supabaseAdmin
+              .from("test_attempts")
+              .select("id")
+              .eq("id", requestedAttemptId)
+              .eq("user_id", user.id)
+              .eq("paper_id", Number(paperId))
+              .maybeSingle();
+
+            if (!ownedAttempt) {
+              return NextResponse.json(
+                { error: "Attempt not found for this user." },
+                { status: 403 }
+              );
+            }
+
+            after(async () => {
+              try {
+                await supabaseAdmin
+                  .from("test_attempts")
+                  .update({
+                    end_time: new Date().toISOString(),
+                    score: Math.round(finalScore),
+                    total_questions: questions.length,
+                    status: "completed",
+                  })
+                  .eq("id", requestedAttemptId)
+                  .eq("user_id", user.id);
+
+                await saveUserAnswers(requestedAttemptId, questions, answers, solutions);
+              } catch (dbErr) {
+                console.error("Error updating test attempt in DB:", dbErr);
+              }
+            });
           }
-
-          savedAttemptId = requestedAttemptId;
-
-          await supabaseAdmin
-            .from("test_attempts")
-            .update({
-              end_time: new Date().toISOString(),
-              score: Math.round(finalScore),
-              total_questions: questions.length,
-              status: "completed",
-            })
-            .eq("id", requestedAttemptId)
-            .eq("user_id", user.id);
         } else {
-          const { data: newAttempt } = await supabaseAdmin
-            .from("test_attempts")
-            .insert({
-              user_id: user.id,
-              paper_id: paperId,
-              score: Math.round(finalScore),
-              total_questions: questions.length,
-              status: "completed",
-              end_time: new Date().toISOString(),
-            })
-            .select("id")
-            .single();
-          if (newAttempt) savedAttemptId = newAttempt.id;
-        }
+          // Defer auth lookup and new attempt insertion until after response is sent
+          after(async () => {
+            try {
+              const serverSupabase = await createClient();
+              const { data: { user } } = await serverSupabase.auth.getUser();
+              if (!user) return;
 
-        if (savedAttemptId) {
-          const userAnswersPayload = questions.map((q) => ({
-            attempt_id: savedAttemptId,
-            question_id: q.id,
-            selected_answer: answers[q.id] ?? null,
-            is_correct: solutions[q.id].is_correct,
-          }));
-          await supabaseAdmin.from("user_answers").insert(userAnswersPayload);
+              const { data: newAttempt } = await supabaseAdmin
+                .from("test_attempts")
+                .insert({
+                  user_id: user.id,
+                  paper_id: paperId,
+                  score: Math.round(finalScore),
+                  total_questions: questions.length,
+                  status: "completed",
+                  end_time: new Date().toISOString(),
+                })
+                .select("id")
+                .single();
+
+              if (newAttempt) {
+                await saveUserAnswers(newAttempt.id, questions, answers, solutions);
+              }
+            } catch (dbErr) {
+              console.error("Error storing test attempt in DB:", dbErr);
+            }
+          });
         }
+      } catch (dbErr) {
+        console.error("Error verifying test attempt auth:", dbErr);
       }
-    } catch (dbErr) {
-      console.error("Error storing test attempt in DB:", dbErr);
     }
 
     return NextResponse.json({

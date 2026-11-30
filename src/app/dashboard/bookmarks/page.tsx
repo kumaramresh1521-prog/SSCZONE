@@ -137,9 +137,10 @@ export default function BookmarksPage() {
         // Sync local offline bookmarks with Supabase account in background
         await syncUserBookmarksWithSupabase().catch(() => {});
 
+        // Use select('*') so query succeeds both before and after bookmarks_universal_support.sql is applied
         const { data: bookmarks, error: bookmarksError } = await supabase
           .from("bookmarks")
-          .select("id, question_id, tag, created_at, question_data")
+          .select("*")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false });
 
@@ -307,7 +308,7 @@ export default function BookmarksPage() {
     try {
       const q = savedQuestions.find((item) => item.bookmarkId === bookmarkId);
       if (q) {
-        removeCollectedQuestion(q.id || q.question_text);
+        removeCollectedQuestion(bookmarkId < 990000 ? `bm_${bookmarkId}` : q.question_text);
       }
       if (bookmarkId < 990000) {
         await supabase.from("bookmarks").delete().eq("id", bookmarkId);

@@ -141,6 +141,64 @@ export interface PackagesControlConfig {
   upgradeUrl: string;
 }
 
+export type ExamTimerMode = "composite" | "sectional";
+
+export interface ExamTimerRule {
+  defaultTimerMode: ExamTimerMode;
+  allowStudentSwitch: boolean;
+  sectionMinutes: number;
+  compositeMinutes?: number;
+}
+
+export interface ExamTimerPolicyConfig {
+  enabled: boolean;
+  defaultRule: ExamTimerRule;
+  byExam: Record<string, ExamTimerRule>;
+}
+
+export interface ExamMarkingRule {
+  positiveMarks: number;
+  negativeMarks: number;
+}
+
+export interface ExamMarkingPolicyConfig {
+  enabled: boolean;
+  defaultRule: ExamMarkingRule;
+  byExam: Record<string, ExamMarkingRule>;
+}
+
+export interface FocusTimerPresetItem {
+  id: string;
+  labelEn: string;
+  labelHi: string;
+  minutes: number;
+  mode: "focus" | "break";
+}
+
+export interface FocusTimerConfig {
+  enabled: boolean;
+  defaultDailyGoalMinutes: number;
+  presets: FocusTimerPresetItem[];
+}
+
+export interface AppLinksConfig {
+  enabled: boolean;
+  supportEmail: string;
+  websiteBaseUrl: string;
+  privacyUrl: string;
+  termsUrl: string;
+  deleteAccountUrl: string;
+  telegramUrl: string;
+  youtubeUrl: string;
+}
+
+export interface PushNotificationConfig {
+  enabled: boolean;
+  projectId: string;
+  defaultChannelName: string;
+  askPermissionAfterOnboarding: boolean;
+}
+
 export type CustomStudyModuleColor =
   | "green"
   | "blue"
@@ -209,6 +267,7 @@ export interface MobileAppConfig {
     minRequiredVersion: string;
     forceUpdate: boolean;
     downloadUrl: string;
+    playStoreUrl?: string;
     releaseNotes: string;
   };
   homeBanners: BannerItem[];
@@ -231,6 +290,11 @@ export interface MobileAppConfig {
   telemetry: TelemetryConfig;
   adsControl: AdsControlConfig;
   packagesControl: PackagesControlConfig;
+  examTimerPolicy: ExamTimerPolicyConfig;
+  examMarkingPolicy: ExamMarkingPolicyConfig;
+  focusTimerConfig: FocusTimerConfig;
+  appLinks: AppLinksConfig;
+  pushNotifications: PushNotificationConfig;
   updatedAt?: string;
 }
 
@@ -257,6 +321,7 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     minRequiredVersion: "1.0.0",
     forceUpdate: false,
     downloadUrl: "https://doc.ssczone.com/apk/SSCZone.apk",
+    playStoreUrl: "https://play.google.com/store/apps/details?id=com.ssczone.app",
     releaseNotes: "SSCZone official release with 125+ PYQ papers, 20,480+ MCQs, 3-pillar Syllabus Tracker & KaTeX math support.",
   },
   homeBanners: [],
@@ -340,10 +405,251 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     upgradeSubtitle: "Unlock all shift papers & full solutions",
     upgradeUrl: "https://ssczone.com/pricing",
   },
+  examTimerPolicy: {
+    enabled: true,
+    defaultRule: {
+      defaultTimerMode: "sectional",
+      allowStudentSwitch: true,
+      sectionMinutes: 15,
+      compositeMinutes: 0,
+    },
+    byExam: {
+      "ssc-cgl": {
+        defaultTimerMode: "sectional",
+        allowStudentSwitch: true,
+        sectionMinutes: 15,
+        compositeMinutes: 60,
+      },
+      "ssc-chsl": {
+        defaultTimerMode: "sectional",
+        allowStudentSwitch: true,
+        sectionMinutes: 15,
+        compositeMinutes: 60,
+      },
+      "ssc-cpo": {
+        defaultTimerMode: "sectional",
+        allowStudentSwitch: true,
+        sectionMinutes: 15,
+        compositeMinutes: 120,
+      },
+      "ssc-mts": {
+        defaultTimerMode: "composite",
+        allowStudentSwitch: true,
+        sectionMinutes: 15,
+        compositeMinutes: 90,
+      },
+      "ssc-gd": {
+        defaultTimerMode: "composite",
+        allowStudentSwitch: true,
+        sectionMinutes: 15,
+        compositeMinutes: 60,
+      },
+    },
+  },
+  examMarkingPolicy: {
+    enabled: true,
+    defaultRule: { positiveMarks: 2, negativeMarks: 0.5 },
+    byExam: {
+      "ssc-cgl": { positiveMarks: 2, negativeMarks: 0.5 },
+      "ssc-cgl-tier-2": { positiveMarks: 3, negativeMarks: 1 },
+      "ssc-chsl": { positiveMarks: 2, negativeMarks: 0.5 },
+      "ssc-chsl-tier-2": { positiveMarks: 3, negativeMarks: 1 },
+      "ssc-cpo": { positiveMarks: 1, negativeMarks: 0.25 },
+      "ssc-mts": { positiveMarks: 3, negativeMarks: 0 },
+      "ssc-gd": { positiveMarks: 2, negativeMarks: 0.25 },
+      "ssc-steno": { positiveMarks: 1, negativeMarks: 0.25 },
+      "ssc-selection-post": { positiveMarks: 2, negativeMarks: 0.5 },
+    },
+  },
+  focusTimerConfig: {
+    enabled: true,
+    defaultDailyGoalMinutes: 120,
+    presets: [
+      { id: "pom25", labelEn: "25m Focus", labelHi: "25 मि फोकस", minutes: 25, mode: "focus" },
+      { id: "deep45", labelEn: "45m Deep", labelHi: "45 मि डीप", minutes: 45, mode: "focus" },
+      { id: "mock60", labelEn: "60m Marathon", labelHi: "60 मि मैराथन", minutes: 60, mode: "focus" },
+      { id: "quick1", labelEn: "1m Quick", labelHi: "1 मि त्वरित", minutes: 1, mode: "focus" },
+      { id: "brk5", labelEn: "5m Break", labelHi: "5 मि ब्रेक", minutes: 5, mode: "break" },
+      { id: "brk15", labelEn: "15m Rest", labelHi: "15 मि विश्राम", minutes: 15, mode: "break" },
+    ],
+  },
+  appLinks: {
+    enabled: true,
+    supportEmail: "support@ssczone.com",
+    websiteBaseUrl: "https://ssczone.com",
+    privacyUrl: "https://ssczone.com/privacy",
+    termsUrl: "https://ssczone.com/terms",
+    deleteAccountUrl: "https://ssczone.com/delete-account",
+    telegramUrl: "",
+    youtubeUrl: "",
+  },
+  pushNotifications: {
+    enabled: true,
+    projectId: "ssczone-app-push",
+    defaultChannelName: "SSCZone Alerts & Quizzes",
+    askPermissionAfterOnboarding: true,
+  },
 };
+
+function normalizeExamPolicySlug(rawInput?: string): string {
+  const raw = (rawInput || "").toLowerCase().trim();
+  if (!raw) return "";
+  if (raw.includes("chsl")) return "ssc-chsl";
+  if (raw.includes("cpo")) return "ssc-cpo";
+  if (raw.includes("mts")) return "ssc-mts";
+  if (raw.includes("gd")) return "ssc-gd";
+  if (raw.includes("steno")) return "ssc-steno";
+  if (raw.includes("selection post") || raw.includes("selection-post")) return "ssc-selection-post";
+  if (raw.includes("cgl")) return "ssc-cgl";
+  return "";
+}
+
+function mergeTimerRule(base: ExamTimerRule, patch?: any): ExamTimerRule {
+  if (!patch || typeof patch !== "object") return base;
+  return {
+    defaultTimerMode: patch.defaultTimerMode === "composite" ? "composite" : patch.defaultTimerMode === "sectional" ? "sectional" : base.defaultTimerMode,
+    allowStudentSwitch:
+      typeof patch.allowStudentSwitch === "boolean"
+        ? patch.allowStudentSwitch
+        : base.allowStudentSwitch,
+    sectionMinutes:
+      typeof patch.sectionMinutes === "number" && patch.sectionMinutes >= 1
+        ? Math.min(120, Math.round(patch.sectionMinutes))
+        : base.sectionMinutes,
+    compositeMinutes:
+      typeof patch.compositeMinutes === "number" && patch.compositeMinutes >= 0
+        ? Math.min(240, Math.round(patch.compositeMinutes))
+        : base.compositeMinutes ?? 0,
+  };
+}
+
+function mergeMarkingRule(base: ExamMarkingRule, patch?: any): ExamMarkingRule {
+  if (!patch || typeof patch !== "object") return base;
+  const pos = Number(patch.positiveMarks);
+  const neg = Number(patch.negativeMarks);
+  return {
+    positiveMarks: Number.isFinite(pos) && pos > 0 ? Math.min(20, Number(pos.toFixed(2))) : base.positiveMarks,
+    negativeMarks: Number.isFinite(neg) && neg >= 0 ? Math.min(10, Number(neg.toFixed(2))) : base.negativeMarks,
+  };
+}
+
+export function resolveExamTimerRule(
+  policy?: ExamTimerPolicyConfig | null,
+  examSlugOrTitle?: string
+): ExamTimerRule {
+  const fallback = DEFAULT_MOBILE_APP_CONFIG.examTimerPolicy.defaultRule;
+  if (!policy) return fallback;
+  const def = mergeTimerRule(fallback, policy.defaultRule);
+  if (!policy.enabled) return def;
+
+  const byExam = policy.byExam || {};
+  const raw = (examSlugOrTitle || "").toLowerCase().trim();
+  if (!raw) return def;
+
+  if (byExam[raw]) return mergeTimerRule(def, byExam[raw]);
+
+  const normalizedSlug = normalizeExamPolicySlug(raw);
+  if (normalizedSlug && byExam[normalizedSlug]) {
+    return mergeTimerRule(def, byExam[normalizedSlug]);
+  }
+
+  for (const [k, rule] of Object.entries(byExam)) {
+    const cleanKey = k.toLowerCase().trim();
+    if (cleanKey && raw.includes(cleanKey)) {
+      return mergeTimerRule(def, rule);
+    }
+  }
+
+  return def;
+}
+
+export function resolveExamMarkingRule(
+  policy?: ExamMarkingPolicyConfig | null,
+  examSlugOrTitle?: string | null,
+  paperTitle?: string | null
+): ExamMarkingRule {
+  const fallback = DEFAULT_MOBILE_APP_CONFIG.examMarkingPolicy.defaultRule;
+  const def = mergeMarkingRule(fallback, policy?.defaultRule);
+  if (!policy || !policy.enabled) return def;
+
+  const byExam = policy.byExam || {};
+  const rawExam = (examSlugOrTitle || "").toLowerCase().trim();
+  const rawPaper = (paperTitle || "").toLowerCase().trim();
+  const combined = `${rawExam} ${rawPaper}`.trim();
+  const isTier2 = /tier[- ]?ii|tier[- ]?2|mains/i.test(rawPaper);
+
+  const normalizedSlug = normalizeExamPolicySlug(rawExam) || normalizeExamPolicySlug(rawPaper);
+  if (isTier2 && normalizedSlug) {
+    const tier2Key = `${normalizedSlug}-tier-2`;
+    if (byExam[tier2Key]) return mergeMarkingRule(def, byExam[tier2Key]);
+    if (byExam["ssc-cgl-tier-2"] && (normalizedSlug === "ssc-cgl" || normalizedSlug === "ssc-chsl")) {
+      return mergeMarkingRule(def, byExam["ssc-cgl-tier-2"]);
+    }
+  }
+
+  if (rawExam && byExam[rawExam]) return mergeMarkingRule(def, byExam[rawExam]);
+  if (normalizedSlug && byExam[normalizedSlug]) return mergeMarkingRule(def, byExam[normalizedSlug]);
+
+  for (const [k, rule] of Object.entries(byExam)) {
+    const cleanKey = k.toLowerCase().trim();
+    if (cleanKey && !cleanKey.endsWith("-tier-2") && combined.includes(cleanKey)) {
+      return mergeMarkingRule(def, rule);
+    }
+  }
+
+  return def;
+}
 
 export function mergeMobileAppConfig(raw: any): MobileAppConfig {
   const src = raw && typeof raw === "object" ? raw : {};
+  const mergedDefaultRule = mergeTimerRule(
+    DEFAULT_MOBILE_APP_CONFIG.examTimerPolicy.defaultRule,
+    src.examTimerPolicy?.defaultRule
+  );
+  const mergedByExam: Record<string, ExamTimerRule> = {
+    ...DEFAULT_MOBILE_APP_CONFIG.examTimerPolicy.byExam,
+  };
+  if (src.examTimerPolicy?.byExam && typeof src.examTimerPolicy.byExam === "object") {
+    for (const [slug, rule] of Object.entries(src.examTimerPolicy.byExam)) {
+      const clean = slug.toLowerCase().trim();
+      if (!clean) continue;
+      mergedByExam[clean] = mergeTimerRule(mergedDefaultRule, rule);
+    }
+  }
+
+  const mergedMarkingDefault = mergeMarkingRule(
+    DEFAULT_MOBILE_APP_CONFIG.examMarkingPolicy.defaultRule,
+    src.examMarkingPolicy?.defaultRule
+  );
+  const mergedMarkingByExam: Record<string, ExamMarkingRule> = {
+    ...DEFAULT_MOBILE_APP_CONFIG.examMarkingPolicy.byExam,
+  };
+  if (src.examMarkingPolicy?.byExam && typeof src.examMarkingPolicy.byExam === "object") {
+    for (const [slug, rule] of Object.entries(src.examMarkingPolicy.byExam)) {
+      const clean = slug.toLowerCase().trim();
+      if (!clean) continue;
+      mergedMarkingByExam[clean] = mergeMarkingRule(mergedMarkingDefault, rule);
+    }
+  }
+
+  const sanitizedPresets: FocusTimerPresetItem[] = Array.isArray(src.focusTimerConfig?.presets)
+    ? src.focusTimerConfig.presets
+        .filter((p: any) => p && typeof p.minutes === "number" && p.minutes >= 1)
+        .map((p: any, idx: number) => ({
+          id: String(p.id || `preset_${idx + 1}`),
+          labelEn: String(p.labelEn || `${Math.round(p.minutes)}m Focus`).trim(),
+          labelHi: String(p.labelHi || `${Math.round(p.minutes)} मि`).trim(),
+          minutes: Math.max(1, Math.min(180, Math.round(p.minutes))),
+          mode: p.mode === "break" ? "break" : "focus",
+        }))
+    : DEFAULT_MOBILE_APP_CONFIG.focusTimerConfig.presets;
+
+  const rawGoal = Number(src.focusTimerConfig?.defaultDailyGoalMinutes);
+  const safeGoal =
+    Number.isFinite(rawGoal) && rawGoal >= 15
+      ? Math.min(600, Math.round(rawGoal))
+      : DEFAULT_MOBILE_APP_CONFIG.focusTimerConfig.defaultDailyGoalMinutes;
+
   return {
     ...DEFAULT_MOBILE_APP_CONFIG,
     ...src,
@@ -419,6 +725,49 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
     packagesControl: {
       ...DEFAULT_MOBILE_APP_CONFIG.packagesControl,
       ...(src.packagesControl || {}),
+    },
+    examTimerPolicy: {
+      enabled:
+        typeof src.examTimerPolicy?.enabled === "boolean"
+          ? src.examTimerPolicy.enabled
+          : DEFAULT_MOBILE_APP_CONFIG.examTimerPolicy.enabled,
+      defaultRule: mergedDefaultRule,
+      byExam: mergedByExam,
+    },
+    examMarkingPolicy: {
+      enabled:
+        typeof src.examMarkingPolicy?.enabled === "boolean"
+          ? src.examMarkingPolicy.enabled
+          : DEFAULT_MOBILE_APP_CONFIG.examMarkingPolicy.enabled,
+      defaultRule: mergedMarkingDefault,
+      byExam: mergedMarkingByExam,
+    },
+    focusTimerConfig: {
+      enabled:
+        typeof src.focusTimerConfig?.enabled === "boolean"
+          ? src.focusTimerConfig.enabled
+          : DEFAULT_MOBILE_APP_CONFIG.focusTimerConfig.enabled,
+      defaultDailyGoalMinutes: safeGoal,
+      presets:
+        sanitizedPresets.length > 0
+          ? sanitizedPresets
+          : DEFAULT_MOBILE_APP_CONFIG.focusTimerConfig.presets,
+    },
+    appLinks: {
+      ...DEFAULT_MOBILE_APP_CONFIG.appLinks,
+      ...(src.appLinks || {}),
+      enabled:
+        typeof src.appLinks?.enabled === "boolean"
+          ? src.appLinks.enabled
+          : DEFAULT_MOBILE_APP_CONFIG.appLinks.enabled,
+    },
+    pushNotifications: {
+      ...DEFAULT_MOBILE_APP_CONFIG.pushNotifications,
+      ...(src.pushNotifications || {}),
+      enabled:
+        typeof src.pushNotifications?.enabled === "boolean"
+          ? src.pushNotifications.enabled
+          : DEFAULT_MOBILE_APP_CONFIG.pushNotifications.enabled,
     },
   };
 }

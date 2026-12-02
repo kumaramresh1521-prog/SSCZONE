@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SyllabusTrackerClient from "./SyllabusTrackerClient";
 import { buildPageMetadata } from "@/lib/seo-store";
+import { createClient } from "@/lib/supabase-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata("/syllabus", {
@@ -23,6 +24,23 @@ export async function generateMetadata(): Promise<Metadata> {
 export const dynamic = "force-dynamic";
 
 export default async function SyllabusPage() {
+  let activeExamSlugs: string[] | undefined;
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("exams")
+      .select("slug, title")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      activeExamSlugs = data
+        .map((e: any) => String(e?.slug || e?.title || "").trim())
+        .filter(Boolean);
+    }
+  } catch {
+    // Graceful fallback to default exam list in client
+  }
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Course",
@@ -46,7 +64,7 @@ export default async function SyllabusPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <SyllabusTrackerClient />
+      <SyllabusTrackerClient activeExamSlugs={activeExamSlugs} />
     </>
   );
 }

@@ -178,8 +178,38 @@ function getAttachmentIcon(type: ChapterAttachment["type"]) {
   }
 }
 
-export default function SyllabusTrackerClient() {
-  const [selectedExamSlug, setSelectedExamSlug] = useState<string>("ssc-cgl");
+function normalizeSyllabusSlug(slug?: string): ExamSyllabus["exam_slug"] {
+  const s = (slug || "ssc-cgl").toLowerCase();
+  if (s.includes("chsl")) return "ssc-chsl";
+  if (s.includes("cpo")) return "ssc-cpo";
+  if (s.includes("mts")) return "ssc-mts";
+  if (s.includes("gd")) return "ssc-gd";
+  return "ssc-cgl";
+}
+
+interface SyllabusTrackerClientProps {
+  activeExamSlugs?: string[];
+}
+
+export default function SyllabusTrackerClient({ activeExamSlugs }: SyllabusTrackerClientProps = {}) {
+  const visibleExamSyllabuses = useMemo(() => {
+    if (!Array.isArray(activeExamSlugs) || activeExamSlugs.length === 0) {
+      return ALL_EXAM_SYLLABUSES;
+    }
+    const allowed = new Set(activeExamSlugs.map((s) => normalizeSyllabusSlug(s)));
+    const filtered = ALL_EXAM_SYLLABUSES.filter((ex) => allowed.has(ex.exam_slug));
+    return filtered.length > 0 ? filtered : [ALL_EXAM_SYLLABUSES[0]];
+  }, [activeExamSlugs]);
+
+  const [selectedExamSlug, setSelectedExamSlug] = useState<string>(
+    () => visibleExamSyllabuses[0]?.exam_slug || "ssc-cgl"
+  );
+
+  useEffect(() => {
+    if (!visibleExamSyllabuses.some((ex) => ex.exam_slug === selectedExamSlug)) {
+      setSelectedExamSlug(visibleExamSyllabuses[0]?.exam_slug || "ssc-cgl");
+    }
+  }, [visibleExamSyllabuses, selectedExamSlug]);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("quant");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [filterType, setFilterType] = useState<"all" | "high_weightage" | "pending" | "mastered">("all");
@@ -975,10 +1005,10 @@ export default function SyllabusTrackerClient() {
           {/* ── EXAM PICKER & OVERALL PROGRESS BAR ── */}
           <div className="mt-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             
-            {/* Exam selector buttons */}
+            {/* Exam selector buttons (synced with Admin active exams) */}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs uppercase font-bold text-slate-400 mr-1">Target Exam:</span>
-              {ALL_EXAM_SYLLABUSES.map((exam) => {
+              {visibleExamSyllabuses.map((exam) => {
                 const isActive = exam.exam_slug === selectedExamSlug;
                 return (
                   <button

@@ -51,7 +51,7 @@ import {
   UserPlus
 } from "lucide-react";
 import { getPyqQuestionCanonicalPath } from "@/lib/question-seo";
-import { resolvePaperId, getPaperSlug } from "@/lib/paper-slugs";
+import { resolvePaperIdWithFallback, getPaperSlug } from "@/lib/paper-slugs";
 import { isPaperTranslatorAllowed } from "@/lib/paper-pdf-store";
 import { promptGuestLoginGate } from "@/components/GuestSessionGateModal";
 import SscZoneLoader from "@/components/SscZoneLoader";
@@ -80,6 +80,33 @@ function formatTimer(seconds: number) {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+}
+
+const EXAM_FULL_NAMES: Record<string, string> = {
+  "ssc cgl": "Combined Graduate Level Examination",
+  "ssc chsl": "Combined Higher Secondary Level Examination",
+  "ssc cpo": "Sub-Inspector in Delhi Police & CAPFs Examination",
+  "ssc mts": "Multi-Tasking (Non-Technical) Staff Examination",
+  "ssc gd": "Constable (GD) in CAPFs Examination",
+  "ssc gd constable": "Constable (GD) in CAPFs Examination",
+  "ssc stenographer": "Stenographer Grade 'C' & 'D' Examination",
+  "ssc selection post": "Selection Post Examination",
+};
+
+function getCbtExamDisplayMeta(paper: any) {
+  const title = String(paper?.title || "").trim();
+  const examShortRaw = String(paper?.exams?.title || "").trim();
+  const shortMatch = examShortRaw || (title.match(/^(SSC\s+[A-Za-z]+(?:\s+Post|\s+Constable)?)/i)?.[1] ?? "SSC Exam");
+  const fullExamName = EXAM_FULL_NAMES[shortMatch.toLowerCase()] || `${shortMatch} Examination`;
+  const isTier2 = /tier[- ]?ii\b|tier[- ]?2\b|mains/i.test(title);
+  const tierLabel = isTier2 ? "Tier-II" : "Tier-I";
+  const tierHindi = isTier2 ? "टियर-2" : "टियर-1";
+  return {
+    examShort: shortMatch.toUpperCase(),
+    tierLabel,
+    tierHindi,
+    headerTitle: `${fullExamName} (${tierLabel}) — Computer Based Test`,
+  };
 }
 
 // ── Smart Bilingual Question Statement Parser (Zero Discarded Text) ──
@@ -306,7 +333,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
     async function init() {
       const resolvedParams = await params;
       const rawParam = resolvedParams.paperId;
-      const resolvedId = resolvePaperId(rawParam);
+      const resolvedId = await resolvePaperIdWithFallback(rawParam, supabase);
 
       if (!resolvedId) {
         if (isMounted) {
@@ -1319,6 +1346,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
   // ═══════════════════════════════════════════════════════════════════
   if (!started && paper) {
     const candidateName = currentUser?.user_metadata?.full_name || currentUser?.email?.split("@")[0] || "Aspirant";
+    const examMeta = getCbtExamDisplayMeta(paper);
 
     return (
       <div className="h-screen w-full max-w-full overflow-y-auto bg-[#F0F2F5] text-slate-800 font-sans flex flex-col justify-between select-none">
@@ -1334,7 +1362,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                 SSCZone CBT Simulation • Practice Mode
               </div>
               <h1 className="text-sm sm:text-base font-black tracking-wide truncate">
-                Combined Graduate Level Examination (Tier-I) — Computer Based Test
+                {examMeta.headerTitle}
               </h1>
             </div>
           </div>
@@ -1497,7 +1525,7 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                         <p className="text-[11px] leading-relaxed text-amber-900">
                           {timerMode === "composite" ? (
                             <>
-                              SSC CGL टियर-1 में <b>कोई सेक्शनल टाइम लॉक या पाबंदी नहीं होती</b>। स्क्रीन के ऊपर दाईं ओर कुल <b>60 मिनट</b> का संयुक्त सर्वर टाइमर चलेगा। आप परीक्षा के दौरान किसी भी समय किसी भी सेक्शन (रीजनिंग, सामान्य ज्ञान, गणित, अंग्रेजी) और प्रश्न पर स्वतंत्र रूप से स्विच कर सकते हैं।
+                              {examMeta.examShort} {examMeta.tierHindi} में <b>कोई सेक्शनल टाइम लॉक या पाबंदी नहीं होती</b>। स्क्रीन के ऊपर दाईं ओर कुल <b>{compositeDurationMinutes} मिनट</b> का संयुक्त सर्वर टाइमर चलेगा। आप परीक्षा के दौरान किसी भी समय किसी भी सेक्शन (रीजनिंग, सामान्य ज्ञान, गणित, अंग्रेजी) और प्रश्न पर स्वतंत्र रूप से स्विच कर सकते हैं।
                             </>
                           ) : (
                             <>
@@ -1732,11 +1760,11 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                 </div>
                 <div className="flex justify-between">
                   <span>Exam Tier:</span>
-                  <span className="font-bold text-slate-800">Tier-I Practice</span>
+                  <span className="font-bold text-slate-800">{examMeta.tierLabel} Practice</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Marking:</span>
-                  <span className="font-bold text-emerald-700">+2.00 / -0.50</span>
+                  <span className="font-bold text-emerald-700">+{markingScheme.positive.toFixed(2)} / -{markingScheme.negative.toFixed(2)}</span>
                 </div>
               </div>
             </div>

@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import { requireAdmin } from "@/lib/api-auth";
 import { syncPyqToQuestionBank } from "@/lib/question-sync";
-import { resolvePaperId } from "@/lib/paper-slugs";
+import { resolvePaperIdWithFallback } from "@/lib/paper-slugs";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Missing paperId" }, { status: 400 });
   }
 
-  const paperId = resolvePaperId(rawPaperId);
+  const paperId = await resolvePaperIdWithFallback(rawPaperId, supabaseAdmin);
   if (!paperId) {
     return NextResponse.json({ error: "Invalid paperId" }, { status: 400 });
   }

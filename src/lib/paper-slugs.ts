@@ -154,7 +154,39 @@ export const PAPER_ID_TO_SLUG: Record<number, string> = {
   "129": "ssc-cgl-2023-tier-1-18-july-2023-shift-1",
   "130": "ssc-cgl-2023-tier-1-20-july-2023-shift-3",
   "131": "ssc-cgl-2023-tier-1-17-july-2023-shift-1",
-  "132": "ssc-cgl-2023-tier-1-19-july-2023-shift-1"
+  "132": "ssc-cgl-2023-tier-1-19-july-2023-shift-1",
+  "137": "ssc-chsl-2024-tier-1-1-july-2024-shift-1",
+  "138": "ssc-chsl-2024-tier-1-1-july-2024-shift-2",
+  "139": "ssc-chsl-2024-tier-1-1-july-2024-shift-3",
+  "140": "ssc-chsl-2024-tier-1-1-july-2024-shift-4",
+  "141": "ssc-chsl-2024-tier-1-2-july-2024-shift-1",
+  "142": "ssc-chsl-2024-tier-1-2-july-2024-shift-2",
+  "143": "ssc-chsl-2024-tier-1-2-july-2024-shift-3",
+  "144": "ssc-chsl-2024-tier-1-2-july-2024-shift-4",
+  "145": "ssc-chsl-2024-tier-1-3-july-2024-shift-1",
+  "146": "ssc-chsl-2024-tier-1-3-july-2024-shift-2",
+  "147": "ssc-chsl-2024-tier-1-3-july-2024-shift-4",
+  "148": "ssc-chsl-2024-tier-1-4-july-2024-shift-1",
+  "149": "ssc-chsl-2024-tier-1-4-july-2024-shift-2",
+  "150": "ssc-chsl-2024-tier-1-4-july-2024-shift-4",
+  "151": "ssc-chsl-2024-tier-1-5-july-2024-shift-1",
+  "152": "ssc-chsl-2024-tier-1-5-july-2024-shift-2",
+  "153": "ssc-chsl-2024-tier-1-5-july-2024-shift-3",
+  "154": "ssc-chsl-2024-tier-1-8-july-2024-shift-1",
+  "155": "ssc-chsl-2024-tier-1-8-july-2024-shift-2",
+  "156": "ssc-chsl-2024-tier-1-8-july-2024-shift-3",
+  "157": "ssc-chsl-2024-tier-1-8-july-2024-shift-4",
+  "158": "ssc-chsl-2024-tier-1-9-july-2024-shift-1",
+  "159": "ssc-chsl-2024-tier-1-9-july-2024-shift-3",
+  "160": "ssc-chsl-2024-tier-1-9-july-2024-shift-4",
+  "161": "ssc-chsl-2024-tier-1-10-july-2024-shift-1",
+  "162": "ssc-chsl-2024-tier-1-10-july-2024-shift-2",
+  "163": "ssc-chsl-2024-tier-1-10-july-2024-shift-3",
+  "164": "ssc-chsl-2024-tier-1-10-july-2024-shift-4",
+  "165": "ssc-chsl-2024-tier-1-11-july-2024-shift-1",
+  "166": "ssc-chsl-2024-tier-1-11-july-2024-shift-2",
+  "167": "ssc-chsl-2024-tier-1-11-july-2024-shift-3",
+  "168": "ssc-chsl-2024-tier-1-11-july-2024-shift-4"
 };
 
 export const PAPER_SLUG_TO_ID: Record<string, number> = {
@@ -282,7 +314,39 @@ export const PAPER_SLUG_TO_ID: Record<string, number> = {
   "ssc-cgl-2023-tier-1-18-july-2023-shift-1": 129,
   "ssc-cgl-2023-tier-1-20-july-2023-shift-3": 130,
   "ssc-cgl-2023-tier-1-17-july-2023-shift-1": 131,
-  "ssc-cgl-2023-tier-1-19-july-2023-shift-1": 132
+  "ssc-cgl-2023-tier-1-19-july-2023-shift-1": 132,
+  "ssc-chsl-2024-tier-1-1-july-2024-shift-1": 137,
+  "ssc-chsl-2024-tier-1-1-july-2024-shift-2": 138,
+  "ssc-chsl-2024-tier-1-1-july-2024-shift-3": 139,
+  "ssc-chsl-2024-tier-1-1-july-2024-shift-4": 140,
+  "ssc-chsl-2024-tier-1-2-july-2024-shift-1": 141,
+  "ssc-chsl-2024-tier-1-2-july-2024-shift-2": 142,
+  "ssc-chsl-2024-tier-1-2-july-2024-shift-3": 143,
+  "ssc-chsl-2024-tier-1-2-july-2024-shift-4": 144,
+  "ssc-chsl-2024-tier-1-3-july-2024-shift-1": 145,
+  "ssc-chsl-2024-tier-1-3-july-2024-shift-2": 146,
+  "ssc-chsl-2024-tier-1-3-july-2024-shift-4": 147,
+  "ssc-chsl-2024-tier-1-4-july-2024-shift-1": 148,
+  "ssc-chsl-2024-tier-1-4-july-2024-shift-2": 149,
+  "ssc-chsl-2024-tier-1-4-july-2024-shift-4": 150,
+  "ssc-chsl-2024-tier-1-5-july-2024-shift-1": 151,
+  "ssc-chsl-2024-tier-1-5-july-2024-shift-2": 152,
+  "ssc-chsl-2024-tier-1-5-july-2024-shift-3": 153,
+  "ssc-chsl-2024-tier-1-8-july-2024-shift-1": 154,
+  "ssc-chsl-2024-tier-1-8-july-2024-shift-2": 155,
+  "ssc-chsl-2024-tier-1-8-july-2024-shift-3": 156,
+  "ssc-chsl-2024-tier-1-8-july-2024-shift-4": 157,
+  "ssc-chsl-2024-tier-1-9-july-2024-shift-1": 158,
+  "ssc-chsl-2024-tier-1-9-july-2024-shift-3": 159,
+  "ssc-chsl-2024-tier-1-9-july-2024-shift-4": 160,
+  "ssc-chsl-2024-tier-1-10-july-2024-shift-1": 161,
+  "ssc-chsl-2024-tier-1-10-july-2024-shift-2": 162,
+  "ssc-chsl-2024-tier-1-10-july-2024-shift-3": 163,
+  "ssc-chsl-2024-tier-1-10-july-2024-shift-4": 164,
+  "ssc-chsl-2024-tier-1-11-july-2024-shift-1": 165,
+  "ssc-chsl-2024-tier-1-11-july-2024-shift-2": 166,
+  "ssc-chsl-2024-tier-1-11-july-2024-shift-3": 167,
+  "ssc-chsl-2024-tier-1-11-july-2024-shift-4": 168
 };
 
 /**
@@ -327,4 +391,33 @@ export function resolvePaperId(param: string | number): number | null {
   }
 
   return null;
+}
+
+/**
+ * Resolves a numeric paper ID or SEO slug, falling back to active Supabase
+ * `previous_papers` rows matched via `slugifyPaperTitle` so newly added papers
+ * work without waiting for a new static build/deployment.
+ */
+export async function resolvePaperIdWithFallback(
+  param: string | number,
+  client: { from: (table: string) => any }
+): Promise<number | null> {
+  const staticId = resolvePaperId(param);
+  if (staticId) return staticId;
+
+  const targetSlug = String(param || "").trim().toLowerCase();
+  if (!targetSlug) return null;
+
+  try {
+    const { data: candidates } = await client
+      .from("previous_papers")
+      .select("id, title, year")
+      .eq("is_active", true);
+    const matched = (candidates || []).find(
+      (p: any) => slugifyPaperTitle(p.title || "", p.year) === targetSlug
+    );
+    return matched ? Number(matched.id) : null;
+  } catch {
+    return null;
+  }
 }

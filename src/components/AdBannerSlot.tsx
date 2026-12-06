@@ -55,6 +55,28 @@ export default function AdBannerSlot({ slotKey, className = "", fallback = null 
   const [loaded, setLoaded] = useState(!!memoryCachedConfig);
   const [dismissed, setDismissed] = useState(false);
 
+  let activeSlot: AdSlotConfig | undefined = config?.slots?.[slotKey];
+  if (!activeSlot && slotKey === "qb_solution") {
+    activeSlot = config?.slots?.inDrillSolution;
+  }
+  const rawPubId = config?.publisherId || process.env.NEXT_PUBLIC_ADSENSE_ID || "";
+  const matchedPub = rawPubId.match(/ca-pub-\d{10,}/i) || rawPubId.match(/pub-\d{10,}/i);
+  const resolvedPubId = matchedPub
+    ? matchedPub[0].toLowerCase().startsWith("ca-pub-")
+      ? matchedPub[0].toLowerCase()
+      : `ca-${matchedPub[0].toLowerCase()}`
+    : "";
+  const adsenseSlotId = activeSlot?.type === "adsense" ? activeSlot.adsenseSlotId : undefined;
+  const shouldInitAdSense = Boolean(
+    !dismissed &&
+      loaded &&
+      config?.enabledGlobally &&
+      activeSlot?.enabled &&
+      activeSlot?.type === "adsense" &&
+      resolvedPubId &&
+      adsenseSlotId
+  );
+
   useEffect(() => {
     let isMounted = true;
     if (!memoryCachedConfig) {
@@ -74,14 +96,21 @@ export default function AdBannerSlot({ slotKey, className = "", fallback = null 
     };
   }, []);
 
+  useEffect(() => {
+    if (!shouldInitAdSense || typeof window === "undefined") return;
+    try {
+      const w = window as unknown as { adsbygoogle?: unknown[] };
+      (w.adsbygoogle = w.adsbygoogle || []).push({});
+    } catch {
+      // Ignore duplicate push errors on re-render
+    }
+  }, [shouldInitAdSense, adsenseSlotId, resolvedPubId]);
+
   if (dismissed) return null;
   if (!loaded || !config) return null;
   if (!config.enabledGlobally) return null;
 
-  let slot: AdSlotConfig | undefined = config.slots?.[slotKey];
-  if (!slot && slotKey === "qb_solution") {
-    slot = config.slots?.inDrillSolution;
-  }
+  const slot = activeSlot;
   if (!slot || !slot.enabled) {
     return <>{fallback}</>;
   }
@@ -285,7 +314,7 @@ export default function AdBannerSlot({ slotKey, className = "", fallback = null 
 
   // ── 3. GOOGLE ADSENSE UNIT ──
   if (slot.type === "adsense") {
-    const pubId = config.publisherId || process.env.NEXT_PUBLIC_ADSENSE_ID;
+    const pubId = resolvedPubId;
     return (
       <div className={`w-full overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50/80 p-1.5 sm:p-3 text-center ${className}`}>
         <div className="flex items-center justify-between text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-1 px-1">

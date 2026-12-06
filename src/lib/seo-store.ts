@@ -112,6 +112,32 @@ export const DEFAULT_SEO_CONFIG: SeoConfigData = {
 const SEO_FILE_PATH = path.join(process.cwd(), "src", "data", "seo-config.json");
 
 /**
+ * Extracts a clean AdSense publisher ID (`ca-pub-XXXXXXXXXXXXXXXX`) even if a full
+ * `<script async src="...?client=ca-pub-...">` or `pub-...` snippet was pasted.
+ */
+export function extractAdsenseClientId(raw?: string | null): string {
+  if (!raw) return "";
+  const match = raw.match(/ca-pub-\d{10,}/i) || raw.match(/pub-\d{10,}/i);
+  if (!match) return raw.trim().startsWith("<") ? "" : raw.trim();
+  const id = match[0].toLowerCase();
+  return id.startsWith("ca-pub-") ? id : `ca-${id}`;
+}
+
+/**
+ * Extracts the verification token value if an admin pasted a full `<meta ... content="..." />` tag
+ * or `google-site-verification=...` prefix.
+ */
+export function extractVerificationToken(raw?: string | null): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  const contentMatch = trimmed.match(/content\s*=\s*["']([^"']+)["']/i);
+  if (contentMatch) return contentMatch[1].trim();
+  const prefixMatch = trimmed.match(/^google-site-verification\s*=\s*(.+)$/i);
+  if (prefixMatch) return prefixMatch[1].trim();
+  return trimmed.startsWith("<") ? "" : trimmed;
+}
+
+/**
  * Synchronous reader for Server Components and SSR metadata generation
  */
 export function getPublishedSeoConfig(): SeoConfigData {

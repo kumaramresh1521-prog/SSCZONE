@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import fs from "fs";
 import path from "path";
-import { getPublishedSeoConfigAsync, DEFAULT_SEO_CONFIG } from "@/lib/seo-store";
+import {
+  getPublishedSeoConfigAsync,
+  DEFAULT_SEO_CONFIG,
+  extractAdsenseClientId,
+  extractVerificationToken,
+} from "@/lib/seo-store";
 
 const SEO_FILE_PATH = path.join(process.cwd(), "src", "data", "seo-config.json");
 
@@ -27,8 +32,18 @@ export async function POST(request: Request) {
       );
     }
 
+    const cleanVerification = payload.verification
+      ? {
+          ...payload.verification,
+          google: extractVerificationToken(payload.verification.google) || payload.verification.google || "",
+          bing: extractVerificationToken(payload.verification.bing) || payload.verification.bing || "",
+          adsenseId: extractAdsenseClientId(payload.verification.adsenseId) || payload.verification.adsenseId || "",
+        }
+      : payload.verification;
+
     const updatedConfig = {
       ...payload,
+      ...(cleanVerification ? { verification: cleanVerification } : {}),
       updatedAt: new Date().toISOString()
     };
 

@@ -1533,12 +1533,14 @@ export default function AdminSeoPage() {
                   <input
                     type="text"
                     value={config.verification.bing}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const m = val.match(/content\s*=\s*["']([^"']+)["']/i);
                       setConfig({
                         ...config,
-                        verification: { ...config.verification, bing: e.target.value }
-                      })
-                    }
+                        verification: { ...config.verification, bing: m ? m[1].trim() : val }
+                      });
+                    }}
                     placeholder="e.g. 71A6992F67A..."
                     className="w-full rounded-xl border border-gray-300 p-2.5 text-xs font-mono text-gray-900 bg-white"
                   />
@@ -1564,16 +1566,25 @@ export default function AdminSeoPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-gray-800">Google AdSense Publisher ID:</label>
+                  <label className="text-xs font-bold text-gray-800">
+                    Google AdSense Publisher ID <span className="text-[11px] font-normal text-gray-500">(pasting full &lt;script&gt; auto-extracts ID)</span>:
+                  </label>
                   <input
                     type="text"
                     value={config.verification.adsenseId}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const m = val.match(/ca-pub-\d{10,}/i) || val.match(/pub-\d{10,}/i);
+                      const cleaned = m
+                        ? m[0].toLowerCase().startsWith("ca-pub-")
+                          ? m[0].toLowerCase()
+                          : `ca-${m[0].toLowerCase()}`
+                        : val;
                       setConfig({
                         ...config,
-                        verification: { ...config.verification, adsenseId: e.target.value }
-                      })
-                    }
+                        verification: { ...config.verification, adsenseId: cleaned }
+                      });
+                    }}
                     placeholder="ca-pub-XXXXXXXXXX"
                     className="w-full rounded-xl border border-gray-300 p-2.5 text-xs font-mono text-gray-900 bg-white"
                   />

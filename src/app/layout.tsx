@@ -3,7 +3,11 @@ import "./globals.css";
 import { Toaster } from "react-hot-toast";
 import Script from "next/script";
 import MainLayoutWrapper from "@/components/MainLayoutWrapper";
-import { getPublishedSeoConfigAsync } from "@/lib/seo-store";
+import {
+  getPublishedSeoConfigAsync,
+  extractAdsenseClientId,
+  extractVerificationToken,
+} from "@/lib/seo-store";
 import { getStaticPagesConfigAsync } from "@/lib/static-pages-store";
 
 export const viewport: Viewport = {
@@ -15,6 +19,14 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getPublishedSeoConfigAsync();
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || seo.canonicalUrl || "https://ssczone.com";
+  const adsenseId = extractAdsenseClientId(
+    seo.verification?.adsenseId || process.env.NEXT_PUBLIC_ADSENSE_ID
+  );
+  const googleCode = extractVerificationToken(seo.verification?.google);
+  const bingCode = extractVerificationToken(seo.verification?.bing);
+  const otherVerification: Record<string, string> = {};
+  if (adsenseId) otherVerification["google-adsense-account"] = adsenseId;
+  if (bingCode) otherVerification["msvalidate.01"] = bingCode;
 
   return {
     metadataBase: new URL(baseUrl),
@@ -73,7 +85,8 @@ export async function generateMetadata(): Promise<Metadata> {
       },
     },
     verification: {
-      google: seo.verification?.google || undefined,
+      google: googleCode || undefined,
+      other: Object.keys(otherVerification).length > 0 ? otherVerification : undefined,
     }
   };
 }
@@ -83,8 +96,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     getPublishedSeoConfigAsync(),
     getStaticPagesConfigAsync(),
   ]);
-  const adsenseId = seo.verification?.adsenseId || process.env.NEXT_PUBLIC_ADSENSE_ID;
-  const googleAnalyticsId = seo.verification?.googleAnalyticsId || process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  const adsenseId = extractAdsenseClientId(
+    seo.verification?.adsenseId || process.env.NEXT_PUBLIC_ADSENSE_ID
+  );
+  const googleAnalyticsId = (
+    seo.verification?.googleAnalyticsId ||
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
+    ""
+  ).trim();
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -127,11 +146,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         {adsenseId && (
-          <Script
+          <script
             async
             src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseId}`}
             crossOrigin="anonymous"
-            strategy="afterInteractive"
           />
         )}
         {googleAnalyticsId && (

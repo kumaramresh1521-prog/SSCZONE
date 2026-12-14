@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase-server";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import {
   parseQuestionSlug,
   buildQuestionMetadata,
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     // 1. If PYQ prefix is present
     if (isPyq) {
-      const { data: pq } = await supabase
+      const { data: pq } = await supabaseAdmin
         .from("paper_questions")
         .select("*, previous_papers(id, title, year, exam_id, exams(id, title, slug))")
         .eq("id", id)
@@ -59,7 +60,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     }
 
     // 3. Fallback: check paper_questions even without pyq prefix
-    const { data: fallbackPq } = await supabase
+    const { data: fallbackPq } = await supabaseAdmin
       .from("paper_questions")
       .select("*, previous_papers(id, title, year, exam_id, exams(id, title, slug))")
       .eq("id", id)
@@ -89,7 +90,7 @@ export default async function QuestionPage({ params }: PageProps) {
   // CASE 1: PYQ Shift Paper Question
   // ==========================================
   if (isPyq) {
-    const { data: pq } = await supabase
+    const { data: pq } = await supabaseAdmin
       .from("paper_questions")
       .select("*, previous_papers(id, title, year, exam_id, exams(id, title, slug))")
       .eq("id", id)
@@ -114,7 +115,7 @@ export default async function QuestionPage({ params }: PageProps) {
     let siblingQuestions: any[] = [];
 
     if (pq.paper_id) {
-      const { data: siblings } = await supabase
+      const { data: siblings } = await supabaseAdmin
         .from("paper_questions")
         .select("id, question_text, question_number")
         .eq("paper_id", pq.paper_id)
@@ -259,7 +260,7 @@ export default async function QuestionPage({ params }: PageProps) {
 
   // Fallback: If not in questions, check if it's in paper_questions
   if (!question) {
-    const { data: fallbackPq } = await supabase
+    const { data: fallbackPq } = await supabaseAdmin
       .from("paper_questions")
       .select("id, question_text")
       .eq("id", id)

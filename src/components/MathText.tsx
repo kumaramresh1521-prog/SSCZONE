@@ -24,6 +24,18 @@ function radical(symbol: string, value: string) {
   return '<span class="ssc-math-radical"><span class="ssc-math-radical-symbol">' + symbol + '</span><span class="ssc-math-radicand">' + value + "</span></span>";
 }
 
+let cachedKatexAngleHtml: string | null = null;
+function getKatexAngleHtml(): string {
+  if (cachedKatexAngleHtml === null) {
+    try {
+      cachedKatexAngleHtml = katex.renderToString("\\angle", { throwOnError: false });
+    } catch {
+      cachedKatexAngleHtml = "∠";
+    }
+  }
+  return cachedKatexAngleHtml;
+}
+
 function isTeXInlineMath(value: string) {
   const trimmed = value.trim();
   if (!trimmed || /(?<!\\)[#@%&]/.test(trimmed) || /[\u0900-\u097F]/.test(trimmed)) return false;
@@ -275,7 +287,9 @@ function formatRawMathText(plainText: string): string {
     return escaped;
   }).filter(Boolean);
 
-  let formatted = normalizedParagraphs.join('<span class="block mt-2"></span>');
+  let formatted = normalizedParagraphs
+    .map((p) => (/^-{3,}$/.test(p) ? '<hr class="my-2.5 border-slate-200 dark:border-slate-700" />' : p))
+    .join('<span class="block mt-2"></span>');
 
   // 2. Normalize the minus copied from PDFs and convert unicode superscripts.
   formatted = formatted.replace(/[−–—]/g, "-");
@@ -287,16 +301,81 @@ function formatRawMathText(plainText: string): string {
   };
   formatted = formatted.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿˣʸ]/g, (match) => `<sup>${superscriptMap[match] || match}</sup>`);
 
-  // 3. Roots copied as √, ∛, \sqrt{...}, \sqrt[3]{...}, sqrt(...), or cbrt(...).
-  formatted = formatted.replace(/\\sqrt\s*\[3\]\s*\{([^{}\n]+)\}/gi, (_match, value) => radical("∛", value));
-  formatted = formatted.replace(/\\sqrt\s*\{([^{}\n]+)\}/gi, (_match, value) => radical("√", value));
-  formatted = formatted.replace(/(?:√|sqrt)\s*\(([^()\n]+)\)/gi, (_match, value) => radical("√", value));
-  formatted = formatted.replace(/(?:∛|cbrt)\s*\(([^()\n]+)\)/gi, (_match, value) => radical("∛", value));
-  formatted = formatted.replace(/√\s*([A-Za-z0-9]+)/g, (_match, value) => radical("√", value));
-  formatted = formatted.replace(/∛\s*([A-Za-z0-9]+)/g, (_match, value) => radical("∛", value));
+  // 3. Roots copied as √, ∛, \sqrt{...}, \sqrt[3]{...}, sqrt(...), or cbrt(...) — supports nested parens & negative radicands.
+  const rootPlaceholders: string[] = [];
+  const pushRadical = (symbol: string, value: string) => {
+    const key = `___RADICAL_TOK_${rootPlaceholders.length}___`;
+    rootPlaceholders.push(radical(symbol, value));
+    return key;
+  };
+  const stripBalancedOuterParens = (s: string) => {
+    let cur = s.trim();
+    while (cur.startsWith("(") && cur.endsWith(")")) {
+      let depth = 0;
+      let closesAtEnd = false;
+      for (let i = 0; i < cur.length; i++) {
+        if (cur[i] === "(") depth++;
+        else if (cur[i] === ")") {
+          depth--;
+          if (depth === 0) {
+            closesAtEnd = i === cur.length - 1;
+            break;
+          }
+        }
+      }
+      if (closesAtEnd) cur = cur.slice(1, -1).trim();
+      else break;
+    }
+    return cur;
+  };
+  const replaceBalancedParenRoots = (input: string): string => {
+    const triggerRe = /(?:∛|cbrt|√|sqrt)\s*\(/gi;
+    let out = "";
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = triggerRe.exec(input)) !== null) {
+      if (m.index < last) continue;
+      const openIdx = input.indexOf("(", m.index);
+      let depth = 0;
+      let closeIdx = -1;
+      for (let i = openIdx; i < input.length; i++) {
+        if (input[i] === "(") depth++;
+        else if (input[i] === ")") {
+          depth--;
+          if (depth === 0) {
+            closeIdx = i;
+            break;
+          }
+        }
+      }
+      if (closeIdx === -1) continue;
+      out += input.slice(last, m.index);
+      const isCube = m[0].includes("∛") || /cbrt/i.test(m[0]);
+      const innerRaw = stripBalancedOuterParens(input.slice(openIdx + 1, closeIdx));
+      const innerRendered = replaceBalancedParenRoots(innerRaw);
+      out += pushRadical(isCube ? "∛" : "√", innerRendered);
+      last = closeIdx + 1;
+      triggerRe.lastIndex = last;
+    }
+    return out + input.slice(last);
+  };
 
-  // 4. Plain numeric fractions such as 3/4, -5/8, or bracketed algebraic terms (x)/(y).
+  formatted = formatted.replace(/\\sqrt\s*\[3\]\s*\{([^{}\n]+)\}/gi, (_match, value) => pushRadical("∛", value));
+  formatted = formatted.replace(/\\sqrt\s*\{([^{}\n]+)\}/gi, (_match, value) => pushRadical("√", value));
+  formatted = replaceBalancedParenRoots(formatted);
+  formatted = formatted.replace(/√\s*(-?[A-Za-z0-9]+(?:\.[0-9]+)?)/g, (_match, value) => pushRadical("√", value));
+  formatted = formatted.replace(/∛\s*(-?[A-Za-z0-9]+(?:\.[0-9]+)?)/g, (_match, value) => pushRadical("∛", value));
+
+  // 4. Plain numeric & radical fractions such as 3/4, -5/8, √3/2, 1/√2, or bracketed algebraic terms (x)/(y).
   // IMPORTANT: NEVER match single letters across words like and/or, Energy / ऊर्जा, True/False, or dates.
+  formatted = formatted.replace(
+    /(^|[^A-Za-z0-9_/:])(-?\d*___RADICAL_TOK_\d+___(?:\s*[-+]\s*(?:\d+|___RADICAL_TOK_\d+___))*)\s*\/\s*(\d+|___RADICAL_TOK_\d+___)(?![A-Za-z0-9_/])/g,
+    (_match, prefix, numerator, denominator) => prefix + fraction(numerator, denominator)
+  );
+  formatted = formatted.replace(
+    /(^|[^A-Za-z0-9_/:])(-?\d+)\s*\/\s*(\d*___RADICAL_TOK_\d+___)(?![A-Za-z0-9_/])/g,
+    (_match, prefix, numerator, denominator) => prefix + fraction(numerator, denominator)
+  );
   formatted = formatted.replace(
     /(^|[^A-Za-z0-9_/:])(-?\d+)\s*\/\s*\(([^()\n]+)\)/g,
     (_match, prefix, numerator, denominator) => prefix + fraction(numerator, denominator)
@@ -315,21 +394,31 @@ function formatRawMathText(plainText: string): string {
     }
   );
 
-  // 6. Convert multiplication asterisks only when they sit between math terms.
+  // Restore radical tokens after fraction/exponent handling so √3/2 and (√3)^2 both render cleanly.
+  rootPlaceholders.forEach((htmlChunk, idx) => {
+    formatted = formatted.replace(`___RADICAL_TOK_${idx}___`, () => htmlChunk);
+  });
+
+  // 6. Convert bold **text** and multiplication asterisks when they sit between math terms.
   // Preserve operator-placeholder puzzles (e.g. "replace the asterisks (*)" in `14 * 6 * 40 * 5 * 18 = 44`).
   const hasAsteriskPuzzlePrompt = /\basterisks?\b|\breplace\s+(?:the\s+)?\*|\(\s*\*\s*\)/i.test(plainText);
   if (!hasAsteriskPuzzlePrompt) {
+    formatted = formatted.replace(
+      /\*\*([^*\n]+?)\*\*/g,
+      '<strong class="font-extrabold text-slate-950 dark:text-white">$1</strong>'
+    );
     formatted = formatted.replace(/([0-9A-Za-z)]|<\/sup>)\s*\*\s*(?=[0-9A-Za-z(])/g, "$1 × ");
   }
 
   // 7. Convert raw LaTex fractions pasted without math delimiters.
   formatted = formatted.replace(/\\(?:d?frac|tfrac)\{([^{}\n]+)\}\{([^{}\n]+)\}/g, (_match, numerator, denominator) => fraction(numerator, denominator));
 
-  // 8. Convert math arrows & symbol notations.
+  // 8. Convert math arrows & geometric angle symbols.
   formatted = formatted.replace(/=&gt;|==&gt;|->|-->/g, ' ➔ ');
   // Only convert explicit LaTeX / TeX notation or math symbol, NOT regular English prose
   formatted = formatted.replace(/\\therefore\b/g, '∴');
   formatted = formatted.replace(/\\because\b/g, '∵');
+  formatted = formatted.replace(/∠/g, () => getKatexAngleHtml());
 
   // 9. Convert image tags/markdown: ![alt](url) or [Image: url] or raw image URLs (supports both relative /path and http(s)://)
   formatted = formatted.replace(
@@ -347,6 +436,14 @@ function formatRawMathText(plainText: string): string {
   formatted = formatted.replace(
     /&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi,
     '<u class="bg-amber-100/80 dark:bg-amber-900/40 text-amber-950 dark:text-amber-200 px-1 rounded underline decoration-amber-600 decoration-2 underline-offset-4 font-bold">$1</u>'
+  );
+  formatted = formatted.replace(
+    /&lt;(?:b|strong)&gt;([\s\S]*?)&lt;\/(?:b|strong)&gt;/gi,
+    '<strong class="font-extrabold text-slate-950 dark:text-white">$1</strong>'
+  );
+  formatted = formatted.replace(
+    /&lt;(?:i|em)&gt;([\s\S]*?)&lt;\/(?:i|em)&gt;/gi,
+    '<em class="italic">$1</em>'
   );
 
   // 10. Restore pre-rendered Markdown tables
@@ -371,10 +468,12 @@ function renderMath(text: string): string {
     !text.includes("/") &&
     !text.includes("√") &&
     !text.includes("∛") &&
+    !text.includes("∠") &&
     !text.includes("![") &&
     !text.includes("[Image:") &&
     !text.includes("<img") &&
-    !text.includes("<u>") &&
+    !text.includes("**") &&
+    !/<\/?(?:u|b|i|strong|em)\b/i.test(text) &&
     !text.includes("\n") &&
     !text.includes("|") &&
     !/[⁰¹²³⁴⁵⁶⁷⁸⁹−–—]/.test(text)

@@ -33,6 +33,7 @@ import {
   Info,
 } from "lucide-react";
 import MathText from "@/components/MathText";
+import QuestionText from "@/components/QuestionText";
 import AdBanner from "@/components/AdBanner";
 import ReportButton from "@/components/ReportButton";
 import CollectQuestionButton from "@/components/CollectQuestionButton";
@@ -1374,7 +1375,11 @@ export default function SpeedTestClient() {
 
               {/* Question Text */}
               <div className="text-sm sm:text-base text-slate-900 font-semibold leading-relaxed">
-                <MathText text={activeQuestionContent.questionText} />
+                <QuestionText
+                  text={activeQuestionContent.questionText}
+                  isEnglishSection={isEnglishSection}
+                  mainTextClassName="text-sm sm:text-base text-slate-900 font-semibold leading-relaxed"
+                />
 
                 {/* Question Image if present */}
                 {currentQ.image_url && (
@@ -1897,7 +1902,11 @@ export default function SpeedTestClient() {
 
                       {/* Question Text */}
                       <div className="text-sm sm:text-base text-slate-900 font-medium">
-                        <MathText text={qSplit.english} />
+                        <QuestionText
+                          text={qSplit.english}
+                          isEnglishSection={String(q.subject || "").toLowerCase().includes("english")}
+                          mainTextClassName="text-sm sm:text-base text-slate-900 font-medium leading-relaxed"
+                        />
                         {qSplit.hindi && (
                           <div className="text-slate-600 font-hindi text-xs sm:text-sm mt-2 pt-2 border-t border-slate-100">
                             <MathText text={qSplit.hindi} />

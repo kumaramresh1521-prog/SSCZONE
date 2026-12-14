@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { getPublishedSeoConfigAsync } from "@/lib/seo-store";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getChapterNotes } from "@/lib/chapter-notes-store";
 import { getQuestionCanonicalPath, getPyqQuestionCanonicalPath } from "@/lib/question-seo";
 import { getPaperSlug } from "@/lib/paper-slugs";
@@ -154,7 +155,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dynamic PYQ Shift Paper Question routes for Google SEO & Answer Box Ranking
   let pyqQuestionRoutes: MetadataRoute.Sitemap = [];
   try {
-    const { data: paperQuestions } = await supabase
+    const { data: paperQuestions } = await supabaseAdmin
       .from("paper_questions")
       .select("id, question_text")
       .order("id", { ascending: false })

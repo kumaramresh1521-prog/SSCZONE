@@ -1,172 +1,550 @@
+import { Fragment } from "react";
 import MathText from "@/components/MathText";
 
-export function parseQuestionHeading(rawText?: string | null): { instruction: string | null; mainText: string } {
-  if (!rawText) return { instruction: null, mainText: "" };
-  const text = rawText.trim();
+export interface ParseHeadingOptions {
+  isEnglishSection?: boolean;
+}
 
-  // Pattern 1: "Select the most appropriate synonym/antonym of the word 'XYZ'."
-  let m = text.match(/^Select the most appropriate (synonym|antonym) of the word ["“']?([^"”'\.]+)["”']?\s*\.?$/i);
-  if (m) {
-    const type = m[1].toLowerCase() === 'synonym' ? 'Synonym' : 'Antonym';
+const COMP_PREFIX_RE =
+  /^(?:\*\*\s*)?(?:Comprehension|PASSAGE)(?:\s*\(([^)]*)\))?(?:\s*\*\*)?\s*:?\s*/i;
+
+const CLOZE_INTRO_RE =
+  /^(?:In the following (?:passage|question,?\s*a passage has blanks[^.\n]*\.?)\s*(?:some words have been deleted\.?\s*Read the passage carefully and (?:select|choose) the most appropriate option to fill in each blank\.?|(?:Choose|Select) the (?:most appropriate|correct) option for each blank\.?)?|Read the following passage and (?:select|choose) the most appropriate option to fill in (?:the )?blank(?:s| No\.?\s*\(?\d+\)?)?\.?|Complete the following passage by (?:selecting|choosing|filling in)[^.\n]*\.)\s*[:.]?\s*/i;
+
+const RC_INTRO_RE =
+  /^(?:Read the following passage(?: carefully)? and answer the questions(?: that follow| based on the passage)?|Read the given passage(?: carefully)? and answer the questions that follow)\s*[:.]?\s*/i;
+
+/**
+ * Splits a question stem into an instruction/direction header and the main body
+ * (passage, jumbled segments, target sentence, or word).
+ */
+export function parseQuestionHeading(
+  rawText?: string | null,
+  options?: ParseHeadingOptions
+): { instruction: string | null; mainText: string; isPassageLike?: boolean } {
+  if (!rawText) return { instruction: null, mainText: "" };
+  const text = rawText
+    .replace(/\r\n/g, "\n")
+    .replace(/([A-Za-z,;])\n[ \t]*\n([a-z])/g, "$1 $2")
+    .trim();
+
+  // Pattern 0: Comprehension / Reading Passage / Cloze intro headers
+  if (COMP_PREFIX_RE.test(text)) {
+    const compMatch = text.match(COMP_PREFIX_RE)!;
+    const tagLabel = compMatch[1] ? `Comprehension (${compMatch[1]})` : "Comprehension";
+    let rest = text.slice(compMatch[0].length).trim();
+    let directive = tagLabel;
+
+    const clozeM = rest.match(CLOZE_INTRO_RE);
+    const rcM = !clozeM ? rest.match(RC_INTRO_RE) : null;
+    if (clozeM) {
+      directive = `${tagLabel} — Fill in the blanks`;
+      rest = rest.slice(clozeM[0].length).trim();
+    } else if (rcM) {
+      directive = `${tagLabel} — Read the passage and answer`;
+      rest = rest.slice(rcM[0].length).trim();
+    }
+
+    if (rest) {
+      return { instruction: directive, mainText: rest, isPassageLike: true };
+    }
+  }
+
+  let m = text.match(RC_INTRO_RE);
+  if (m && text.slice(m[0].length).trim().length > 0) {
     return {
-      instruction: `Select the most appropriate ${type}`,
-      mainText: `Word: "${m[2].trim()}"`
+      instruction: "Read the passage and answer the question",
+      mainText: text.slice(m[0].length).trim(),
+      isPassageLike: true,
     };
   }
 
-  // Pattern 2: "Select the most appropriate synonym/antonym of 'XYZ' in the following sentence: ..."
-  m = text.match(/^Select the most appropriate (synonym|antonym) of ([\s\S]+?)\s*:(?!\/\/)\s*([\s\S]+)$/i);
+  m = text.match(CLOZE_INTRO_RE);
+  if (m && text.slice(m[0].length).trim().length > 0) {
+    return {
+      instruction: "Cloze Test — Fill in the blank",
+      mainText: text.slice(m[0].length).trim(),
+      isPassageLike: true,
+    };
+  }
+
+  // Pattern 1: "Select the most appropriate synonym/antonym of the word 'XYZ'."
+  m = text.match(
+    /^(?:Select|Choose) the most appropriate (synonym|antonym) of the (?:given )?word\s*[:.]?\s*["“']?([^"”'.\n]+)["”']?\s*\.?$/i
+  );
   if (m) {
-    const type = m[1].toLowerCase() === 'synonym' ? 'Synonym' : 'Antonym';
+    const type = m[1].toLowerCase() === "synonym" ? "Synonym" : "Antonym";
+    return {
+      instruction: `Select the most appropriate ${type}`,
+      mainText: `Word: "${m[2].trim()}"`,
+    };
+  }
+
+  // Pattern 1b: "Select the most appropriate synonym/antonym of the given word: WORD"
+  m = text.match(
+    /^(?:Select|Choose) the (?:most appropriate )?(synonym|antonym) of (?:the given word|the word)\s*:(?!\/\/)\s*([\s\S]+)$/i
+  );
+  if (m && m[2].trim().length > 0) {
+    const type = m[1].toLowerCase() === "synonym" ? "Synonym" : "Antonym";
+    const body = m[2].trim();
+    const isSingleWord = body.split(/\s+/).length <= 3 && !/[.?!]/.test(body);
+    return {
+      instruction: `Select the most appropriate ${type}`,
+      mainText: isSingleWord ? `Word: "${body.replace(/^["“']|["”']$/g, "")}"` : body,
+    };
+  }
+
+  // Pattern 2: "Select/Choose the most appropriate synonym/antonym of 'XYZ' in the following sentence: ..."
+  m = text.match(
+    /^(?:Select|Choose) the most appropriate (synonym|antonym) of ([^\n:.]+?)\s*[:.]\s*([\s\S]+)$/i
+  );
+  if (m && m[3].trim().length > 0) {
+    const type = m[1].toLowerCase() === "synonym" ? "Synonym" : "Antonym";
     return {
       instruction: `Select the most appropriate ${type} of ${m[2].trim()}`,
-      mainText: m[3].trim()
+      mainText: m[3].trim(),
     };
   }
 
   // Pattern 3: Active / Passive Voice
-  m = text.match(/^(?:Select the correct active\/passive voice form of the given sentence|Select the correct active\/passive form of the given sentence|Change into active\/passive voice)\s*:(?!\/\/)\s*([\s\S]+)$/i);
+  m = text.match(
+    /^(?:(?:Select|Choose) the (?:correct )?(?:active\/passive|passive|active)(?: voice)? form of (?:the given sentence|the following sentence)|(?:Select|Choose) the option that expresses the given sentence in (?:active|passive) voice|Change (?:the following from active to passive|from passive to active|into active\/passive voice)|Convert the (?:sentence provided below|following (?:passive |active )?sentence) from (?:its )?(?:passive|active) voice(?: structure)? to (?:an? )?(?:active|passive) voice(?: structure)?(?:\.\s*Then,\s*select the correct option that maintains tense\s+consistency and proper syntax)?|Read the provided (?:passive|active) voice sentence carefully\.\s*From the multiple-choice options listed below,\s*select the single\s+alternative that represents the grammatically correct and accurate (?:active|passive) voice form of the sentence(?:\.\s*Ensure tense consistency and preserve the original meaning)?)/i
+  );
   if (m) {
-    return {
-      instruction: 'Active / Passive Voice',
-      mainText: m[1].trim()
-    };
+    const after = text.slice(m[0].length).replace(/^\s*[:.]\s*/, "").trim();
+    if (after) {
+      return { instruction: "Active / Passive Voice", mainText: after };
+    }
   }
 
   // Pattern 4: Direct / Indirect Narration
-  m = text.match(/^(?:Select the correct direct\/indirect form of the given sentence|Select the correct direct\/indirect form)\s*:(?!\/\/)\s*([\s\S]+)$/i);
+  m = text.match(
+    /^(?:(?:Select|Choose) the correct (?:direct\/indirect|indirect|direct)(?: speech)? form of (?:the given|the following) sentence|(?:Select|Choose) the (?:option that expresses the given sentence in|correct option for the) (?:Direct|Indirect)(?:\/Indirect|\/Direct)? Speech(?: conversion of the sentence below)?|Select the correct direct\/indirect form|A sentence is provided in (?:direct|indirect) speech\.\s*From the four given options,\s*choose the one that most accurately conveys the sentence in\s*its\s*corresponding (?:indirect|direct) speech|Convert the following sentence from (?:direct|indirect) to (?:indirect|direct) speech\.\s*Select the option that correctly applies tense shift,\s*pronoun change,\s*and maintains grammatical accuracy)/i
+  );
   if (m) {
-    return {
-      instruction: 'Direct / Indirect Narration',
-      mainText: m[1].trim()
-    };
+    const after = text.slice(m[0].length).replace(/^\s*[:.]\s*/, "").trim();
+    if (after) {
+      return { instruction: "Direct / Indirect Narration", mainText: after };
+    }
   }
 
-  // Pre-process: Strip redundant "If there is no need to substitute..." text
+  // Pattern 5: Sentence Improvement / Segment Substitution / Homonym / Bold / Highlighted
   const cleanText = text
-    .replace(/If there is no need to substitute it, select ['"]No substitution required['"]\s*[:\.]?/gi, '')
-    .replace(/Select the most appropriate option that can substitute the underlined segment in the given sentence\.?\s*[:\.]?/gi, 'Select option to substitute underlined segment:')
-    .replace(/Select the option that can substitute the underlined segment in the given sentence\.?\s*[:\.]?/gi, 'Select option to substitute underlined segment:')
-    .replace(/\s{2,}/g, ' ')
+    .replace(/If there is no need to substitute it, select ['"]No substitution required['"]\s*[:.]?/gi, "")
+    .replace(/[ \t]{2,}/g, " ")
     .trim();
 
-  // Pattern 5: One-word substitution or Segment substitution
-  m = cleanText.match(/^(?:Select the option that can be used as a one-word substitute for the given phrase|Select option to substitute underlined segment|Select the option that can substitute the bracketed segment)\s*:(?!\/\/)\s*([\s\S]+)$/i);
-  if (m) {
-    return {
-      instruction: 'Sentence Improvement / Substitution',
-      mainText: m[1].trim()
-    };
+  m = cleanText.match(
+    /^(Read the sentence below carefully\.\s*Choose the option \(A\/B\/C\) that best improves the sentence\.\s*If the sentence is already correct, select Option D \(No improvement required\)\.?\s*|(?:Select|Choose) the (?:most appropriate )?option that can substitute(?:\/replace)? the (?:underlined|bracketed) (?:word |phrase |idiom |segment )*(?:correctly and complete the sentence(?: meaningfully)?|in (?:the given|the following) (?:sentence|brackets))\.?\s*|(?:Select|Choose) the word segment that can substitute the bracketed word segment(?: correctly)?(?: and complete the sentence meaningfully)?\.?\s*|Select the option that can be used as a one-word substitute for (?:the given (?:group of words|phrase)|[\w\s-]+)\s*[:.]?\s*|Choose the correct one-word substitute for\s*[:.]?\s*|Select the sentence containing the homonym of the highlighted word\s*[:.]?\s*|Improve the sentence by (?:selecting|choosing) [^.\n:]+[.:]?\s*)/i
+  );
+  if (m && cleanText.slice(m[0].length).trim().length > 0) {
+    const dir = m[0].replace(/[:.\s]+$/, "").trim();
+    const rest = cleanText.slice(m[0].length).replace(/^[:.\s]+/, "").trim();
+    return { instruction: dir, mainText: rest };
   }
 
-  // Pattern 6: Spelling Test
+  // Pattern 6: Pure Spelling Question (no sentence body)
   if (/^Select the (?:correctly|INCORRECTLY) spelt word\.?$/i.test(text)) {
     const isIncorrect = /INCORRECTLY/i.test(text);
     return {
-      instruction: isIncorrect ? 'Select the INCORRECTLY spelt word' : 'Select the CORRECTLY spelt word',
-      mainText: isIncorrect ? 'Which of the following words is spelt incorrectly?' : 'Which of the following words is spelt correctly?'
+      instruction: isIncorrect ? "Select the INCORRECTLY spelt word" : "Select the CORRECTLY spelt word",
+      mainText: isIncorrect
+        ? "Which of the following words is spelt incorrectly?"
+        : "Which of the following words is spelt correctly?",
     };
   }
 
   // Pattern 7: Idioms and Phrases
-  m = text.match(/^Select the most appropriate meaning of (?:the underlined idiom in the given sentence|the given idiom)\s*:(?!\/\/)\s*([\s\S]+)$/i);
+  m = text.match(
+    /^(?:Select|Choose) the (?:most appropriate )?meaning of (?:the underlined idiom(?: in the given sentence)?|the given idiom|idiom)|^Choose the correct idiom for [^.\n:]+/i
+  );
   if (m) {
-    return {
-      instruction: 'Meaning of Idiom / Phrase',
-      mainText: m[1].trim()
-    };
+    const after = text.slice(m[0].length).replace(/^\s*[:.]\s*/, "").trim();
+    if (after) {
+      return { instruction: m[0].replace(/[:.\s]+$/, "").trim(), mainText: after };
+    }
   }
 
-  // Pattern 8: Grammatical Error Identification
-  m = text.match(/^(?:The following sentence has been split into four segments|Parts of the following sentence have been given as options|Identify the segment in the sentence which contains a grammatical error)\s*\.?\s*(?:Identify the segment that contains a grammatical error|Select the option that contains an error)?\s*:(?!\/\/)\s*([\s\S]+)$/i);
+  // Pattern 8: Grammatical / Spelling Error Identification
+  m = text.match(
+    /^(?:Find the part of the sentence that contains (?:a |an )?(?:grammatical )?error|In the following question,\s*identify the part of the sentence that contains (?:a |an )?(?:grammatical )?error|Spot the error in the following sentence and identify the INCORRECT part|(?:The following sentence has been (?:split|divided) into (?:four |three |two )?(?:parts|segments)(?:,\s*A,\s*B,\s*C)?|Parts of the following sentence have been (?:underlined and )?given as options|Parts of the given sentence have been underlined|Identify the segment in the sentence which contains a grammatical error)(?:\s*\.\s*One of them may contain (?:a |an )?(?:grammatical |spelling )?error)?(?:\s*\.?\s*(?:Identify|Select) the (?:part|segment|option) that contains (?:the |a |an )?(?:grammatical |spelling )?error(?: in the underlined portion)?(?:,? from the given options)?)?(?:\s*\.?\s*If you (?:don[’']t|do not) find any error,\s*mark\s*[‘'"][^’'"]+[’'"]\s*as your answer|(?:\s*\.\s*Select ['"]No error['"] if there is no error))?|(?:Identify and correct|Rectify|Select) [^.\n]*INCORRECTLY spelt word[^.\n]*|The following sentence contains a word with a spelling error\.\s*Rectify the sentence by selecting the correct spelling of the identified word from the given options)/i
+  );
   if (m) {
-    return {
-      instruction: 'Identify Grammatical Error',
-      mainText: m[1].trim()
-    };
+    const after = text.slice(m[0].length).replace(/^\s*[:.]\s*/, "").trim();
+    if (after) {
+      return { instruction: m[0].replace(/[:.\s]+$/, "").trim(), mainText: after };
+    }
   }
 
-  // Pattern 9: Fill in the blank / Homophones
-  m = text.match(/^(?:Select the most appropriate option to fill in the blank|Select the most appropriate homophone to fill in the blank)\s*[:\.]?\s*([\s\S]+)$/i);
+  // Pattern 9: Fill in the blank / Homophones / Preposition / Vocabulary
+  m = text.match(
+    /^(?:(?:Select|Choose) the most appropriate (?:option|homophone|word|preposition|pair) to fill in the blank|Fill in the blank(?:s)? with the (?:most appropriate option|correctly spelt word)|Choose the correctly spelt word that best completes the sentence meaningfully)/i
+  );
   if (m) {
-    return {
-      instruction: 'Fill in the blank',
-      mainText: m[1].trim()
-    };
+    const after = text.slice(m[0].length).replace(/^\s*[:.]\s*/, "").trim();
+    if (after) {
+      return { instruction: m[0].replace(/[:.\s]+$/, "").trim(), mainText: after };
+    }
   }
 
-  // Pattern 10: Cloze Test
-  m = text.match(/^Read the following passage and select the most appropriate option to fill in blank No\.?\s*\(?(\d+)\)?\s*:\s*(?:Passage\s*:\s*)?([\s\S]+)$/i);
+  // Pattern 10: Cloze Test numbered prompt
+  m = text.match(
+    /^Read the following passage and select the most appropriate option to fill in blank No\.?\s*\(?(\d+)\)?\s*:\s*(?:Passage\s*:\s*)?([\s\S]+)$/i
+  );
   if (m) {
     return {
       instruction: `Cloze Test (Blank No. ${m[1]})`,
-      mainText: m[2].trim()
+      mainText: m[2].trim(),
+      isPassageLike: true,
     };
   }
 
-  // Pattern 11: Sentence / Para Jumble Rearrangement
-  m = text.match(/^(?:Sentences of a paragraph are given below in jumbled order|Parts of a sentence are given below in jumbled order|The following sentences are in jumbled order|Rearrange the parts of the sentence in correct order)[\.\:\s]+(?:Select the option that gives their correct order|Arrange the parts in the correct order to form a meaningful sentence|Arrange them in the correct sequence)?\s*[:\.]?\s*([\s\S]*)$/i);
+  // Pattern 11: Sentence / Para Jumble Rearrangement (PQRS, S1-S6, 1-6, 1-4)
+  m = text.match(
+    /^(?:Sentences of a paragraph are given below(?: in jumbled order)?\.(?:\s*While the first and the last sentences \(S1\s+and\s+S6\) are in the correct order,\s*the sentences in between are jumbled up(?:\s*and named P,\s*Q,\s*R,\s*S)?\.?)?(?:\s*(?:Select the option that (?:gives their correct(?: logical)? (?:order|sequence)|arranges the sentences in the correct(?: logical)? (?:order|sequence) to form a meaningful(?: and coherent)? paragraph)\.?|Arrange (?:the sentences|them) in the correct order to form a meaningful(?: and coherent)? paragraph\.?))?|Parts of a sentence are given below in (?:a )?jumbled order[.:]?(?:\s*(?:Select the option that gives their correct(?: logical)? sequence and forms a meaningful sentence|Arrange the parts in the correct order to form a meaningful sentence))?|In the following question,\s*the first and last parts of (?:the|a) sentence (?:\(1\s+and\s+6\) are given|are fixed as S1\s+and\s+S[1-6])\.[^\n]+(?:\s*Choose the correct sequence from (?:the )?given options\.?)?|In this question,\s*five sentence fragments\s*-\s*P,\s*Q,\s*R,\s*S,\s*T\s*-\s*are provided[^\n]+(?:\s*Choose the correct sequence from (?:the )?options provided\.?)?|The following sentence has been divided into four parts \([^)]+\)\.\s*The last part \([^)]+\) is fixed\.\s*Rearrange the remaining parts to form a grammatically correct and meaningful sentence,\s*and choose the correct sequence\.?|Four parts of a sentence are given below in (?:a )?jumbled order[.:]?(?:\s*When arranged correctly,\s*they form a complete and meaningful sentence\.?)?(?:\s*While multiple combinations may appear grammatically correct,\s*choose [^.\n:]+[.:]?)?|There are four jumbled sentences given below[.:]?(?:\s*Your task is to rearrange them into a logically coherent and meaningful paragraph and choose the correct sequence from the given options[.:]?)?|Given below are four jumbled sentences[.:]?(?:\s*Select the option that gives their correct logical sequence[.:]?)?|Rearrange the (?:parts of the sentence|following sentences)(?: in (?:the )?correct order)?(?: to (?:form|make) a (?:complete|coherent|meaningful|logical) (?:sentence|passage|paragraph))?|Which of the given options arranges the following sentences in the most logical sequence to form a meaningful paragraph\??)/i
+  );
   if (m) {
+    const after = text.slice(m[0].length).replace(/^\s*[:.]\s*/, "").trim();
+    if (after) {
+      return {
+        instruction: "Sentence Rearrangement (Para Jumble)",
+        mainText: after,
+      };
+    }
+  }
+
+  // Pattern 11b: SSC Analogy / Related Pair (supports 2-pair and 3-pair / fifth-sixth term analogies)
+  m = text.match(
+    /^(?:Find the (?:number|option|group of letters|letter-cluster|word|term) that best completes the analogy(?:\.\s*Use [^.\n]+\.)?|Find the missing (?:number|letter|term|word)|(?:What|Which)[^.\n?]*should come in place of (?:the )?question mark \(\?\) in the following analogy|(?:Select|Choose) the (?:option|word|number|letter-cluster|pair|term|set) (?:that|in which) (?:is related to the (?:third|fifth|sixth) [^\n.?!]+|has the same relationship with the (?:third|fifth|sixth) [^\n.?!]+|the numbers are related in the same way as[^\n.?!]+)|In the following question,\s*(?:select|choose) the related (?:word|letter|number|pair|term) from the given alternatives|In the following question,\s*two groups of letters are related by a specific pattern\.\s*Identify the same pattern and apply it to the second group to find the missing letters|Choose the (?:correct option to complete the (?:analogy|series)|best alternative)|Solve)\s*[.:?]?\s*([\s\S]+)$/i
+  );
+  if (m && m[1].trim().length > 0 && /::/.test(m[1])) {
     return {
-      instruction: 'Sentence Rearrangement (Para Jumble)',
-      mainText: m[1].trim() || 'Arrange in the correct meaningful order:'
+      instruction: "Analogy / Related Pair",
+      mainText: m[1].trim(),
     };
   }
 
   // Pattern 12: Explicit DIRECTIONS prefix e.g. "DIRECTIONS: ... \n\n"
-  const normText = text.replace(/\r\n/g, '\n');
-  const directionsMatch = normText.match(/^(?:DIRECTIONS(?:\s*\([^)]*\))?\s*:\s*)([\s\S]+?)\n\s*\n([\s\S]+)$/i);
+  const directionsMatch = text.match(/^(?:DIRECTIONS(?:\s*\([^)]*\))?\s*:\s*)([\s\S]+?)\n\s*\n([\s\S]+)$/i);
   if (directionsMatch) {
     return {
       instruction: directionsMatch[1].trim(),
-      mainText: directionsMatch[2].trim()
+      mainText: directionsMatch[2].trim(),
     };
   }
 
-  // Generic Pattern: "Instruction text:" followed by main text
-  m = text.match(/^((?:Select the|Identify the|In the following) [^:\n!]+?:(?!\/\/))\s*([\s\S]+)$/i);
-  if (m && m[2].trim().length > 0) {
+  // Generic Pattern A: Colon-separated English/Directive instruction (safe against ratios `A : B`, analogies `A : B :: C : ?`, and `Statements:`)
+  m = text.match(/^((?:Select|Choose|Identify|Find|In the following|Given below) [^\n!]{10,200}?[a-z]{3}(?<!\bStatements?|\bConclusions?|\bAssertions?|\bReasons?|\bInferences?|\bAssumptions?)):(?!\/\/)\s+([\s\S]+)$/i);
+  if (
+    m &&
+    m[2].trim().length > 0 &&
+    !/^\s*(?:[^\n:]{1,45}\s*:\s*[^\n:]{1,45}\s*::|[A-Za-z0-9]+\s*(?::|=))/.test(m[2]) &&
+    !/::/.test(m[2].split("\n")[0])
+  ) {
     return {
-      instruction: m[1].replace(/:$/, '').trim(),
-      mainText: m[2].trim()
+      instruction: m[1].trim(),
+      mainText: m[2].trim(),
     };
+  }
+
+  // Generic Pattern B (English section only): Already cleanly separated Directive paragraph `\n\n` Body, OR `. ` split
+  if (options?.isEnglishSection) {
+    if (text.includes("\n\n")) {
+      const [firstPara, ...restParas] = text.split(/\n\s*\n+/);
+      const lead = firstPara.replace(/\s*\n\s*/g, " ").trim();
+      const tail = restParas.join("\n\n").trim();
+      if (
+        tail.length > 0 &&
+        lead.length >= 12 &&
+        lead.length <= 360 &&
+        !/^(\*\*\s*)?(?:Comprehension|PASSAGE)\b/i.test(lead) &&
+        /^(?:Select|Choose|Identify|Identity|Find|Fill|Improve|Spot|Rearrange|Change|Convert|Substitute|Complete|Some words|The following|The given|The sentence|In the following|In this|In the given|Four parts|Parts of|Sentences of|Given below|A sentence|Read the|Which |What |Give |Out of |Correct |Three of )/i.test(
+          lead
+        )
+      ) {
+        return {
+          instruction: lead.replace(/[:.\s]+$/, "").trim(),
+          mainText: tail,
+        };
+      }
+    }
+
+    const splitM = text.match(
+      /^((?:Select|Choose|Identify|Find|Fill|Improve|Spot|Rearrange|In the following|The following sentence|Parts of |Sentences of )[^\n]{12,240}?(?:\.|\?|(?!\b(?:Statements?|Conclusions?|Assertions?|Reasons?|Inferences?|Assumptions?):):))\s*(?:\n+|(?=[A-Z0-9"“'(\[]))([\s\S]+)$/
+    );
+    if (
+      splitM &&
+      splitM[2].trim().length > 0 &&
+      !/::/.test(splitM[2].split("\n")[0]) &&
+      !/\b(?:Statements?|Conclusions?|Assertions?|Reasons?|Inferences?|Assumptions?)\s*:\s*$/i.test(splitM[1])
+    ) {
+      return {
+        instruction: splitM[1].replace(/[:.\s]+$/, "").trim(),
+        mainText: splitM[2].trim(),
+      };
+    }
   }
 
   return { instruction: null, mainText: text };
 }
 
+function extractPassageAndPrompt(
+  norm: string,
+  isPassageLike?: boolean
+): { passageBody: string; questionPrompt: string | null } | null {
+  const explicitMatch =
+    norm.match(/(?:^|\n)\s*PASSAGE\s*:\s*([\s\S]+?)\n\s*(?:QUESTION|Q)\s*:\s*([\s\S]+)$/i) ||
+    norm.match(/^(?:\*\*\s*)?(?:Comprehension(?:\s*\([^)]*\))?(?:\s*\*\*)?\s*:?\s*)?([\s\S]+?)\n+\s*---+\s*\n+([\s\S]+)$/i);
+  if (explicitMatch) {
+    return {
+      passageBody: explicitMatch[1].trim(),
+      questionPrompt: explicitMatch[2].trim(),
+    };
+  }
+
+  if (isPassageLike) {
+    // Handle CGL 2023 glued SubQuestion marker when '---' is absent
+    const subQSplit = norm.match(/^([\s\S]+?)\s*\bSubQuestion No\s*:\s*\d+\s+([\s\S]+)$/i);
+    if (subQSplit) {
+      return {
+        passageBody: subQSplit[1].trim(),
+        questionPrompt: subQSplit[2].trim(),
+      };
+    }
+
+    const paragraphs = norm.split(/\n\s*\n+/).map((p) => p.trim()).filter(Boolean);
+    if (paragraphs.length >= 2) {
+      const last = paragraphs[paragraphs.length - 1];
+      const lead = paragraphs.slice(0, -1).join("\n\n");
+      const lastLooksLikePrompt =
+        lead.length >= 120 &&
+        (last.length <= 280 ||
+          /\?\s*$/.test(last) ||
+          /^\(\d+\)\s*$/.test(last) ||
+          /^(?:Select|Choose|Identify|According|What|Which|Why|How|Who|Where|When|The author|The word|In this context|From the|Based on|In the passage|Fill in|Blank)/i.test(
+            last
+          ));
+      if (lastLooksLikePrompt) {
+        return { passageBody: lead, questionPrompt: last };
+      }
+      return { passageBody: paragraphs.join("\n\n"), questionPrompt: null };
+    }
+    if (norm.length >= 100) {
+      return { passageBody: norm, questionPrompt: null };
+    }
+  }
+
+  return null;
+}
+
+function splitErrorOrJumbleFragments(
+  trimmed: string
+): Array<{ label: string | null; text: string }> | null {
+  // 1. Suffix numbered error segments: "TextA (1)/ TextB (2)/ TextC (3)/ TextD (4)/"
+  const suffixNum = trimmed.match(
+    /^([\s\S]+?)\s*\(1\)\s*\/\s*([\s\S]+?)\s*\(2\)\s*\/\s*([\s\S]+?)\s*\(3\)\s*\/\s*([\s\S]+?)\s*\(?4\)?\/?\.?\s*$/
+  );
+  if (suffixNum) {
+    return [1, 2, 3, 4].map((n) => ({ label: String(n), text: suffixNum[n].trim() }));
+  }
+
+  // 2. Suffix lettered PQRS segments: "PartA (P) / PartB (Q) / PartC (R) / PartD (S)."
+  const suffixPqrs = trimmed.match(
+    /^([\s\S]+?)\s*\(P\)\s*\/?\s*([\s\S]+?)\s*\(Q\)\s*\/?\s*([\s\S]+?)\s*\(R\)\s*\/?\s*([\s\S]+?)\s*\(S\)\.?\s*$/
+  );
+  if (suffixPqrs) {
+    return ["P", "Q", "R", "S"].map((lbl, i) => ({ label: lbl, text: suffixPqrs[i + 1].trim() }));
+  }
+
+  // Never split cloze blanks, Markdown tables, diagrams, or Match-Column grids into statement cards
+  if (
+    trimmed.includes("|") ||
+    trimmed.includes("![") ||
+    /_{3,}|\(\d+\)\s*_{2,}/.test(trimmed) ||
+    /^\s*(?:\*\*\s*)?(?:PASSAGE|Comprehension)\b/i.test(trimmed) ||
+    /\b(?:Column\s+[AB]|List[- ]+I|List[- ]+II)\b/i.test(trimmed)
+  ) {
+    return null;
+  }
+
+  // 3. Inline/partially-inline PQRS, A-D, I-IV, and 1..6 markers
+  let working = trimmed
+    .replace(/(\([^\n)]{1,40})\n([^\n()]{1,40}\))/g, "$1 $2")
+    .replace(/\b(S1\s+and)\n(S[1-6])\b/gi, "$1 $2")
+    .replace(
+      /(^|\n|:[ \t]*)\s*([1-6])\s+([.)])(?=[ \t]*(?:[A-Za-z"“'(\u0900-\u097F]|\d+\s+[A-Za-z]))/g,
+      "$1$2$3 "
+    );
+  const hasNumListSeq =
+    /(?:^|[\s:])(?:\(?1\)|1\.?(?:\s*\)|[.)]))(?:[ \t]+[A-Za-z0-9"“'(\u0900-\u097F]|[A-Z"“'(\u0900-\u097F])[\s\S]*?(?:^|\s)(?:\(?2\)|2\.?(?:\s*\)|[.)]))(?:[ \t]+[A-Za-z0-9"“'(\u0900-\u097F]|[A-Z"“'(\u0900-\u097F])/.test(
+      working
+    );
+  const hasLowerParenAbcd =
+    !/(?:figures?\s+marked|blanks?\s+labeled)/i.test(working) &&
+    /(?:^|[\s:"“\n])\(a\)[ \t]+[A-Za-z0-9"“'\u0900-\u097F][\s\S]*?(?:^|\s|\n)\(b\)[ \t]+[A-Za-z0-9"“'\u0900-\u097F][\s\S]*?(?:^|\s|\n)\(c\)[ \t]+[A-Za-z0-9"“'\u0900-\u097F]/.test(
+      working
+    );
+  const hasAlphaJumbleSeq =
+    hasLowerParenAbcd ||
+    /(?:^|\s|["“:]|^\s*)(?:O|P|S1)[.:)][ \t]*\S[\s\S]+(?:^|\s)(?:P|Q)[.:)][ \t]*\S[\s\S]+(?:^|\s)(?:Q|R)[.:)][ \t]*\S/.test(
+      working
+    ) ||
+    /(?:^|[\s:"“\n])(?:\(A\)|A[.)])[ \t]*[A-Za-z"“'\u0900-\u097F][\s\S]*?(?:^|\s|\n)(?:\(B\)|B[.)])[ \t]*[A-Za-z"“'\u0900-\u097F][\s\S]*?(?:^|\s|\n)(?:\(C\)|C[.)])[ \t]*[A-Za-z"“'\u0900-\u097F]/.test(
+      working
+    ) ||
+    (/\b(?:Inferences?|Conclusions?|Statements?|Assumptions?|Alternatives?)\s*:/i.test(working) &&
+      /(?:^|[\s:])(?:\(A\)|A[.)])[ \t]*[A-Z"“'\u0900-\u097F][\s\S]*?(?:^|\s)(?:\(B\)|B[.)])[ \t]*[A-Z"“'\u0900-\u097F]/.test(working));
+  const hasRomanSeq =
+    /(?:^|[\s:\n])(?:\(?i\)|[Ii][.)])[ \t]*[A-Za-z"“'(\u0900-\u097F][\s\S]*?(?:^|\s|\n)(?:\(?ii\)|[Ii]{2}[.)])[ \t]*[A-Za-z"“'(\u0900-\u097F]/.test(
+      working
+    );
+
+  const trailingPromptRe =
+    /([.?\"”'’।])[ \t]+(?=(?:Which of the (?:above|following|statements|given|these|options)|How many of the (?:above|following|statements)|From the above statements\s*:?|Choose the correct (?:chronological )?(?:sequence|order|option|statement)|Select the (?:correct|incorrect)|Identify the (?:correct|incorrect)|Arrange them|Sentences of|निम्नलिखित में से कौन|ऊपर दिए गए|उपर्युक्त कथनों)\b)/g;
+
+  const splitInlineOutsideParens = (input: string, splitRe: RegExp): string =>
+    input.replace(splitRe, (ws, offset, full) => {
+      const markerStart = offset + ws.length;
+      const rest = full.slice(markerStart);
+      if (
+        !rest.startsWith("(") &&
+        /^(?:S[1-6]|[OPQRST]|[ABCD]|i{1,3}|iv|I{1,3}|IV|[1-6])\)/.test(rest)
+      ) {
+        const lineStart = full.lastIndexOf("\n", offset - 1) + 1;
+        const beforeOnLine = full.slice(lineStart, offset);
+        if (beforeOnLine.lastIndexOf("(") > beforeOnLine.lastIndexOf(")")) {
+          return ws;
+        }
+      }
+      return "\n";
+    });
+
+  if (hasNumListSeq) {
+    working = working.replace(
+      /(:|\?)[ \t]*(?=(?:\(?1\)|1[.)])(?:[ \t]+[A-Za-z0-9"“'(\u0900-\u097F]|[A-Z"“'(\u0900-\u097F]))/g,
+      "$1\n"
+    );
+    working = splitInlineOutsideParens(
+      working,
+      /[ \t]+(?=(?:\([1-6]\)|[1-6][.)])(?:[ \t]+[A-Za-z0-9"“'(\u0900-\u097F]|[A-Z"“'(\u0900-\u097F]))/g
+    );
+    working = working.replace(/(^|\n)([1-6][.)])(?=[A-Za-z"“'\u0900-\u097F])/g, "$1$2 ");
+    working = working.replace(trailingPromptRe, "$1\n");
+  }
+
+  if (hasAlphaJumbleSeq) {
+    working = working.replace(
+      /(^|[\s:])(S[1-6]|[OPQRST]|[ABCD])([.)])(?=[A-Za-z"“'\u0900-\u097F])/g,
+      "$1$2$3 "
+    );
+    working = working.replace(
+      /(:)[ \t]*(?=(?:S[1-6]|[OPQRST]|[ABCD])[.:)][ \t]*[A-Za-z"“'\u0900-\u097F])/g,
+      "$1\n"
+    );
+    working = splitInlineOutsideParens(
+      working,
+      /[ \t]+(?=(?:S[1-6]|[OPQRST])[.:)][ \t]+[A-Za-z"“'\u0900-\u097F])/g
+    );
+    working = splitInlineOutsideParens(
+      working,
+      /[ \t]+(?=(?:\([A-Da-d]\)|[ABCD][.)])[ \t]+(?:(?![A-Z]\.)[A-Za-z0-9"“'\u0900-\u097F]))/g
+    );
+    working = working.replace(trailingPromptRe, "$1\n");
+  }
+
+  if (hasRomanSeq) {
+    working = working.replace(/(:)[ \t]*(?=(?:\(?[Ii]\)|[Ii][.)])[ \t]*[A-Za-z"“'(\u0900-\u097F])/g, "$1\n");
+    working = splitInlineOutsideParens(
+      working,
+      /[ \t]+(?=(?:\((?:i{1,3}|iv|I{1,3}|IV)\)|(?:i{1,3}|iv|I{1,3}|IV)[.)])[ \t]+[A-Za-z"“'(\u0900-\u097F])/g
+    );
+    working = working.replace(trailingPromptRe, "$1\n");
+  }
+
+  const lines = working.split(/\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return null;
+
+  const parsedLines = lines.map((line) => {
+    const m = line.match(
+      /^(?:["“]\s*)?(?:\(([A-Za-z0-9]{1,3})\)\s*[\.\:\-]?|([OPQRST]|S[1-6]|[A-Da-d]|i{1,3}|iv|v|I{1,3}|IV|[1-6])\s*[\.\:\)])\s*(.+)$/
+    );
+    if (m) {
+      return { label: (m[1] || m[2]).toUpperCase(), text: m[3].trim() };
+    }
+    return { label: null, text: line };
+  });
+
+  const badgeCount = parsedLines.filter((p) => p.label !== null).length;
+  return badgeCount >= 2 ? parsedLines : null;
+}
+
+function parseWebAnalogyParts(raw: string): { prefixNote: string | null; pairs: Array<[string, string]> } | null {
+  if (!raw || !raw.includes("::") || /https?:\/\/|\|/.test(raw)) return null;
+  const norm = raw.replace(/\r\n/g, "\n").trim();
+  const lines = norm.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return null;
+  const candidateLine = lines[lines.length - 1];
+  if (!candidateLine.includes("::") || candidateLine.length > 150) return null;
+
+  const expr = candidateLine.replace(/^\$|\$$/g, "").trim();
+  const rawPairs = expr.split("::").map((p) => p.trim()).filter(Boolean);
+  if (rawPairs.length < 2 || rawPairs.length > 3) return null;
+
+  const pairs: Array<[string, string]> = [];
+  for (const rp of rawPairs) {
+    const cols = rp.split(":");
+    if (cols.length !== 2) return null;
+    const left = cols[0].trim();
+    const right = cols[1].trim();
+    if (!left || !right || left.length > 42 || right.length > 42) return null;
+    pairs.push([left, right]);
+  }
+  const prefixNote = lines.length > 1 ? lines.slice(0, -1).join("\n\n").trim() : null;
+  return { prefixNote: prefixNote || null, pairs };
+}
+
 export default function QuestionText({
   text,
   className = "",
+  mainTextClassName = "text-gray-900 leading-relaxed font-bold text-sm sm:text-base md:text-lg",
   showInstructionBadge = true,
+  isEnglishSection = false,
 }: {
   text?: string | null;
   className?: string;
+  mainTextClassName?: string;
   showInstructionBadge?: boolean;
+  isEnglishSection?: boolean;
 }) {
   if (!text) return null;
 
-  const { instruction, mainText } = parseQuestionHeading(text);
+  const { instruction, mainText, isPassageLike } = parseQuestionHeading(text, { isEnglishSection });
+  const wantsBracketHighlight =
+    /\b(?:bracketed|word in bold|(?:word|segment|phrase|idiom)?\s*(?:given\s+)?in\s+(?:the\s+)?brackets)\b/i.test(text) && !/<u>/i.test(mainText);
+
+  const enhanceInlineTargets = (value: string) => {
+    if (!wantsBracketHighlight) return value;
+    return value
+      .replace(/\[([^\[\]\n]{2,80})\]/g, "<u>[$1]</u>")
+      .replace(/\((?!\d+\)|[A-Da-d]\)|[PQRS]\)|S\d+\))([A-Za-z][^()\n]{1,80})\)/g, "<u>($1)</u>");
+  };
 
   // Helper to format target words e.g. Word: "Hind" -> styled pill
   const renderFormattedMainText = (content: string) => {
     if (!content) return null;
-    const norm = content.replace(/\r\n/g, '\n').trim();
+    const norm = enhanceInlineTargets(content.replace(/\r\n/g, "\n").trim());
 
-    // Check if content is a Reading Comprehension passage with question
-    const passageMatch =
-      norm.match(/(?:^|\n)\s*PASSAGE\s*:\s*([\s\S]+?)\n\s*(?:QUESTION|Q)\s*:\s*([\s\S]+)$/i) ||
-      norm.match(/^(?:\*\*\s*)?Comprehension(?:\s*\([^)]*\))?(?:\s*\*\*)?\s*:?\s*([\s\S]+?)\n+\s*---+\s*\n+([\s\S]+)$/i);
-    if (passageMatch) {
-      const passageBody = passageMatch[1].trim();
-      const questionPrompt = passageMatch[2].trim();
+    // 1. Reading Comprehension / Cloze Passage layout
+    const passageData = extractPassageAndPrompt(norm, isPassageLike);
+    if (passageData) {
+      const { passageBody, questionPrompt } = passageData;
       const paragraphs = passageBody.split(/\n\s*\n+/).filter(Boolean);
       const wordCount = passageBody.split(/\s+/).filter(Boolean).length;
       const readMinutes = Math.max(1, Math.ceil(wordCount / 180));
 
       return (
         <div className="w-full space-y-3.5 sm:space-y-4">
-          <div className="w-full rounded-xl sm:rounded-2xl border border-amber-200/90 bg-gradient-to-b from-amber-50/70 via-amber-50/40 to-amber-50/20 dark:bg-amber-950/20 dark:border-amber-900/50 p-2 sm:p-4.5 shadow-2xs">
+          <div className="w-full rounded-xl sm:rounded-2xl border border-amber-200/90 bg-gradient-to-b from-amber-50/70 via-amber-50/40 to-amber-50/20 dark:bg-amber-950/20 dark:border-amber-900/50 p-2.5 sm:p-4 shadow-2xs">
             <div className="flex items-center justify-between border-b border-amber-200/60 pb-2 mb-2.5 text-amber-900 dark:text-amber-300">
               <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
                 <span>📖</span>
@@ -178,7 +556,7 @@ export default function QuestionText({
                 <span>⏱️ {readMinutes} min read</span>
               </div>
             </div>
-            <div className="space-y-2.5 sm:space-y-3.5 text-slate-800 dark:text-slate-100 text-[13.5px] sm:text-[15px] leading-relaxed font-normal tracking-normal selection:bg-amber-200">
+            <div className="space-y-2.5 sm:space-y-3 text-slate-800 dark:text-slate-100 text-[13.5px] sm:text-[15px] leading-relaxed font-normal tracking-normal selection:bg-amber-200">
               {paragraphs.map((para, pIdx) => (
                 <p key={pIdx} className="leading-relaxed">
                   <MathText text={para.trim()} />
@@ -187,22 +565,58 @@ export default function QuestionText({
             </div>
           </div>
 
-          <div className="w-full pt-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 text-[11px] font-black uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900 mb-1.5">
-              <span>❓</span>
-              <span>Question Prompt</span>
+          {questionPrompt && (
+            <div className="w-full pt-0.5">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 text-[11px] font-black uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900 mb-1.5">
+                <span>❓</span>
+                <span>Question</span>
+              </div>
+              <div className="text-slate-900 dark:text-white font-bold leading-snug">
+                <MathText text={questionPrompt} />
+              </div>
             </div>
-            <div className="text-slate-900 dark:text-white font-bold text-sm sm:text-base md:text-lg leading-snug">
-              <MathText text={questionPrompt} />
-            </div>
-          </div>
+          )}
         </div>
       );
     }
 
     const trimmed = norm;
 
-    // If it starts with Word: "XYZ"
+    // 2. Visual Analogy Ratio Card (2-pair or 3-pair): [ Term 1 ] : [ Term 2 ]  ::  [ Term 3 ] : [ ? ]
+    const analogy = parseWebAnalogyParts(trimmed);
+    if (analogy) {
+      const chipCls =
+        "inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 shadow-2xs";
+      const targetCls =
+        "inline-flex items-center rounded-lg border border-amber-400 bg-amber-100/90 px-3 py-1 text-sm sm:text-base font-black text-amber-900 shadow-2xs";
+      return (
+        <div className="space-y-2">
+          {analogy.prefixNote && (
+            <div className="text-xs sm:text-sm font-normal italic text-slate-600 dark:text-slate-300">
+              <MathText text={analogy.prefixNote} />
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/60 px-3 py-3">
+            {analogy.pairs.map(([left, right], pIdx) => (
+              <Fragment key={pIdx}>
+                {pIdx > 0 && (
+                  <span className="inline-flex items-center rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 text-sm font-black text-indigo-700 dark:text-indigo-300">
+                    ::
+                  </span>
+                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={left === "?" || left === "(?)" ? targetCls : chipCls}>{left}</span>
+                  <span className="font-black text-slate-500">:</span>
+                  <span className={right === "?" || right === "(?)" ? targetCls : chipCls}>{right}</span>
+                </div>
+              </Fragment>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // 3. Target vocabulary word pill: Word: "XYZ"
     const wordMatch = trimmed.match(/^(Word:\s*)(["“'].*?["”'])/i);
     if (wordMatch) {
       const rest = trimmed.slice(wordMatch[0].length);
@@ -279,34 +693,30 @@ export default function QuestionText({
       }
     }
 
-    // Check if mainText has multiline sentence fragments e.g. P. ... \n Q. ... or (A) ... \n (B) ... or S1. ... \n S6. ...
-    if (/\n\s*(?:\(?[A-Za-z0-9]{1,3}\)[\.\:]?|[A-Za-z0-9]{1,3}[\.\:\)])\s+/.test(trimmed)) {
-      const parts = trimmed.split(/\n/);
+    // 3. Error segments (1)/(2)/(3)/(4) and Para-jumble P/Q/R/S or 1/2/3/4 cards
+    const fragments = splitErrorOrJumbleFragments(trimmed);
+    if (fragments) {
       return (
-        <div className="space-y-1.5 mt-1.5">
-          {parts.map((part, idx) => {
-            const line = part.trim();
-            if (!line) return null;
-            const fragMatch = line.match(/^(?:\(?([A-Za-z0-9]{1,3})\)[\.\:]?|([A-Za-z0-9]{1,3})[\.\:\)])\s*(.*)/);
-            if (fragMatch) {
-              const badgeLabel = fragMatch[1] || fragMatch[2];
-              return (
-                <div key={idx} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors">
-                  <span className="inline-flex items-center justify-center min-w-[22px] px-1.5 h-5.5 rounded-md bg-indigo-600 text-white text-[11px] font-black shrink-0 shadow-2xs">
-                    {badgeLabel}
-                  </span>
-                  <div className="flex-1 text-slate-800 dark:text-slate-200 font-medium text-sm sm:text-base leading-relaxed pt-0.5">
-                    <MathText text={fragMatch[3]} />
-                  </div>
+        <div className="space-y-1.5 mt-1">
+          {fragments.map((frag, idx) =>
+            frag.label ? (
+              <div
+                key={idx}
+                className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors"
+              >
+                <span className="inline-flex items-center justify-center min-w-[22px] px-1.5 h-5.5 rounded-md bg-indigo-600 text-white text-[11px] font-black shrink-0 shadow-2xs mt-0.5">
+                  {frag.label}
+                </span>
+                <div className="flex-1 text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
+                  <MathText text={frag.text} />
                 </div>
-              );
-            }
-            return (
-              <div key={idx} className="text-gray-900 dark:text-gray-100 font-bold leading-relaxed">
-                <MathText text={line} />
               </div>
-            );
-          })}
+            ) : (
+              <div key={idx} className="text-gray-900 dark:text-gray-100 font-bold leading-relaxed pb-1">
+                <MathText text={frag.text} />
+              </div>
+            )
+          )}
         </div>
       );
     }
@@ -323,10 +733,10 @@ export default function QuestionText({
   }
 
   return (
-    <div className={`space-y-2 ${className} break-words`}>
+    <div className={`space-y-2.5 ${className} break-words`}>
       {showInstructionBadge && (
         instruction.length > 50 ? (
-          <div className="rounded-lg bg-blue-50/80 border border-blue-200/90 px-3 py-2 shadow-2xs mb-2">
+          <div className="rounded-lg bg-blue-50/80 border border-blue-200/90 px-3 py-2 shadow-2xs">
             <div className="flex items-start gap-1.5 text-xs text-blue-900 leading-snug">
               <span className="shrink-0 text-blue-700 font-black text-[11px] uppercase tracking-wider flex items-center gap-1 mt-0.5">
                 <span>📌</span> Directions:
@@ -337,14 +747,14 @@ export default function QuestionText({
             </div>
           </div>
         ) : (
-          <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-900 border border-blue-200 shadow-2xs max-w-full mb-1">
+          <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-900 border border-blue-200 shadow-2xs max-w-full">
             <span className="text-blue-600">📌</span>
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-600">Directive:</span>
             <span className="text-slate-800">{instruction}</span>
           </div>
         )
       )}
-      <div className="text-gray-900 leading-relaxed font-bold text-sm sm:text-base md:text-lg break-words">
+      <div className={`${mainTextClassName} break-words`}>
         {renderFormattedMainText(mainText)}
       </div>
     </div>

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import Link from "next/link";
 import MathText from "@/components/MathText";
+import QuestionText from "@/components/QuestionText";
 import ReportButton from "@/components/ReportButton";
 import CollectQuestionButton from "@/components/CollectQuestionButton";
 import { translateSingleQuestion } from "@/lib/translator";
@@ -1223,9 +1224,11 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
               <span>English Comprehension (अंग्रेजी भाषा समझ) के प्रश्न केवल अंग्रेजी में ही होते हैं।</span>
             </div>
           )}
-          <div className={`font-semibold text-slate-900 ${textClassName} break-words`}>
-            <MathText text={enText} />
-          </div>
+          <QuestionText
+            text={enText}
+            isEnglishSection={isEngSec}
+            mainTextClassName={`font-semibold text-slate-900 ${textClassName}`}
+          />
         </div>
       );
     }
@@ -1257,9 +1260,11 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
           <div className="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
             <span>मूल प्रश्न (Original Statement)</span>
           </div>
-          <div className={`font-semibold text-slate-900 ${textClassName} break-words`}>
-            <MathText text={enText} />
-          </div>
+          <QuestionText
+            text={enText}
+            isEnglishSection={false}
+            mainTextClassName={`font-semibold text-slate-900 ${textClassName}`}
+          />
         </div>
       );
     }
@@ -1268,9 +1273,11 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
     if (hiText && hiText !== enText) {
       return (
         <div className="space-y-2.5">
-          <div className={`font-semibold text-slate-900 ${textClassName} break-words`}>
-            <MathText text={enText} />
-          </div>
+          <QuestionText
+            text={enText}
+            isEnglishSection={false}
+            mainTextClassName={`font-semibold text-slate-900 ${textClassName}`}
+          />
           <div className="border-t border-slate-200 pt-2 text-slate-800 font-medium leading-relaxed bg-slate-50/70 p-3 rounded-xl border border-slate-200">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
               हिन्दी प्रश्न (Hindi):
@@ -1284,9 +1291,11 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
     }
 
     return (
-      <div className={`font-semibold text-slate-900 ${textClassName} break-words`}>
-        <MathText text={enText} />
-      </div>
+      <QuestionText
+        text={enText}
+        isEnglishSection={false}
+        mainTextClassName={`font-semibold text-slate-900 ${textClassName}`}
+      />
     );
   };
 

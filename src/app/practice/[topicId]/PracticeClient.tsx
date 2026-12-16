@@ -1919,7 +1919,7 @@ export default function PracticeClient({
 
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <BookmarkButton questionId={item.id} />
-                                <ReportButton questionId={item.id} questionText={item.question_text} />
+                                <ReportButton questionId={item.id} questionText={item.question_text} source="bank" />
                               </div>
                             </div>
 
@@ -2212,7 +2212,7 @@ export default function PracticeClient({
 
                         <div className="flex items-center gap-1.5 shrink-0">
                           <BookmarkButton questionId={q.id} />
-                          <ReportButton questionId={q.id} questionText={q.question_text} />
+                          <ReportButton questionId={q.id} questionText={q.question_text} source="bank" />
                         </div>
                       </div>
 

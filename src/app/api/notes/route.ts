@@ -38,7 +38,10 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, notes, categories }, {
-      headers: { "Cache-Control": "no-store, max-age=0" }
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": query ? "no-store, max-age=0" : "public, s-maxage=120, stale-while-revalidate=1800",
+      },
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Failed to load notes" }, { status: 500 });

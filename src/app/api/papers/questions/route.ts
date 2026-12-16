@@ -116,11 +116,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  // Check if admin is requesting (e.g., from paper editor)
-  const adminDenied = await requireAdmin(req);
+  // Skip slow Supabase auth roundtrip for unauthenticated student / mobile app requests
+  const maybeAdmin =
+    req.headers.get("x-admin-verified") === "ssczone-admin-verified" ||
+    Boolean(req.headers.get("authorization")) ||
+    req.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+
+  const adminDenied = maybeAdmin ? await requireAdmin(req) : true;
   if (!adminDenied) {
     // Admin gets full questions with correct_answer & explanation
-    return NextResponse.json({ questions: data ?? [] });
+    return NextResponse.json(
+      { questions: data ?? [] },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
 
   // Public / Candidate taking exam: Strip correct_answer & explanation to prevent cheating
@@ -134,7 +142,15 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  return NextResponse.json({ questions: sanitizedQuestions });
+  return NextResponse.json(
+    { questions: sanitizedQuestions },
+    {
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+      },
+    }
+  );
 }
 
 export async function POST(req: NextRequest) {

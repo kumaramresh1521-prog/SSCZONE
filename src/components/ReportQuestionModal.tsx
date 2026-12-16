@@ -7,7 +7,11 @@ import toast from "react-hot-toast";
 
 type ReportQuestionModalProps = {
   questionId: number;
+  rawQuestionId?: string;
   questionText?: string;
+  source?: "pyq" | "bank" | "daily";
+  paperId?: number;
+  questionNumber?: number;
   isOpen: boolean;
   onClose: () => void;
 };
@@ -20,7 +24,11 @@ const REPORT_REASONS = [
 
 export default function ReportQuestionModal({
   questionId,
+  rawQuestionId,
   questionText,
+  source,
+  paperId,
+  questionNumber,
   isOpen,
   onClose,
 }: ReportQuestionModalProps) {
@@ -44,9 +52,13 @@ export default function ReportQuestionModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           questionId,
+          rawQuestionId,
           questionText: questionText || `Question #${questionId}`,
           reason: selectedReason,
           description: description.trim(),
+          source,
+          paperId,
+          questionNumber,
           userId,
           type: "question_issue",
         }),

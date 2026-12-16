@@ -38,6 +38,28 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.searchParams.get("secret") ||
     request.nextUrl.searchParams.get("gate");
 
+  const isPublicApi =
+    path.startsWith("/api/") &&
+    !isProtectedAdminApi &&
+    path !== "/api/account/delete";
+  const hasSupabaseSessionCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") || c.name === ADMIN_GATE_COOKIE);
+
+  // Fast-path public APIs and anonymous web navigation so edge-cacheable endpoints never wait on Auth roundtrips
+  if (
+    isPublicApi ||
+    (!isProtectedAdmin &&
+      !isProtectedAdminApi &&
+      !isProtectedDashboard &&
+      !isAuthPage &&
+      !isGateRoute &&
+      !providedKey &&
+      !hasSupabaseSessionCookie)
+  ) {
+    return supabaseResponse;
+  }
+
   const expectedGateHash = ADMIN_SECRET_KEY ? await getGateExpectedHash(ADMIN_SECRET_KEY) : null;
 
   // If secret key is provided and matches, unlock the stealth gate

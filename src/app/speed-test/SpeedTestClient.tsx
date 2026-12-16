@@ -1345,6 +1345,9 @@ export default function SpeedTestClient() {
                 <ReportButton
                   questionId={currentQ.originalId || currentQ.id || currentIndex + 1}
                   questionText={currentQ.question_text}
+                  source={currentQ.source}
+                  paperId={currentQ.paper_id}
+                  questionNumber={currentQ.question_number}
                   showLabel={true}
                 />
 
@@ -1875,6 +1878,9 @@ export default function SpeedTestClient() {
                           <ReportButton
                             questionId={q.originalId}
                             questionText={q.question_text}
+                            source={q.source}
+                            paperId={q.paper_id}
+                            questionNumber={q.question_number}
                             showLabel={true}
                           />
 

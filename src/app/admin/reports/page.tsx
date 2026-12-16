@@ -27,12 +27,15 @@ import toast from "react-hot-toast";
 type QuestionReport = {
   id: number | string;
   question_id: number;
+  raw_question_id?: string | null;
   user_id: string | null;
   reason: string;
   description: string | null;
   status: string;
   created_at: string;
   record_source?: string;
+  question_source?: "paper_questions" | "questions";
+  has_id_collision?: boolean;
   question?: {
     id?: number;
     question_text: string;
@@ -73,6 +76,7 @@ type FullQuestionData = {
 export default function AdminReportsPage() {
   const [reports, setReports] = useState<QuestionReport[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
   // Inline Preview expansion state for cards
@@ -96,15 +100,20 @@ export default function AdminReportsPage() {
 
   async function fetchReports() {
     setLoading(true);
+    setFetchError(null);
     try {
-      const res = await fetch("/api/reports");
+      const res = await fetch("/api/reports", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
         setReports(json.reports || []);
       } else {
-        throw new Error("Failed to fetch reports");
+        const errJson = await res.json().catch(() => ({}));
+        const msg = errJson.error || `Failed to fetch reports (HTTP ${res.status})`;
+        setFetchError(msg);
+        toast.error(msg);
       }
-    } catch {
+    } catch (err: any) {
+      setFetchError(err?.message || "Network error while loading reports.");
       // Fallback to local storage reports if offline
       const local = JSON.parse(localStorage.getItem("ssczone_local_reports") || "[]");
       setReports(
@@ -145,14 +154,39 @@ export default function AdminReportsPage() {
     setModalPreviewTab("after");
 
     try {
-      let { data } = await supabase
-        .from("questions")
-        .select("*")
-        .eq("id", questionId)
-        .maybeSingle();
+      const preferPaper =
+        matchedRep?.question_source === "paper_questions" ||
+        Boolean(matchedRep?.question?.paper_id) ||
+        String(matchedRep?.raw_question_id || "").toLowerCase().startsWith("pyq");
 
+      let data: any = null;
       let isPaperQ = false;
+
+      if (preferPaper) {
+        const pqRes = await supabase
+          .from("paper_questions")
+          .select("*, paper:previous_papers(title)")
+          .eq("id", questionId)
+          .maybeSingle();
+        if (pqRes.data) {
+          data = { ...pqRes.data, paper_title: pqRes.data.paper?.title };
+          isPaperQ = true;
+        }
+      }
+
       if (!data) {
+        const qRes = await supabase
+          .from("questions")
+          .select("*")
+          .eq("id", questionId)
+          .maybeSingle();
+        if (qRes.data) {
+          data = qRes.data;
+          isPaperQ = false;
+        }
+      }
+
+      if (!data && !preferPaper) {
         const pqRes = await supabase
           .from("paper_questions")
           .select("*, paper:previous_papers(title)")
@@ -294,19 +328,25 @@ export default function AdminReportsPage() {
   }
 
   async function deleteReport(reportId: number | string, recordSource?: string) {
-    setReports((prev) => prev.filter((r) => String(r.id) !== String(reportId)));
-    toast.success("Report deleted.");
-
     try {
-      if (recordSource === "blogs_sys" || (typeof reportId === "string" && reportId.includes("-"))) {
-        await supabase.from("blogs").delete().eq("id", reportId);
-      } else {
-        await supabase.from("question_reports").delete().eq("id", reportId);
+      const res = await fetch("/api/reports", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: reportId, record_source: recordSource }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || "Failed to delete report");
       }
+      setReports((prev) => prev.filter((r) => String(r.id) !== String(reportId)));
+      toast.success("Report deleted.");
+
       const local = JSON.parse(localStorage.getItem("ssczone_local_reports") || "[]");
       const updatedLocal = local.filter((r: any, idx: number) => idx + 1 !== reportId && r.id !== reportId);
       localStorage.setItem("ssczone_local_reports", JSON.stringify(updatedLocal));
-    } catch {}
+    } catch (err: any) {
+      toast.error(err?.message || "Could not delete report.");
+    }
   }
 
   const filteredReports = reports.filter((r) => {
@@ -379,6 +419,17 @@ export default function AdminReportsPage() {
       </div>
 
       {/* ── Reports List ── */}
+      {fetchError && (
+        <div className="rounded-xl border border-red-800 bg-red-950/60 p-3.5 text-xs text-red-200 flex items-center justify-between gap-3">
+          <span>⚠️ Error loading reports: {fetchError}</span>
+          <button
+            onClick={fetchReports}
+            className="px-3 py-1 rounded-lg bg-red-700 hover:bg-red-600 text-white font-bold cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
       {loading ? (
         <div className="flex py-16 items-center justify-center text-slate-400 gap-2">
           <LoaderCircle className="h-5 w-5 animate-spin text-red-500" />

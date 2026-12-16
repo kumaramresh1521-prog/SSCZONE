@@ -213,19 +213,22 @@ export function parseQuestionHeading(
     }
   }
 
-  // Pattern 11b: SSC Analogy / Related Pair (supports 2-pair and 3-pair / fifth-sixth term analogies)
+  // Pattern 11b: SSC Analogy / Related Pair (supports optional Directions: prefix, 2-pair, 3-pair, and multi-sentence rules)
   m = text.match(
-    /^(?:Find the (?:number|option|group of letters|letter-cluster|word|term) that best completes the analogy(?:\.\s*Use [^.\n]+\.)?|Find the missing (?:number|letter|term|word)|(?:What|Which)[^.\n?]*should come in place of (?:the )?question mark \(\?\) in the following analogy|(?:Select|Choose) the (?:option|word|number|letter-cluster|pair|term|set) (?:that|in which) (?:is related to the (?:third|fifth|sixth) [^\n.?!]+|has the same relationship with the (?:third|fifth|sixth) [^\n.?!]+|the numbers are related in the same way as[^\n.?!]+)|In the following question,\s*(?:select|choose) the related (?:word|letter|number|pair|term) from the given alternatives|In the following question,\s*two groups of letters are related by a specific pattern\.\s*Identify the same pattern and apply it to the second group to find the missing letters|Choose the (?:correct option to complete the (?:analogy|series)|best alternative)|Solve)\s*[.:?]?\s*([\s\S]+)$/i
+    /^(?:Directions?\s*:\s*)?(?:Find the (?:best )?(?:number|option|group of letters|letter-cluster|word|term) that best completes the analogy(?:\s+based on [^.\n]+\.?|\.\s*Use [^.\n]+\.)?|Find the missing (?:number|letter|term|word)|(?:What|Which)[^.\n?]*should come in place of (?:the )?question mark \(\?\) in the following analogy|(?:Select|Choose) the (?:option|word|number|letter-cluster|pair|term|set) (?:that|in which) (?:is related to the (?:first|second|third|fourth|fifth|sixth) [^\n.?!]+|has the same relationship with the (?:first|second|third|fourth|fifth|sixth) [^\n.?!]+|the numbers are related in the same way as[^\n.?!]+)|(?:Select|Choose|Pick) the (?:related|correct) (?:word|letter|number|pair|term|options?) from (?:the )?(?:given )?alternatives?|In (?:the|each of the) following questions?,\s*(?:select|choose) the related (?:word|letter|number|pair|term) from the given alternatives|In (?:the|each of the) following questions?,\s*(?:the (?:first|second) (?:word|group of letters) [^\n]+|two groups of letters are related[^\n]+|a (?:specific|pair of letters|word)[^\n]+)(?:\.\s*(?:Identify|Apply|Determine)[^\n]+)?|Choose the (?:correct option to complete the (?:analogy|series)|best alternative)|Solve)\s*[.:?-]*\s*([\s\S]+)$/i
   );
-  if (m && m[1].trim().length > 0 && /::/.test(m[1])) {
-    return {
-      instruction: "Analogy / Related Pair",
-      mainText: m[1].trim(),
-    };
+  if (m && m[1].trim().length > 0 && /::|:\s+:/.test(m[1])) {
+    const body = m[1].trim();
+    if (!/^(?:is|are|was|were|that|which|and|or|of|to|in)\b/i.test(body)) {
+      return {
+        instruction: "Analogy / Related Pair",
+        mainText: body,
+      };
+    }
   }
 
   // Pattern 12: Explicit DIRECTIONS prefix e.g. "DIRECTIONS: ... \n\n"
-  const directionsMatch = text.match(/^(?:DIRECTIONS(?:\s*\([^)]*\))?\s*:\s*)([\s\S]+?)\n\s*\n([\s\S]+)$/i);
+  const directionsMatch = text.replace(/\r\n/g, "\n").match(/^(?:DIRECTIONS?(?:\s*\([^)]*\))?\s*:\s*)([\s\S]+?)\n\s*\n([\s\S]+)$/i);
   if (directionsMatch) {
     return {
       instruction: directionsMatch[1].trim(),
@@ -233,13 +236,15 @@ export function parseQuestionHeading(
     };
   }
 
-  // Generic Pattern A: Colon-separated English/Directive instruction (safe against ratios `A : B`, analogies `A : B :: C : ?`, and `Statements:`)
-  m = text.match(/^((?:Select|Choose|Identify|Find|In the following|Given below) [^\n!]{10,200}?[a-z]{3}(?<!\bStatements?|\bConclusions?|\bAssertions?|\bReasons?|\bInferences?|\bAssumptions?)):(?!\/\/)\s+([\s\S]+)$/i);
+  // Generic Pattern A: Colon-separated English/Directive instruction (safe against ratios `A : B`, analogies `A : B :: C : ?`, unbalanced `(NOTE:`, and `Statements:`)
+  m = text.match(/^((?:Select|Choose|Identify|Find|In the following|Given below) [^\n!]{10,200}?[a-z]{3}(?<!\bStatements?|\bConclusions?|\bAssertions?|\bReasons?|\bInferences?|\bAssumptions?|\bNOTE|\bNoTE|\bNorE)):(?!\/\/)\s+([\s\S]+)$/i);
+  const unbalancedParen = m ? (m[1].match(/\(/g) || []).length > (m[1].match(/\)/g) || []).length : false;
   if (
     m &&
+    !unbalancedParen &&
     m[2].trim().length > 0 &&
-    !/^\s*(?:[^\n:]{1,45}\s*:\s*[^\n:]{1,45}\s*::|[A-Za-z0-9]+\s*(?::|=))/.test(m[2]) &&
-    !/::/.test(m[2].split("\n")[0])
+    !/^\s*(?:[^\n:]{1,45}\s*:\s*[^\n:]{1,45}\s*(?:::|:\s+:)|[A-Za-z0-9]+\s*(?::|=))/.test(m[2]) &&
+    !/::|:\s+:/.test(m[2].split("\n")[0])
   ) {
     return {
       instruction: m[1].trim(),

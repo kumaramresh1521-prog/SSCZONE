@@ -141,6 +141,40 @@ function shuffleArray<T>(array: T[], seedNumber: number): T[] {
   return arr;
 }
 
+type ValidPaperCache = { at: number; ids: number[]; map: Map<number, string> };
+let validPapersCache: ValidPaperCache | null = null;
+
+async function getValidPapersCached(): Promise<{ validPaperIds: number[]; paperMap: Map<number, string> }> {
+  if (validPapersCache && Date.now() - validPapersCache.at < 5 * 60 * 1000 && validPapersCache.ids.length > 0) {
+    return { validPaperIds: validPapersCache.ids, paperMap: validPapersCache.map };
+  }
+  const { data: validPapers } = await supabaseAdmin
+    .from("previous_papers")
+    .select("id, title")
+    .order("id", { ascending: true });
+
+  const paperMap = new Map<number, string>();
+  const validPaperIds: number[] = [];
+  (validPapers || []).forEach((p: any) => {
+    validPaperIds.push(p.id);
+    paperMap.set(p.id, p.title);
+  });
+
+  if (validPaperIds.length === 0) {
+    const { data: distinctPapers } = await supabaseAdmin
+      .from("paper_questions")
+      .select("paper_id")
+      .limit(1000);
+    const ids = Array.from(new Set((distinctPapers || []).map((p: any) => p.paper_id)));
+    validPaperIds.push(...ids);
+  }
+
+  if (validPaperIds.length > 0) {
+    validPapersCache = { at: Date.now(), ids: validPaperIds, map: paperMap };
+  }
+  return { validPaperIds, paperMap };
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -161,28 +195,8 @@ export async function GET(req: NextRequest) {
     const allQuestions: NormalizedSpeedQuestion[] = [];
     const seenFingerprints = new Set<string>();
 
-    // Fetch active/valid paper IDs and shift titles dynamically from previous_papers
-    const { data: validPapers } = await supabaseAdmin
-      .from("previous_papers")
-      .select("id, title")
-      .order("id", { ascending: true });
-
-    const paperMap = new Map<number, string>();
-    const validPaperIds: number[] = [];
-    (validPapers || []).forEach((p: any) => {
-      validPaperIds.push(p.id);
-      paperMap.set(p.id, p.title);
-    });
-
-    // Fallback if previous_papers table is empty: query distinct paper_ids dynamically
-    if (validPaperIds.length === 0) {
-      const { data: distinctPapers } = await supabaseAdmin
-        .from("paper_questions")
-        .select("paper_id")
-        .limit(1000);
-      const ids = Array.from(new Set((distinctPapers || []).map((p: any) => p.paper_id)));
-      validPaperIds.push(...ids);
-    }
+    // Cached 5-min lookup so speed tests skip redundant full-paper metadata fetches
+    const { validPaperIds, paperMap } = await getValidPapersCached();
 
     function addQuestion(q: NormalizedSpeedQuestion): boolean {
       if (!q.question_text || !q.question_text.trim() || !q.option_a || !q.option_b) {
@@ -551,29 +565,51 @@ export async function GET(req: NextRequest) {
 
       const basePerSec = Math.floor(requestedCount / 4);
       const remainder = requestedCount % 4;
+      const qbWindow = 31;
 
-      for (let sIdx = 0; sIdx < SECTIONS.length; sIdx++) {
-        const sec = SECTIONS[sIdx];
-        const targetForSec = basePerSec + (sIdx < remainder ? 1 : 0);
+      // Run all 4 sections' PYQ + Question Bank queries concurrently (cuts 8 sequential DB roundtrips to 1 wave)
+      const sectionFetches = await Promise.all(
+        SECTIONS.map(async (sec, sIdx) => {
+          const targetForSec = basePerSec + (sIdx < remainder ? 1 : 0);
+          const pickedPapers = shuffleArray(validPaperIds, seed + sIdx * 97).slice(0, 6);
+          const targetQbSubjectIds = SUBJECT_ID_MAP[sec.key] || [1];
+          const qbOffset = pickRandomWindowOffset(sectionPoolCounts[sIdx], qbWindow);
 
-        // Target: 50% Shift PYQ + 50% Question Bank per section
+          const [pyqRes, qbRes] = await Promise.all([
+            supabaseAdmin
+              .from("paper_questions")
+              .select("id, paper_id, question_number, question_text, option_a, option_b, option_c, option_d, correct_answer, explanation")
+              .in("paper_id", pickedPapers)
+              .gte("question_number", sec.min)
+              .lte("question_number", sec.max)
+              .limit(targetForSec * 3),
+            supabaseAdmin
+              .from("questions")
+              .select("id, question_text, question_text_hi, option_a, option_b, option_c, option_d, option_a_hi, option_b_hi, option_c_hi, option_d_hi, correct_answer, explanation, explanation_hi, image_url, option_a_image_url, option_b_image_url, option_c_image_url, option_d_image_url, topics!inner(id, title, subject_id)")
+              .in("topics.subject_id", targetQbSubjectIds)
+              .eq("is_active", true)
+              .order("id", { ascending: true })
+              .range(qbOffset, qbOffset + qbWindow - 1),
+          ]);
+
+          return {
+            sec,
+            sIdx,
+            targetForSec,
+            pyqRows: pyqRes.data || [],
+            qbRows: qbRes.data || [],
+          };
+        })
+      );
+
+      for (const { sec, sIdx, targetForSec, pyqRows, qbRows } of sectionFetches) {
         const pyqQuota = Math.ceil(targetForSec / 2);
         const qbQuota = targetForSec - pyqQuota;
 
         let secAdded = 0;
         let pyqAdded = 0;
 
-        // 1. Fetch from Shift PYQs across random active papers (no hardcoded limits)
-        const pickedPapers = shuffleArray(validPaperIds, seed + sIdx * 97).slice(0, 6);
-        const { data: pyqSecRows } = await supabaseAdmin
-          .from("paper_questions")
-          .select("id, paper_id, question_number, question_text, option_a, option_b, option_c, option_d, correct_answer, explanation")
-          .in("paper_id", pickedPapers)
-          .gte("question_number", sec.min)
-          .lte("question_number", sec.max)
-          .limit(targetForSec * 3);
-
-        const shuffledPyqs = shuffleArray(pyqSecRows || [], seed + sIdx * 31);
+        const shuffledPyqs = shuffleArray(pyqRows, seed + sIdx * 31);
         for (const q of shuffledPyqs) {
           if (pyqAdded >= pyqQuota) break;
           const paperTitle = paperMap.get(q.paper_id) || `Shift Paper #${q.paper_id}`;
@@ -601,19 +637,7 @@ export async function GET(req: NextRequest) {
           }
         }
 
-        // 2. Fetch from Question Bank for this specific section (both pools together!)
-        const targetQbSubjectIds = SUBJECT_ID_MAP[sec.key] || [1];
-        const qbWindow = 31;
-        const qbOffset = pickRandomWindowOffset(sectionPoolCounts[sIdx], qbWindow);
-        const { data: qbSecRows } = await supabaseAdmin
-          .from("questions")
-          .select("id, question_text, question_text_hi, option_a, option_b, option_c, option_d, option_a_hi, option_b_hi, option_c_hi, option_d_hi, correct_answer, explanation, explanation_hi, image_url, option_a_image_url, option_b_image_url, option_c_image_url, option_d_image_url, topics!inner(id, title, subject_id)")
-          .in("topics.subject_id", targetQbSubjectIds)
-          .eq("is_active", true)
-          .order("id", { ascending: true })
-          .range(qbOffset, qbOffset + qbWindow - 1);
-
-        const shuffledQb = shuffleArray(qbSecRows || [], seed + sIdx * 53);
+        const shuffledQb = shuffleArray(qbRows, seed + sIdx * 53);
         let qbAdded = 0;
         for (const q of shuffledQb) {
           if (secAdded >= targetForSec || qbAdded >= qbQuota) break;
@@ -650,7 +674,6 @@ export async function GET(req: NextRequest) {
           }
         }
 
-        // 3. Fallback: if one pool had fewer questions, fill the remainder from the other pool!
         if (secAdded < targetForSec) {
           for (const q of shuffledPyqs) {
             if (secAdded >= targetForSec) break;

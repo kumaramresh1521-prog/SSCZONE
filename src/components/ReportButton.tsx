@@ -7,6 +7,9 @@ import ReportQuestionModal from "@/components/ReportQuestionModal";
 type ReportButtonProps = {
   questionId: number | string;
   questionText?: string;
+  source?: "pyq" | "bank" | "daily";
+  paperId?: number;
+  questionNumber?: number;
   className?: string;
   showLabel?: boolean;
 };
@@ -14,6 +17,9 @@ type ReportButtonProps = {
 export default function ReportButton({
   questionId,
   questionText,
+  source,
+  paperId,
+  questionNumber,
   className = "",
   showLabel = true,
 }: ReportButtonProps) {
@@ -53,7 +59,11 @@ export default function ReportButton({
 
       <ReportQuestionModal
         questionId={numericId}
+        rawQuestionId={String(questionId)}
         questionText={questionText}
+        source={source}
+        paperId={paperId}
+        questionNumber={questionNumber}
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
       />

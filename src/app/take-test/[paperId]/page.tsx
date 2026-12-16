@@ -2234,7 +2234,14 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                         <span className="text-xs font-black text-blue-800 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-md">
                           Answer Key: {q.correct_answer}
                         </span>
-                        <ReportButton questionId={q.id} questionText={q.question_text} showLabel={true} />
+                        <ReportButton
+                          questionId={q.id}
+                          questionText={q.question_text}
+                          source="pyq"
+                          paperId={paper?.id}
+                          questionNumber={q.question_number}
+                          showLabel={true}
+                        />
                         <Link
                           href={getPyqQuestionCanonicalPath(q.id, q.question_text)}
                           target="_blank"
@@ -2338,7 +2345,14 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                       <span className="text-xs font-black text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-md">
                         Answer Key: {currentReviewQ.correct_answer}
                       </span>
-                      <ReportButton questionId={currentReviewQ.id} questionText={currentReviewQ.question_text} showLabel={true} />
+                      <ReportButton
+                        questionId={currentReviewQ.id}
+                        questionText={currentReviewQ.question_text}
+                        source="pyq"
+                        paperId={paper?.id}
+                        questionNumber={currentReviewQ.question_number}
+                        showLabel={true}
+                      />
                       <Link
                         href={getPyqQuestionCanonicalPath(currentReviewQ.id, currentReviewQ.question_text)}
                         target="_blank"
@@ -2730,7 +2744,14 @@ export default function TakeTestPage({ params }: { params: Promise<{ paperId: st
                 }}
                 showLabel={true}
               />
-              <ReportButton questionId={currentQ.id} questionText={currentQ.question_text} showLabel={true} />
+              <ReportButton
+                questionId={currentQ.id}
+                questionText={currentQ.question_text}
+                source="pyq"
+                paperId={paper?.id}
+                questionNumber={currentQ.question_number}
+                showLabel={true}
+              />
             </div>
           </div>
 

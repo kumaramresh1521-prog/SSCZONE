@@ -41,7 +41,10 @@ export async function GET(req: NextRequest) {
       count: sanitized.length,
       quizzes: sanitized,
     }, {
-      headers: { "Cache-Control": "no-store, max-age=0" }
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=1800",
+      },
     });
   } catch (err: any) {
     return NextResponse.json(

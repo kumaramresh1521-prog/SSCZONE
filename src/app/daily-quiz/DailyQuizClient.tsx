@@ -696,6 +696,7 @@ export default function DailyQuizClient() {
                   <ReportButton
                     questionId={getNumericId(currentQuestion.id, currentIndex)}
                     questionText={currentQuestion.question_text}
+                    source={currentQuestion.source_type || "daily"}
                     showLabel
                   />
                 </div>
@@ -1179,6 +1180,7 @@ export default function DailyQuizClient() {
                       <ReportButton
                         questionId={getNumericId(q.id, qIdx)}
                         questionText={q.question_text}
+                        source={q.source_type || "daily"}
                         showLabel
                       />
                     </div>

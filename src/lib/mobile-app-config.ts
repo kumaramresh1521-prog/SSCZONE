@@ -484,10 +484,10 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     youtubeUrl: "",
   },
   pushNotifications: {
-    enabled: true,
+    enabled: false,
     projectId: "ssczone-app-push",
     defaultChannelName: "SSCZone Alerts & Quizzes",
-    askPermissionAfterOnboarding: true,
+    askPermissionAfterOnboarding: false,
   },
 };
 

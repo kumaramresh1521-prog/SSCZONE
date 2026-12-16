@@ -45,6 +45,25 @@ function readLocalReleaseManifest() {
   };
 }
 
+function compareSemver(a?: string, b?: string): number {
+  const parse = (v?: string) => {
+    const p = String(v || "0.0.0")
+      .trim()
+      .replace(/^v/i, "")
+      .split("-")[0]
+      .split(".")
+      .map((n) => parseInt(n.replace(/\D+/g, ""), 10) || 0);
+    return [p[0] || 0, p[1] || 0, p[2] || 0];
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] > pb[i]) return 1;
+    if (pa[i] < pb[i]) return -1;
+  }
+  return 0;
+}
+
 function isDirectApkUrl(url?: string): boolean {
   if (!url) return false;
   const trimmed = url.trim();
@@ -81,7 +100,10 @@ export async function getMobileAppReleaseInfo(): Promise<MobileAppReleaseInfo> {
 
       if (data?.value) {
         const cfg = mergeMobileAppConfig(data.value);
-        if (cfg.version?.latestVersion) version = cfg.version.latestVersion;
+        // Never downgrade displayed store version below bundled manifest (e.g., when latestVersion is lowered to hush legacy update modals)
+        if (cfg.version?.latestVersion && compareSemver(cfg.version.latestVersion, version) >= 0) {
+          version = cfg.version.latestVersion;
+        }
         if (cfg.version?.releaseNotes) releaseNotes = cfg.version.releaseNotes;
         if (isDirectApkUrl(cfg.version?.downloadUrl)) {
           apkDownloadUrl = cfg.version.downloadUrl;

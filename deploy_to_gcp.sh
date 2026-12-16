@@ -37,11 +37,40 @@ gcloud run deploy "$SERVICE_NAME" \
   --cpu 2 \
   --min-instances 0 \
   --max-instances 10 \
+  --cpu-throttling \
   --update-env-vars "NEXT_PUBLIC_APP_URL=https://ssczone.com,ADMIN_SECRET_KEY=ssczone-secure-gateway-2026"
+
+echo ""
+echo "⏱️ Ensuring free 4-minute keep-warm ping (prevents 20s Cloud Run cold starts)..."
+echo "--------------------------------------------------"
+SERVICE_URL=$(gcloud run services describe "$SERVICE_NAME" --region "$REGION" --format='value(status.url)' 2>/dev/null || true)
+WARM_URI="https://ssczone.com/api/health?lite=1"
+if [ -n "$SERVICE_URL" ] && [[ "$SERVICE_URL" != https://* ]]; then
+  WARM_URI="https://ssczone.com/api/health?lite=1"
+fi
+if gcloud services enable cloudscheduler.googleapis.com --quiet 2>/dev/null; then
+  if gcloud scheduler jobs describe ssczone-keep-warm --location="$REGION" >/dev/null 2>&1; then
+    gcloud scheduler jobs update http ssczone-keep-warm \
+      --location="$REGION" \
+      --schedule="*/4 * * * *" \
+      --uri="$WARM_URI" \
+      --http-method=GET \
+      --quiet 2>/dev/null || echo "⚠️ Could not update keep-warm scheduler job (non-fatal)."
+  else
+    gcloud scheduler jobs create http ssczone-keep-warm \
+      --location="$REGION" \
+      --schedule="*/4 * * * *" \
+      --uri="$WARM_URI" \
+      --http-method=GET \
+      --quiet 2>/dev/null || echo "⚠️ Could not create keep-warm scheduler job (enable App Engine/Cloud Scheduler or use UptimeRobot)."
+  fi
+else
+  echo "⚠️ Cloud Scheduler API skipped (enable later or ping $WARM_URI every 4m via free UptimeRobot)."
+fi
 
 echo ""
 echo "=================================================="
 echo "🎉 DEPLOYMENT SUCCESSFUL!"
 echo "🌐 Live URL:"
-gcloud run services describe "$SERVICE_NAME" --region "$REGION" --format='value(status.url)'
+echo "${SERVICE_URL:-https://ssczone.com}"
 echo "=================================================="

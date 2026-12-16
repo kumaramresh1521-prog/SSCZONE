@@ -547,10 +547,10 @@ export default function UserNav() {
             >
               <span className="flex items-center gap-2">
                 <span>📱</span>
-                <span>Get SSCZone Android App</span>
+                <span>Get SSCZone App (Play Store)</span>
               </span>
               <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-black text-white">
-                APK
+                PLAY
               </span>
             </Link>
           </div>

@@ -105,6 +105,9 @@ export default function AppScreenshotsGallery({
 
   const downloadHref = release.apkDownloadUrl || "/api/download-apk";
   const downloadFilename = `SSCZone-v${release.version}.apk`;
+  const playStoreUrl =
+    release.playStoreUrl ||
+    "https://play.google.com/store/apps/details?id=com.ssczone.app";
 
   const goPrev = () => setActiveIndex(prevIndex);
   const goNext = () => setActiveIndex(nextIndex);
@@ -269,10 +272,10 @@ export default function AppScreenshotsGallery({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-[11px] font-black text-blue-800 uppercase tracking-wider">
                 <Smartphone className="h-3.5 w-3.5 text-blue-600" />
-                <span>SSCZone Android App • v{release.version}</span>
+                <span>Now on Google Play • v{release.version}</span>
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 text-emerald-800 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide">
-                Free APK • {release.sizeLabel}
+                Official Android App • 100% Free
               </span>
             </div>
 
@@ -313,19 +316,25 @@ export default function AppScreenshotsGallery({
             {/* Clean Non-Wrapping CTA Row */}
             <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
               <a
-                href={downloadHref}
-                download={downloadFilename}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 text-xs sm:text-sm font-black shadow-sm shadow-emerald-600/20 transition-all hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
+                href={playStoreUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 text-white px-5 py-3 text-xs sm:text-sm font-black shadow-sm shadow-slate-900/20 transition-all hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
               >
-                <Download className="h-4 w-4 shrink-0" />
-                <span>Download APK ({release.sizeLabel})</span>
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#34A853" d="M3.61 1.814L13.793 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.34V3.154c0-.517.224-1 .61-1.34z" />
+                  <path fill="#4285F4" d="M17.234 8.559L13.793 12l3.441 3.441 3.884-2.212c.83-.473.83-1.685 0-2.158l-3.884-2.512z" />
+                  <path fill="#FBBC04" d="M13.793 12L3.61 22.186c.389.327.947.411 1.454.122l12.17-6.867L13.793 12z" />
+                  <path fill="#EA4335" d="M17.234 8.559L5.064 1.692c-.507-.289-1.065-.205-1.454.122L13.793 12l3.441-3.441z" />
+                </svg>
+                <span>Get it on Google Play</span>
               </a>
 
               <Link
                 href="/download-app"
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-blue-300 px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 transition-all whitespace-nowrap shadow-2xs"
               >
-                <span>App Features &amp; Install Guide</span>
+                <span>Features &amp; Direct APK</span>
                 <ArrowRight className="h-3.5 w-3.5 text-blue-600" />
               </Link>
             </div>
@@ -334,7 +343,7 @@ export default function AppScreenshotsGallery({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-slate-500">
               <span className="inline-flex items-center gap-1">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                Safe Verified APK
+                Verified on Google Play
               </span>
               <span className="inline-flex items-center gap-1">
                 <Cloud className="h-3.5 w-3.5 text-blue-600" />
@@ -344,6 +353,14 @@ export default function AppScreenshotsGallery({
                 <Smartphone className="h-3.5 w-3.5 text-amber-500" />
                 {release.minAndroid}
               </span>
+              <a
+                href={downloadHref}
+                download={downloadFilename}
+                className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-bold underline underline-offset-2"
+              >
+                <Download className="h-3 w-3" />
+                Direct APK ({release.sizeLabel})
+              </a>
             </div>
           </div>
 

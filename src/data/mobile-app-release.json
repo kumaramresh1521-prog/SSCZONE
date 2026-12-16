@@ -1,11 +1,12 @@
 {
-  "version": "1.2.6",
-  "versionCode": 9,
+  "version": "1.2.8",
+  "versionCode": 12,
   "packageName": "com.ssczone.app",
   "sizeBytes": 23360470,
   "sizeLabel": "22.3 MB",
   "sha256": "931d2c8da2bb941f82e0dac6ae4621f8001dac1ffe8aef4bb37890abef30ada8",
   "cdnUrl": "https://doc.ssczone.com/apk/SSCZone.apk",
   "versionedCdnUrl": "https://doc.ssczone.com/apk/SSCZone-v1.2.6.apk",
+  "playStoreUrl": "https://play.google.com/store/apps/details?id=com.ssczone.app",
   "minAndroid": "Android 7.0+"
 }

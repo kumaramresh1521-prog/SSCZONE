@@ -22,20 +22,24 @@ import ShareCopyButton from "./ShareCopyButton";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Download SSCZone Android App (APK) | SSC CGL, CHSL & PYQ Practice",
+  title: "Download SSCZone Android App on Google Play | SSC CGL, CHSL & PYQ",
   description:
-    "Download the official SSCZone Android App APK. Practice 125+ SSC PYQ shift papers, 20,480+ chapter MCQs, speed tests, daily free quizzes, and cloud-synced syllabus tracker.",
+    "Install the official SSCZone Android App from Google Play Store (com.ssczone.app). Practice 125+ SSC PYQ shift papers, 20,480+ chapter MCQs, speed tests, daily free quizzes, and cloud-synced syllabus tracker.",
   keywords: [
-    "SSCZone APK",
+    "SSCZone Google Play App",
     "SSCZone Android App Download",
     "SSC CGL Preparation App",
     "SSC PYQ Mock Test App",
     "SSC Syllabus Tracker App",
+    "SSCZone APK",
   ],
 };
 
 export default async function DownloadAppPage() {
   const release = await getMobileAppReleaseInfo();
+  const playStoreUrl =
+    release.playStoreUrl ||
+    "https://play.google.com/store/apps/details?id=com.ssczone.app";
   const downloadHref = release.apkDownloadUrl || "/api/download-apk";
   const downloadFilename = `SSCZone-v${release.version}.apk`;
 
@@ -81,29 +85,29 @@ export default async function DownloadAppPage() {
   const installSteps = [
     {
       step: "01",
-      title: "Download SSCZone APK",
-      desc: `Tap the "Download APK (v${release.version})" button above. The verified ${release.sizeLabel} package downloads cleanly from our high-speed CDN.`,
+      title: "Open Official Google Play Listing",
+      desc: 'Tap the "Get it on Google Play" button above to open the official SSCZone: SSC PYQs & Mock Tests app page on Google Play Store.',
     },
     {
       step: "02",
-      title: "Allow Browser Install (One-Time)",
-      desc: 'Open the downloaded file from your browser Downloads or notification bar. If Android prompts, tap Settings → enable "Allow from this source".',
+      title: "Tap Install & Automatic Updates",
+      desc: "Tap Install on Google Play Store. Your device gets Play Protect verification, lighter bundle size, and automatic future updates.",
     },
     {
       step: "03",
-      title: "Install & Sync Your Progress",
-      desc: "Tap Install, open SSCZone, and sign in with your website account. All your bookmarks, test attempts, and syllabus progress sync automatically.",
+      title: "Sign In & Sync Your Progress",
+      desc: "Open SSCZone and sign in with your website account. All your bookmarks, test attempts, and syllabus progress sync automatically.",
     },
   ];
 
   const appFaqs = [
     {
-      q: "Is the SSCZone APK safe to install on Android?",
-      a: `Yes. This is the official signed release build (${release.packageName}) directly built by SSCZone with zero third-party adware. You can verify the package version (v${release.version}) and SHA-256 checksum listed below.`,
+      q: "Is SSCZone officially available on Google Play Store?",
+      a: `Yes! SSCZone (${release.packageName}) is officially published and verified on Google Play Store. Install directly via Google Play for Play Protect verification and automatic updates.`,
     },
     {
-      q: "Why does Android show 'Install unknown apps' permission?",
-      a: "Because the APK is distributed directly from ssczone.com for fast updates before Play Store rollout. Allowing your browser once lets Android install signed SSCZone releases smoothly.",
+      q: "Can I still download the Direct APK if my device doesn't use Play Store?",
+      a: "Yes. We keep a signed Direct APK mirror available on this page as an alternative for phones without Google Play Store.",
     },
     {
       q: "Will my website test history and bookmarks show inside the app?",
@@ -111,7 +115,7 @@ export default async function DownloadAppPage() {
     },
     {
       q: "How do future app updates work?",
-      a: "Whenever a new version launches, the SSCZone app checks automatically and prompts you inside the app to download and install the update in one tap.",
+      a: "Apps installed from Google Play Store receive seamless automatic updates whenever we publish new PYQ shifts, math/reasoning renderers, or mock features.",
     },
   ];
 
@@ -147,10 +151,10 @@ export default async function DownloadAppPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-black text-emerald-300">
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                      Official Verified APK
+                      Official on Google Play
                     </span>
                     <span className="rounded-full bg-amber-400 text-slate-950 px-2.5 py-0.5 text-[10px] font-black uppercase">
-                      v{release.version} Latest
+                      v{release.version} Live
                     </span>
                   </div>
                   <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
@@ -169,26 +173,32 @@ export default async function DownloadAppPage() {
               {/* Primary CTA Buttons */}
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
                 <a
-                  href={downloadHref}
-                  download={downloadFilename}
-                  className="inline-flex items-center justify-center gap-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-7 py-4 text-sm sm:text-base font-black shadow-xl shadow-emerald-500/25 transition-all hover:-translate-y-0.5 cursor-pointer"
+                  href={playStoreUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-7 py-4 text-sm sm:text-base font-black shadow-xl shadow-emerald-500/25 transition-all hover:-translate-y-0.5 cursor-pointer"
                 >
-                  <Download className="h-5 w-5 stroke-[2.5]" />
+                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#064e3b" d="M3.61 1.814L13.793 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.34V3.154c0-.517.224-1 .61-1.34z" />
+                    <path fill="#0f172a" d="M17.234 8.559L13.793 12l3.441 3.441 3.884-2.212c.83-.473.83-1.685 0-2.158l-3.884-2.512z" />
+                    <path fill="#065f46" d="M13.793 12L3.61 22.186c.389.327.947.411 1.454.122l12.17-6.867L13.793 12z" />
+                    <path fill="#022c22" d="M17.234 8.559L5.064 1.692c-.507-.289-1.065-.205-1.454.122L13.793 12l3.441-3.441z" />
+                  </svg>
                   <span>
-                    Download APK ({release.sizeLabel})
+                    Get it on Google Play
                   </span>
                 </a>
 
                 <a
-                  href="/api/download-apk"
+                  href={downloadHref}
                   download={downloadFilename}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 hover:bg-white/20 px-5 py-4 text-xs sm:text-sm font-bold text-white transition-all"
                 >
-                  <span>Direct Mirror Link</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span>Direct APK ({release.sizeLabel})</span>
                 </a>
 
-                <ShareCopyButton url="https://ssczone.com/download-app" />
+                <ShareCopyButton url={playStoreUrl} />
               </div>
 
               {/* Release Specs Strip */}
@@ -215,7 +225,7 @@ export default async function DownloadAppPage() {
                   Release Specifications
                 </span>
                 <span className="text-[11px] font-bold text-emerald-300">
-                  Signed Build
+                  Play Store Live
                 </span>
               </div>
 
@@ -225,8 +235,8 @@ export default async function DownloadAppPage() {
                   <span className="font-bold text-white">v{release.version} (Build {release.versionCode})</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-300">File Size</span>
-                  <span className="font-bold text-white">{release.sizeLabel}</span>
+                  <span className="text-slate-300">Distribution</span>
+                  <span className="font-bold text-emerald-300">Google Play Store</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-300">Package ID</span>
@@ -251,7 +261,7 @@ export default async function DownloadAppPage() {
 
               {release.sha256 && (
                 <div className="pt-2 border-t border-white/10">
-                  <div className="text-[10px] font-bold text-slate-400">SHA-256 Checksum</div>
+                  <div className="text-[10px] font-bold text-slate-400">Direct APK Mirror SHA-256 ({release.sizeLabel})</div>
                   <p className="font-mono text-[10px] text-slate-300 break-all mt-0.5">
                     {release.sha256}
                   </p>
@@ -328,19 +338,20 @@ export default async function DownloadAppPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-                How to Install SSCZone APK in 30 Seconds
+                How to Install SSCZone from Google Play
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Quick guide for smooth direct installation on any Android smartphone.
+                Quick official setup on any Android smartphone (or use Direct APK if needed).
               </p>
             </div>
             <a
-              href={downloadHref}
-              download={downloadFilename}
+              href={playStoreUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-5 py-2.5 text-xs font-black text-white shadow-xs transition-all shrink-0"
             >
-              <Download className="h-4 w-4" />
-              <span>Download APK Now</span>
+              <ArrowRight className="h-4 w-4" />
+              <span>Install on Google Play</span>
             </a>
           </div>
 
@@ -394,17 +405,28 @@ export default async function DownloadAppPage() {
                 Ready to Study Smarter on Your Phone?
               </h3>
               <p className="text-xs text-slate-300">
-                Download SSCZone v{release.version} APK ({release.sizeLabel}) • Free for all SSC aspirants.
+                Install SSCZone v{release.version} from Google Play Store • Free for all SSC aspirants.
               </p>
             </div>
-            <a
-              href={downloadHref}
-              download={downloadFilename}
-              className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-6 py-3.5 text-sm font-black shadow-md transition-all shrink-0"
-            >
-              <Download className="h-4 w-4 stroke-[2.5]" />
-              <span>Download SSCZone APK</span>
-            </a>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
+              <a
+                href={playStoreUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-6 py-3.5 text-sm font-black shadow-md transition-all"
+              >
+                <ArrowRight className="h-4 w-4 stroke-[2.5]" />
+                <span>Get it on Google Play</span>
+              </a>
+              <a
+                href={downloadHref}
+                download={downloadFilename}
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/25 bg-white/10 hover:bg-white/20 text-white px-4 py-3.5 text-xs font-bold transition-all"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Direct APK</span>
+              </a>
+            </div>
           </div>
         </div>
       </section>

@@ -13,6 +13,7 @@ export interface MobileAppReleaseInfo {
   sha256: string;
   apkDownloadUrl: string;
   versionedCdnUrl: string;
+  playStoreUrl: string;
   minAndroid: string;
   releaseNotes: string;
   updatedAt?: string;
@@ -56,6 +57,10 @@ export async function getMobileAppReleaseInfo(): Promise<MobileAppReleaseInfo> {
   let releaseNotes =
     "SSCZone official release with 125 PYQ papers, 20,480+ MCQs, 3-pillar Syllabus Tracker, Speed Drills & KaTeX math support.";
   let apkDownloadUrl = String(manifest.cdnUrl || DEFAULT_APK_CDN_URL);
+  let playStoreUrl = String(
+    manifest.playStoreUrl ||
+      "https://play.google.com/store/apps/details?id=com.ssczone.app"
+  );
   let updatedAt: string | undefined;
 
   try {
@@ -81,6 +86,9 @@ export async function getMobileAppReleaseInfo(): Promise<MobileAppReleaseInfo> {
         if (isDirectApkUrl(cfg.version?.downloadUrl)) {
           apkDownloadUrl = cfg.version.downloadUrl;
         }
+        if (cfg.version?.playStoreUrl && /^https?:\/\//i.test(cfg.version.playStoreUrl)) {
+          playStoreUrl = cfg.version.playStoreUrl.trim();
+        }
         updatedAt = cfg.updatedAt || data.updated_at || undefined;
       }
     }
@@ -97,6 +105,7 @@ export async function getMobileAppReleaseInfo(): Promise<MobileAppReleaseInfo> {
     sha256: String(manifest.sha256 || ""),
     apkDownloadUrl,
     versionedCdnUrl: String(manifest.versionedCdnUrl || apkDownloadUrl),
+    playStoreUrl,
     minAndroid: String(manifest.minAndroid || "Android 7.0+"),
     releaseNotes,
     updatedAt,

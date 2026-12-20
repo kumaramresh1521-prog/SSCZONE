@@ -89,8 +89,8 @@ export default function ToolkitHubPage() {
 
   const faqs = [
     {
-      q: "What are the SSC photo and signature specifications for 2025-2026?",
-      a: "For SSC application forms, passport photos must be between 20 KB and 50 KB in JPEG/JPG format with dimensions of 3.5 cm (width) × 4.5 cm (height). Signatures must be between 10 KB and 20 KB in JPEG/JPG format with dimensions of 4.0 cm (width) × 2.0 cm (height). Both should have a clean, light background and be clearly legible."
+      q: "Which exams are supported by the Photo & Signature Resizer?",
+      a: "The default All Govt Exam Photo & Signature Resizer supports 11 dedicated exam presets including India Post GDS, SSC CGL/CHSL/GD/MTS (10–20 KB signature), RRB NTPC/Group D (30–49 KB black-ink signature), UPSC Triple Signature, IBPS/SBI (Photo, Signature, Left Thumb & Handwritten Declaration), NEET UG (4×6 postcard & fingers), JEE Main, and Custom Size (exact width, height & KB)."
     },
     {
       q: "Are photos and documents uploaded to your server when using the Photo Resizer?",

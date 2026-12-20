@@ -70,7 +70,7 @@ export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
         { label: "Chapter Revision Notes", href: "/blog/notes" },
         { label: "Rank Predictor Tool", href: "/toolkit/rank-predictor" },
         { label: "Age Calculator", href: "/toolkit/age-calculator" },
-        { label: "Photo & Sign Resizer", href: "/toolkit/photo-resizer" },
+        { label: "Photo & Sign Resizer", href: "/toolkit/resizer" },
         { label: "About Us", href: "/about" },
         { label: "Contact Support", href: "/contact" },
       ],

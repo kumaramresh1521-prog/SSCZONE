@@ -204,15 +204,15 @@ export default function UserNav() {
 
   return (
     <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_2px_20px_-4px_rgba(0,0,0,0.06)]">
-      <div className="mx-auto flex max-w-7xl w-full items-center justify-between px-3 sm:px-6 py-2.5">
+      <div className="mx-auto flex max-w-7xl w-full items-center justify-between gap-2 px-3 sm:px-5 xl:px-6 py-2.5">
         
         {/* Clean Professional Brand Logo */}
-        <div className="shrink-0 mr-1 xl:mr-2" suppressHydrationWarning>
+        <div className="shrink-0" suppressHydrationWarning>
           <BrandLogo size="md" />
         </div>
 
         {/* Dynamic Desktop Main Navigation Bar */}
-        <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 shrink-0">
+        <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 2xl:gap-1.5 min-w-0">
           {activeNavItems.map((menu) => {
             if (menu.is_dropdown) {
               const isExams = menu.id === "exams";
@@ -231,7 +231,7 @@ export default function UserNav() {
                 >
                   <button
                     onClick={() => setActiveDropdownId(isOpen ? null : menu.id)}
-                    className={`flex items-center gap-1.5 rounded-xl px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-xs 2xl:text-sm font-bold transition-all cursor-pointer ${
+                    className={`flex items-center gap-1 2xl:gap-1.5 rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] xl:text-xs 2xl:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
                       isPathActive || (isExams && pathname.startsWith("/exams"))
                         ? "bg-blue-50/90 text-blue-700 shadow-2xs border border-blue-100"
                         : "text-slate-700 hover:bg-slate-100/80 hover:text-blue-700"
@@ -325,7 +325,7 @@ export default function UserNav() {
                 key={menu.id}
                 href={menu.href || "#"}
                 target={menu.target || "_self"}
-                className={`flex items-center gap-1.5 rounded-xl px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-xs 2xl:text-sm font-bold transition-all relative cursor-pointer ${
+                className={`flex items-center gap-1 2xl:gap-1.5 rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] xl:text-xs 2xl:text-sm font-bold whitespace-nowrap transition-all relative cursor-pointer ${
                   isLinkActive
                     ? isPapersTab
                       ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
@@ -340,7 +340,7 @@ export default function UserNav() {
                 <span>{menu.name}</span>
                 {menu.badge && (
                   <span
-                    className={`rounded-full text-[9px] font-black px-1.5 py-0.5 uppercase tracking-wide shrink-0 ${
+                    className={`hidden 2xl:inline rounded-full text-[9px] font-black px-1.5 py-0.5 uppercase tracking-wide shrink-0 ${
                       isPapersTab && isLinkActive
                         ? "bg-amber-400 text-slate-950"
                         : "bg-amber-100 text-amber-900 border border-amber-300"
@@ -356,11 +356,11 @@ export default function UserNav() {
         </nav>
 
         {/* User Auth & Quick Action Controls */}
-        <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+        <div className="hidden lg:flex items-center gap-1.5 xl:gap-2 shrink-0">
           {/* Quick Search Button */}
           <Link
             href="/search"
-            className="flex items-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/80 px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100/90 transition-all shadow-2xs"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100/90 transition-all shadow-2xs shrink-0"
             title="Search Questions & Syllabus"
           >
             <Search className="h-3.5 w-3.5 text-slate-400" />
@@ -402,7 +402,7 @@ export default function UserNav() {
           ) : (
             <Link
               href="/login"
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 px-4 py-2 text-xs xl:text-sm font-black text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all"
+              className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 px-3 xl:px-3.5 py-2 text-xs font-black text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all whitespace-nowrap"
             >
               <LogIn className="h-4 w-4" />
               <span>Login</span>

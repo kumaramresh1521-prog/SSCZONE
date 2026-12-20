@@ -61,19 +61,20 @@ export const DEFAULT_CANDIDATE_TOOLS: CandidateTool[] = [
   },
   {
     id: "photo-resizer",
-    title: "SSC Photo & Signature Resizer Tool",
-    description: "Compress & resize passport photos (20-50 KB, 3.5×4.5 cm) and signatures (10-20 KB, 4.0×2.0 cm) for online application forms.",
+    title: "All Govt Exam Photo & Signature Resizer",
+    description: "Resize & exact-KB compress photos, signatures, thumb impressions, declarations & postcards for India Post GDS, SSC, RRB, UPSC, IBPS, NEET, JEE & Custom sizes.",
     iconName: "Image",
-    badge: "⚡ ZERO UPLOAD",
+    badge: "⚡ 11 EXAMS",
     badgeColor: "bg-teal-600 text-white",
-    href: "/toolkit/photo-resizer",
+    href: "/toolkit/resizer",
     gradient: "from-teal-600 to-emerald-600",
     features: [
-      "100% In-Browser Private Processing (Zero Server Upload)",
-      "Strict SSC Dimensions (3.5x4.5 cm photo & 4.0x2.0 cm signature)",
-      "Instant JPG Compression to exact 20-50 KB & 10-20 KB"
+      "100% In-Browser Private (Zero Server Upload)",
+      "GDS, SSC, RRB (30–49 KB), UPSC, IBPS, NEET, JEE & Custom",
+      "Exact KB Slider, Clean White Ink Boost & Name/Date Strip"
     ],
     isActive: true,
+    showInMobile: true,
     sortOrder: 3,
     category: "utility",
     hasCustomPage: true,
@@ -156,6 +157,28 @@ export async function getCandidateToolsAsync(): Promise<CandidateTool[]> {
  */
 export function getCandidateToolsSync(): CandidateTool[] {
   return DEFAULT_CANDIDATE_TOOLS;
+}
+
+/**
+ * Fetch optional per-exam Markdown guide saved under Supabase site_settings key "resizer_guides"
+ * so guides stay intact without adding extra duplicate cards to /toolkit or Navbar.
+ */
+export async function getResizerGuideMdAsync(presetId: string): Promise<string | null> {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data: row } = await supabase
+      .from("site_settings")
+      .select("value")
+      .eq("key", "resizer_guides")
+      .maybeSingle();
+
+    const guides = row?.value as Record<string, unknown> | null;
+    const raw = guides?.[presetId];
+    return typeof raw === "string" && raw.trim().length > 0 ? raw : null;
+  } catch (err) {
+    console.warn("Could not read resizer_guides from Supabase site_settings:", err);
+    return null;
+  }
 }
 
 /**

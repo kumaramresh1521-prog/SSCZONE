@@ -257,7 +257,7 @@ export default function AdminToolsPage() {
   }
 
   function handleRestoreDefaults() {
-    if (confirm("Restore all candidate tools to the 5 default tools?")) {
+    if (confirm(`Restore all candidate tools to the ${DEFAULT_CANDIDATE_TOOLS.length} default tools?`)) {
       setCandidateTools(DEFAULT_CANDIDATE_TOOLS);
       saveToolsToSupabase(DEFAULT_CANDIDATE_TOOLS);
     }
@@ -535,7 +535,7 @@ export default function AdminToolsPage() {
                 type="button"
                 onClick={handleRestoreDefaults}
                 className="px-3.5 py-2.5 rounded-xl border border-gray-700 bg-gray-800 text-xs font-bold text-gray-300 hover:text-white hover:bg-gray-700 flex items-center gap-1.5 transition-all"
-                title="Restore original 5 tools"
+                title={`Restore original ${DEFAULT_CANDIDATE_TOOLS.length} tools`}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset Defaults</span>
@@ -755,7 +755,7 @@ export default function AdminToolsPage() {
                   </div>
 
                   {/* Custom Hardcoded Page Option */}
-                  <div className="pt-2 border-t border-gray-800">
+                  <div className="pt-2 border-t border-gray-800 space-y-1.5">
                     <label className="flex items-center gap-2 cursor-pointer text-xs text-gray-300">
                       <input
                         type="checkbox"
@@ -763,8 +763,11 @@ export default function AdminToolsPage() {
                         onChange={(e) => setToolHasCustomPage(e.target.checked)}
                         className="h-4 w-4 rounded border-gray-700 bg-gray-800 text-indigo-500"
                       />
-                      <span>This tool uses a custom hardcoded route (e.g. /typing, /toolkit/photo-resizer)</span>
+                      <span>This tool uses a custom hardcoded route (e.g. /typing, /toolkit/india-post-gds)</span>
                     </label>
+                    <p className="text-[10px] text-emerald-300/90 pl-6">
+                      For <code className="font-mono text-amber-300">/toolkit/india-post-gds</code> or any <code className="font-mono text-amber-300">/toolkit/resizer/[exam]</code> page, uploading a <code className="font-mono">.md</code> / <code className="font-mono">.html</code> file renders it automatically right below the live resizer.
+                    </p>
                   </div>
                 </div>
 

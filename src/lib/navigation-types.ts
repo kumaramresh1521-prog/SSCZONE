@@ -118,7 +118,7 @@ export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
       sub_items: [
         { id: "sub-tool-rank", name: "Rank Predictor & Marks", href: "/toolkit/rank-predictor", icon: "Trophy", is_active: true, sort_order: 1 },
         { id: "sub-tool-age", name: "Age & Post Eligibility", href: "/toolkit/age-calculator", icon: "Calendar", is_active: true, sort_order: 2 },
-        { id: "sub-tool-photo", name: "Photo & Signature Resizer", href: "/toolkit/photo-resizer", icon: "Image", is_active: true, sort_order: 3 },
+        { id: "sub-tool-photo", name: "Photo & Signature Resizer", href: "/toolkit/resizer", icon: "Image", is_active: true, sort_order: 3 },
       ],
     },
   ],

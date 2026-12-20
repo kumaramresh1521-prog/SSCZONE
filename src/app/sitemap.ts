@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getChapterNotes } from "@/lib/chapter-notes-store";
 import { getQuestionCanonicalPath, getPyqQuestionCanonicalPath } from "@/lib/question-seo";
 import { getPaperSlug } from "@/lib/paper-slugs";
+import { EXAM_RESIZER_PRESETS } from "@/lib/exam-resizer-presets";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
@@ -43,7 +44,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/refund`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.4 },
     { url: `${baseUrl}/toolkit/rank-predictor`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
     { url: `${baseUrl}/toolkit/age-calculator`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/toolkit/photo-resizer`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
+    { url: `${baseUrl}/toolkit/resizer`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.9 },
+    ...EXAM_RESIZER_PRESETS.map((preset) => ({
+      url: `${baseUrl}${preset.href}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.85,
+    })),
   ];
 
   // Dynamic Exam routes

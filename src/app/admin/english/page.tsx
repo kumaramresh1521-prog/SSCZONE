@@ -287,10 +287,10 @@ export default function AdminEnglishStudioPage() {
         setTotalPages(Number(json.totalPages || 1));
         setSource(json.source || "cloudflare-d1");
       } else {
-        toast.error(json.error || "Check admin login to load English Studio CMS");
+        toast.error(json.error || "Check admin login to load English & Dictionary CMS");
       }
     } catch {
-      toast.error("Failed to reach Cloudflare English Studio API");
+      toast.error("Failed to reach Cloudflare English API");
     } finally {
       setLoading(false);
     }
@@ -601,7 +601,7 @@ export default function AdminEnglishStudioPage() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.35rem" }}>
             <Languages className="h-6 w-6 text-indigo-400" />
-            <h1 style={{ fontSize: "1.5rem", fontWeight: 900, margin: 0 }}>English Studio CMS</h1>
+            <h1 style={{ fontSize: "1.5rem", fontWeight: 900, margin: 0 }}>English &amp; Dictionary CMS</h1>
             <span
               style={{
                 display: "inline-flex",
@@ -628,7 +628,7 @@ export default function AdminEnglishStudioPage() {
 
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
           <Link href="/english" target="_blank" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", padding: "0.55rem 0.9rem", borderRadius: "0.6rem", background: "#1e293b", color: "#e2e8f0", border: "1px solid #334155", fontSize: "0.8rem", fontWeight: 700, textDecoration: "none" }}>
-            <ExternalLink className="h-3.5 w-3.5" /> English Studio
+            <ExternalLink className="h-3.5 w-3.5" /> Open English
           </Link>
           <Link href="/english/dictionary" target="_blank" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", padding: "0.55rem 0.9rem", borderRadius: "0.6rem", background: "#312e81", color: "#fff", border: "1px solid #4f46e5", fontSize: "0.8rem", fontWeight: 700, textDecoration: "none" }}>
             <BookOpen className="h-3.5 w-3.5" /> A–Z Dictionary

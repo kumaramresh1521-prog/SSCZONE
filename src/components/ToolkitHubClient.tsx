@@ -348,7 +348,7 @@ export default function ToolkitHubPage() {
                   Speed Test Challenge
                 </h4>
                 <p className="text-xs text-slate-300 mt-1 line-clamp-2">
-                  Practice 25 questions in 15 minutes or 20-second rapid-fire blitz mode across 12,200+ MCQs.
+                  Practice 25 questions in 15 minutes across 20,480+ topic MCQs.
                 </p>
               </div>
               <span className="mt-3 text-[11px] font-bold text-amber-300 flex items-center gap-1">
@@ -363,7 +363,7 @@ export default function ToolkitHubPage() {
               <div>
                 <span className="text-xl mb-1 block">⚡</span>
                 <h4 className="text-sm font-black text-white group-hover:text-amber-300 transition-colors">
-                  Daily Free Quiz Portal
+                  Daily Free Quiz
                 </h4>
                 <p className="text-xs text-slate-300 mt-1 line-clamp-2">
                   Subject-wise 10-question mini mock tests with instant percentiles and KaTeX step-by-step solutions.

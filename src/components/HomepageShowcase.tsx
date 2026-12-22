@@ -71,13 +71,13 @@ export function PlatformBentoSection({
       accent: "bg-indigo-50 text-indigo-700 border-indigo-200",
     },
     {
-      title: "SSCZone English Studio",
+      title: "SSCZone English",
       stat: `${englishCount.toLocaleString("en-IN")}+ Qs · Vocab & RC`,
       desc: "Illustrated daily vocabulary with Hindi meaning, audio, Hinglish tricks, Tap-Any-Word Editorial RC & dictionary.",
       href: "/english",
       icon: Languages,
       accent: "bg-purple-50 text-purple-700 border-purple-200",
-      badge: "NEW HUB",
+      badge: "NEW",
       badgeCls: "bg-indigo-600 text-white",
     },
     {
@@ -142,7 +142,7 @@ export function PlatformBentoSection({
           href="/toolkit"
           className="text-xs sm:text-sm font-black text-blue-700 hover:text-blue-900 inline-flex items-center gap-1 shrink-0"
         >
-          <span>All Tools Hub</span>
+          <span>All Tools</span>
           <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
@@ -203,7 +203,7 @@ const SUBJECT_STYLES: Record<
     border: "hover:border-indigo-400",
     badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
     bar: "bg-indigo-600",
-    extraLink: { label: "English Studio", href: "/english" },
+    extraLink: { label: "English", href: "/english" },
   },
   "reasoning-": {
     label: "General Intelligence & Reasoning",
@@ -349,7 +349,7 @@ export function DualSpotlightSection() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" /> Dedicated English Hub
+                <Sparkles className="w-3.5 h-3.5" /> Daily English
               </span>
               <span className="text-[11px] font-bold text-indigo-200">Daily Vocab · Editorial · RC</span>
             </div>
@@ -357,7 +357,7 @@ export function DualSpotlightSection() {
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
               <div className="sm:col-span-7 space-y-2">
                 <h2 className="text-2xl font-black tracking-tight">
-                  SSCZone English Studio
+                  SSCZone English
                 </h2>
                 <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
                   Daily words with Hindi meaning, audio Listen, Hinglish memory tricks, Tap-Any-Word Editorial RC passages, Idioms, OWS &amp; dedicated Dictionary pages.
@@ -395,7 +395,7 @@ export function DualSpotlightSection() {
               href="/english"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-colors"
             >
-              <span>Open English Studio</span>
+              <span>Open English</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
@@ -458,7 +458,7 @@ export function DualSpotlightSection() {
               href="/toolkit/resizer"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-slate-950 hover:bg-teal-50 text-xs font-black transition-colors"
             >
-              <span>Open Resizer Hub</span>
+              <span>Open Resizer</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link

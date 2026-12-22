@@ -1352,7 +1352,7 @@ export const FALLBACK_QUIZ_QUESTIONS: LiveEnglishQuestion[] = [
 
 export const ENGLISH_STUDIO_FAQS = [
   {
-    q: "Is the SSCZone English Studio completely free to use?",
+    q: "Is the SSCZone English section completely free to use?",
     a: "Yes. Daily vocabulary with Hindi meanings, audio pronunciation, editorial reading comprehension passages with quizzes, idioms, one-word substitution, phrasal verbs, confusing pairs, and all linked PYQ practice banks are 100% free with zero login walls.",
   },
   {

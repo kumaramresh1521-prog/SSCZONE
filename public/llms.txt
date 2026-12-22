@@ -7,10 +7,10 @@
 - **Active timed shift papers:** 194+ (SSC CGL 2023–2026)
 - **Syllabus chapters (CGL):** 76+ across Mathematics, English, Reasoning, and General Knowledge
 - **Master study guides:** 22+ published articles
-- **Access:** 100% free web portal & Android app, no login wall for practice tools
+- **Access:** 100% free website & Android app, no login wall for practice tools
 
 ## Core Practice Sections
-- [Homepage](https://ssczone.com/): Overview of live question banks, shift papers, English Studio, candidate tools, and study guides.
+- [Homepage](https://ssczone.com/): Overview of live question banks, shift papers, English vocabulary & RC, candidate tools, and study guides.
 - [Exam Directory](https://ssczone.com/exams): Active exams (SSC CGL, SSC CHSL) and syllabus roadmap.
 - [Topic-Wise Practice](https://ssczone.com/practice): Chapter-by-chapter bilingual MCQ practice with step-by-step solutions.
 - [PYQ Shift Papers](https://ssczone.com/papers): Timed online CBT previous year shift papers with negative marking analysis.
@@ -21,13 +21,13 @@
 - [Master Syllabus Tracker](https://ssczone.com/syllabus): Chapter checklist for theory, PYQ practice, and revisions.
 - [Study Notes & Blog](https://ssczone.com/blog): English grammar rules, Science & Static GK capsules, and exam preparation guides.
 
-## SSCZone English Studio
-- [English Studio Hub](https://ssczone.com/english): Daily illustrated vocabulary with Hindi meanings, Devanagari pronunciation, audio (`1x`/`0.6x`), Hinglish memory tricks, Tap-Any-Word Editorial & Reading Comprehension passages, Idioms, One Word Substitution, Phrasal Verbs, and live 5-question PYQ quizzes.
+## SSCZone English (Vocabulary, Dictionary & RC)
+- [English](https://ssczone.com/english): Daily illustrated vocabulary with Hindi meanings, Devanagari pronunciation, audio (`1x`/`0.6x`), Hinglish memory tricks, Tap-Any-Word Editorial & Reading Comprehension passages, Idioms, One Word Substitution, Phrasal Verbs, and live 5-question PYQ quizzes.
 - [A–Z English–Hindi Dictionary](https://ssczone.com/english/dictionary): Searchable alphabetical exam dictionary with synonyms, antonyms, bilingual sentences, usage notes, and word families.
 - [Example Word Entry](https://ssczone.com/english/dictionary/abate): Dedicated dictionary page with Hindi meaning, memory trick, audio, and cross-linked vocabulary.
 
 ## Free Candidate Utilities (100% Browser-Private)
-- [Candidate Toolkit Hub](https://ssczone.com/toolkit): Central hub for all free exam utilities.
+- [Candidate Toolkit](https://ssczone.com/toolkit): Free exam utilities for applicants.
 - [All Govt Exam Photo & Signature Resizer](https://ssczone.com/toolkit/resizer): Client-side HTML5 Canvas image resizer with zero server upload for 11 presets (India Post GDS, SSC CGL, SSC CHSL, SSC GD, SSC MTS, RRB NTPC, UPSC, IBPS/Bank, NEET UG 4×6 postcard, JEE Main, and custom KB size).
 - [India Post GDS Photo & Signature Resizer](https://ssczone.com/toolkit/india-post-gds): Dedicated GDS specifications (320×400 px photo, 300×120 px signature) and guide.
 - [Age Eligibility Calculator](https://ssczone.com/toolkit/age-calculator): Cutoff-date age checker with category relaxations.

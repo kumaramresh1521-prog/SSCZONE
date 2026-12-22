@@ -447,7 +447,7 @@ export default function EnglishStudioClient({
           <nav className="flex items-center gap-2 text-xs font-bold text-indigo-200 mb-5">
             <Link href="/" className="hover:text-white transition-colors">Home</Link>
             <span>/</span>
-            <span className="text-white">English Studio</span>
+            <span className="text-white">English</span>
           </nav>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -1879,7 +1879,7 @@ export default function EnglishStudioClient({
         <section className="rounded-3xl bg-[#120F2D] text-white p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-              Complete SSCZone Ecosystem
+              Keep Practicing on SSCZone
             </span>
             <h3 className="text-xl sm:text-2xl font-black">
               {uiConfig.bottomCta.title}

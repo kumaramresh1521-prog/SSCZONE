@@ -1,7 +1,7 @@
 {
   "siteTitle": "SSCZone — Free SSC MCQ Practice, PYQ Papers & Study Tools",
   "titleTemplate": "%s | SSCZone",
-  "metaDescription": "Free SSC CGL & CHSL preparation: 39,880+ bilingual MCQs & PYQ shift papers, English Studio, typing practice, and photo/signature resizer for 11 exams.",
+  "metaDescription": "Free SSC CGL & CHSL preparation: 39,880+ bilingual MCQs & PYQ shift papers, daily English & dictionary, typing practice, and photo/signature resizer for 11 exams.",
   "canonicalUrl": "https://ssczone.com",
   "author": "SSCZone Editorial Team",
   "keywords": [
@@ -51,7 +51,7 @@
   "pageOverrides": {
     "/": {
       "title": "SSCZone — Free SSC MCQ Practice, PYQ Papers & Study Tools",
-      "description": "Free SSC CGL & CHSL prep: 39,880+ bilingual MCQs & shift papers, English Studio (vocab & RC), typing test, and photo/signature resizer for 11 exams."
+      "description": "Free SSC CGL & CHSL prep: 39,880+ bilingual MCQs & shift papers, English vocab & RC, typing practice, and photo/signature resizer for 11 exams."
     },
     "/papers": {
       "title": "SSC PYQ Shift Papers 2026 — Timed Online CBT Tests",
@@ -122,7 +122,7 @@
         "SSC CGL Mock Test 2026",
         "Free SSC Mock Test Series",
         "SSC CGL Tier 1 Online Test",
-        "SSC CBT Practice Engine",
+        "SSC CBT Mock Practice",
         "100 Questions Mock Test",
         "SSC Tier 1 Mock Test with Solution"
       ]

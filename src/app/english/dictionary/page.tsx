@@ -54,7 +54,7 @@ export default async function EnglishDictionaryHubPage({
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Home", item: "https://ssczone.com" },
-          { "@type": "ListItem", position: 2, name: "English Studio", item: "https://ssczone.com/english" },
+          { "@type": "ListItem", position: 2, name: "English", item: "https://ssczone.com/english" },
           { "@type": "ListItem", position: 3, name: "A–Z Dictionary", item: "https://ssczone.com/english/dictionary" },
         ],
       },

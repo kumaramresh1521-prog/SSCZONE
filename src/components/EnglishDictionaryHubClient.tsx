@@ -127,7 +127,7 @@ export default function EnglishDictionaryHubClient({
           <nav className="flex items-center gap-2 text-xs font-bold text-indigo-200 flex-wrap">
             <Link href="/" className="hover:text-white">Home</Link>
             <span>/</span>
-            <Link href="/english" className="hover:text-white">English Studio</Link>
+            <Link href="/english" className="hover:text-white">English</Link>
             <span>/</span>
             <span className="text-white">A–Z Dictionary</span>
           </nav>
@@ -148,7 +148,7 @@ export default function EnglishDictionaryHubClient({
               href="/english"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-black shrink-0 self-start md:self-auto"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to English Studio
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to English
             </Link>
           </div>
 

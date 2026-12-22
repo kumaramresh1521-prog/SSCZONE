@@ -115,7 +115,7 @@ export default function EnglishDictionaryWordClient({
           <nav className="flex items-center gap-2 text-xs font-bold text-indigo-200 mb-4 flex-wrap">
             <Link href="/" className="hover:text-white">Home</Link>
             <span>/</span>
-            <Link href="/english" className="hover:text-white">English Studio</Link>
+            <Link href="/english" className="hover:text-white">English</Link>
             <span>/</span>
             <Link href="/english/dictionary" className="hover:text-white">Dictionary</Link>
             <span>/</span>
@@ -126,7 +126,7 @@ export default function EnglishDictionaryWordClient({
             href="/english#today-words"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 hover:text-amber-200 mb-3"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to English Studio
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to English
           </Link>
 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -387,7 +387,7 @@ export default function EnglishDictionaryWordClient({
                   href="/english/dictionary"
                   className="text-[11px] font-black text-indigo-700 hover:underline"
                 >
-                  A–Z Hub →
+                  All Words →
                 </Link>
               </div>
               <div className="flex flex-wrap gap-1.5">

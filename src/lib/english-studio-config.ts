@@ -73,7 +73,7 @@ export const HERO_THEME_CLASSES: Record<EnglishHeroTheme, string> = {
 
 export const DEFAULT_ENGLISH_UI_CONFIG: EnglishStudioUiConfig = {
   hero: {
-    badge: "SSCZone English Studio · Free Daily English Habit",
+    badge: "SSCZone English · Free Daily English Practice",
     titlePrefix: "Daily Vocabulary, Editorial & RC with",
     titleHighlight: "Hindi Meaning",
     subtitle:
@@ -107,7 +107,7 @@ export const DEFAULT_ENGLISH_UI_CONFIG: EnglishStudioUiConfig = {
   headings: {
     todayWordsTitle: "Today's Exam Vocabulary",
     todayWordsSubtitle: "Learn high-frequency words with audio pronunciation, Hindi meaning & memory tricks.",
-    editorialTitle: "Tap-Any-Word Editorial & RC Studio",
+    editorialTitle: "Tap-Any-Word Editorial & RC Practice",
     editorialSubtitle: "Click highlighted words for instant Hindi meaning, synonyms, antonyms & Hinglish trick.",
     quizTitle: "Live 5-Question English Quiz",
     quizSubtitle: "Test your daily retention with mixed exam-level MCQs and instant explanations.",

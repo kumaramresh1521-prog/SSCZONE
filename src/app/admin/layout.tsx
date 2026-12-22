@@ -51,7 +51,7 @@ type MenuItem = {
 const menuItems: MenuItem[] = [
   { label: "Dashboard", href: "/admin", icon: BarChart3 },
   { label: "📱 Mobile App Control", href: "/admin/mobile-app", icon: Smartphone },
-  { label: "SEO & Meta Engine", href: "/admin/seo", icon: Globe },
+  { label: "SEO & Meta Settings", href: "/admin/seo", icon: Globe },
   { label: "Menu & Navigation", href: "/admin/navigation", icon: Compass },
   { label: "Homepage CMS", href: "/admin/homepage", icon: LayoutTemplate },
   { label: "Static Pages CMS", href: "/admin/pages", icon: FileText },
@@ -69,7 +69,7 @@ const menuItems: MenuItem[] = [
   { label: "Typing Tests", href: "/admin/typing", icon: Keyboard },
   { label: "Questions", href: "/admin/questions", icon: CircleHelp },
   { label: "Daily Free Quiz", href: "/admin/daily-quiz", icon: Zap },
-  { label: "English Studio CMS", href: "/admin/english", icon: Languages },
+  { label: "English & Dictionary CMS", href: "/admin/english", icon: Languages },
   { label: "Flagged Reports", href: "/admin/reports", icon: Flag },
   { label: "Blogs", href: "/admin/blogs", icon: Newspaper },
   { label: "Chapter Notes & Reader", href: "/admin/chapter-notes", icon: BookOpen },

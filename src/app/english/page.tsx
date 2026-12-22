@@ -168,7 +168,7 @@ export default async function EnglishStudioPage() {
     "@graph": [
       {
         "@type": "WebPage",
-        name: "SSCZone English Studio — Daily Vocabulary, Editorial & Comprehension",
+        name: "SSCZone English — Daily Vocabulary, Editorial & Comprehension",
         url: "https://ssczone.com/english",
         inLanguage: "en-IN",
         description:
@@ -178,7 +178,7 @@ export default async function EnglishStudioPage() {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Home", item: "https://ssczone.com" },
-          { "@type": "ListItem", position: 2, name: "English Studio", item: "https://ssczone.com/english" },
+          { "@type": "ListItem", position: 2, name: "English", item: "https://ssczone.com/english" },
         ],
       },
       {

@@ -307,11 +307,11 @@ export default async function Home() {
   const faqs = [
     {
       q: "What is available for free on SSCZone?",
-      a: `You get full free access to ${totalAllQuestions.toLocaleString("en-IN")}+ verified questions (${totalTopicMcqs.toLocaleString("en-IN")}+ topic MCQs + ${totalPaperMcqs.toLocaleString("en-IN")}+ PYQ shift questions), ${totalPapers} active shift papers, SSCZone English Studio (daily vocabulary, editorial RC & dictionary), All-Exam Photo & Signature Resizer (11 exams + custom KB), Typing Practice, Daily Quiz, Speed Test, Syllabus Tracker, and ${totalBlogs} master study guides.`,
+      a: `You get full free access to ${totalAllQuestions.toLocaleString("en-IN")}+ verified questions (${totalTopicMcqs.toLocaleString("en-IN")}+ topic MCQs + ${totalPaperMcqs.toLocaleString("en-IN")}+ PYQ shift questions), ${totalPapers} active shift papers, SSCZone English (daily vocabulary, editorial RC & dictionary), All-Exam Photo & Signature Resizer (11 exams + custom KB), Typing Practice, Daily Quiz, Speed Test, Syllabus Tracker, and ${totalBlogs} master study guides.`,
     },
     {
       q: "Can I practice in Hindi as well as English?",
-      a: "Yes. Topic MCQs and previous year shift papers support English and Hindi practice, and SSCZone English Studio pairs every daily word and editorial RC passage with Devanagari pronunciation, Hindi meaning, and Hinglish tricks.",
+      a: "Yes. Topic MCQs and previous year shift papers support English and Hindi practice, and SSCZone English pairs every daily word and editorial RC passage with Devanagari pronunciation, Hindi meaning, and Hinglish tricks.",
     },
     {
       q: "Is the Photo & Signature Resizer safe for personal photos?",
@@ -319,7 +319,7 @@ export default async function Home() {
     },
     {
       q: "Which exams are live right now and what is coming next?",
-      a: "SSC CGL and SSC CHSL are live for structured topic & shift-paper practice, alongside universal tools for India Post GDS, RRB, UPSC, IBPS/SBI, NEET UG, and JEE Main. Additional SSC exams (CPO, MTS, GD, Steno, Selection Post) unlock progressively as verified question sets are added.",
+      a: "SSC CGL and SSC CHSL are live for structured topic & shift-paper practice, alongside universal tools for India Post GDS, RRB, UPSC, IBPS/SBI, NEET UG, and JEE Main. Additional SSC exams (CPO, MTS, GD, Steno, Selection Post) will be added as verified question sets are ready.",
     },
   ];
 
@@ -421,7 +421,7 @@ export default async function Home() {
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold pt-1">
               <span className="text-slate-300">Quick Jump:</span>
               {[
-                { label: "English Studio", href: "/english" },
+                { label: "English", href: "/english" },
                 { label: "Photo Resizer", href: "/toolkit/resizer" },
                 { label: "Typing Test", href: "/typing" },
                 { label: "Daily Quiz", href: "/daily-quiz" },
@@ -464,7 +464,7 @@ export default async function Home() {
                     tag: "PYQ",
                   },
                   {
-                    title: "SSCZone English Studio",
+                    title: "SSCZone English",
                     sub: "Illustrated vocab, Hindi & Editorial RC",
                     href: "/english",
                     icon: Languages,
@@ -480,7 +480,7 @@ export default async function Home() {
                     tag: "11 EXAMS",
                   },
                   {
-                    title: "Daily Quiz & Typing Console",
+                    title: "Daily Quiz & Typing Practice",
                     sub: "25-Q speed drill + 2000-key DEST test",
                     href: "/daily-quiz",
                     icon: Keyboard,
@@ -568,7 +568,7 @@ export default async function Home() {
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 mt-1">
                 {homeConfig.targetExamsSection?.subtitle ||
-                  "Active exams are open for practice. Upcoming exams unlock progressively as shift sets are verified."}
+                  "Active exams are open for practice. Upcoming exams are added progressively as shift sets are verified."}
               </p>
             </div>
             <Link href="/exams" className="text-xs sm:text-sm font-black text-blue-700 hover:underline inline-flex items-center gap-1 shrink-0">
@@ -814,7 +814,7 @@ export default async function Home() {
                 href="/english"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 px-5 py-3 text-xs font-black text-white transition-colors"
               >
-                <span>English Studio</span>
+                <span>SSCZone English</span>
               </Link>
             </div>
           </div>

@@ -5,6 +5,9 @@ import path from "path";
 import { requireAdmin } from "@/lib/api-auth";
 import { syncPyqToQuestionBank } from "@/lib/question-sync";
 import { resolvePaperIdWithFallback } from "@/lib/paper-slugs";
+import { getOrSetServerCache, invalidateServerCache } from "@/lib/server-cache";
+
+const PUBLIC_PAPER_QUESTIONS_TTL_MS = 180_000;
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -106,16 +109,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Invalid paperId" }, { status: 400 });
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("paper_questions")
-    .select("*")
-    .eq("paper_id", paperId)
-    .order("question_number", { ascending: true });
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
   // Skip slow Supabase auth roundtrip for unauthenticated student / mobile app requests
   const maybeAdmin =
     req.headers.get("x-admin-verified") === "ssczone-admin-verified" ||
@@ -124,33 +117,64 @@ export async function GET(req: NextRequest) {
 
   const adminDenied = maybeAdmin ? await requireAdmin(req) : true;
   if (!adminDenied) {
-    // Admin gets full questions with correct_answer & explanation
+    // Admin gets full uncached questions with correct_answer & explanation
+    const { data, error } = await supabaseAdmin
+      .from("paper_questions")
+      .select("*")
+      .eq("paper_id", paperId)
+      .order("question_number", { ascending: true });
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
     return NextResponse.json(
       { questions: data ?? [] },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   }
 
-  // Public / Candidate taking exam: Strip correct_answer & explanation to prevent cheating
-  const sanitizedQuestions = (data ?? []).map((q) => {
-    const { correct_answer, explanation, explanation_hi, ...safeQ } = q;
-    return {
-      ...safeQ,
-      correct_answer: null,
-      explanation: null,
-      explanation_hi: null,
-    };
-  });
+  // Public / Candidate taking exam: Serve sanitized questions from warm server cache (zero DB hops on HIT)
+  try {
+    const { value: sanitizedQuestions, cacheStatus } = await getOrSetServerCache(
+      `paper_qs_pub:${paperId}`,
+      PUBLIC_PAPER_QUESTIONS_TTL_MS,
+      async () => {
+        const { data, error } = await supabaseAdmin
+          .from("paper_questions")
+          .select("*")
+          .eq("paper_id", paperId)
+          .order("question_number", { ascending: true });
 
-  return NextResponse.json(
-    { questions: sanitizedQuestions },
-    {
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
-      },
-    }
-  );
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        return (data ?? []).map((q) => {
+          const { correct_answer, explanation, explanation_hi, ...safeQ } = q;
+          return {
+            ...safeQ,
+            correct_answer: null,
+            explanation: null,
+            explanation_hi: null,
+          };
+        });
+      }
+    );
+
+    return NextResponse.json(
+      { questions: sanitizedQuestions },
+      {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+          "X-Cache": cacheStatus,
+        },
+      }
+    );
+  } catch (err: any) {
+    return NextResponse.json({ error: err?.message || "Failed to load paper questions" }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -193,6 +217,7 @@ export async function POST(req: NextRequest) {
       }
 
       await syncLocalBackup(pid);
+      invalidateServerCache(`paper_qs_pub:${pid}`);
       return NextResponse.json({ success: true, count: insertedCount });
     }
 
@@ -301,6 +326,7 @@ export async function POST(req: NextRequest) {
 
     // Update local TXT/JSON backups
     await syncLocalBackup(pid);
+    invalidateServerCache(`paper_qs_pub:${pid}`);
 
     return NextResponse.json({ success: true, question: result });
   } catch (err: any) {
@@ -334,6 +360,9 @@ export async function DELETE(req: NextRequest) {
 
       if (q?.paper_id) {
         await syncLocalBackup(q.paper_id);
+        invalidateServerCache(`paper_qs_pub:${q.paper_id}`);
+      } else {
+        invalidateServerCache("paper_qs_pub:");
       }
 
       return NextResponse.json({ success: true });
@@ -350,6 +379,7 @@ export async function DELETE(req: NextRequest) {
       }
 
       await syncLocalBackup(Number(paper_id));
+      invalidateServerCache(`paper_qs_pub:${Number(paper_id)}`);
       return NextResponse.json({ success: true });
     }
 
@@ -389,6 +419,7 @@ export async function PATCH(req: NextRequest) {
       }
 
       await syncLocalBackup(pid);
+      invalidateServerCache(`paper_qs_pub:${pid}`);
       return NextResponse.json({ success: true, question_number: qNum });
     }
 
@@ -422,6 +453,7 @@ export async function PATCH(req: NextRequest) {
         .eq("id", qB.id);
 
       await syncLocalBackup(pid);
+      invalidateServerCache(`paper_qs_pub:${pid}`);
       return NextResponse.json({ success: true, swapped: [qA.id, qB.id] });
     }
 
@@ -455,6 +487,7 @@ export async function PATCH(req: NextRequest) {
       }
 
       await syncLocalBackup(pid);
+      invalidateServerCache(`paper_qs_pub:${pid}`);
       return NextResponse.json({ success: true, count: idsToSequence.length });
     }
 

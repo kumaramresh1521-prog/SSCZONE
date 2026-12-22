@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata("/toolkit/age-calculator", {
     title: "SSC Age Calculator & Eligibility Checker — Cutoff Dates & Category Relaxation | SSCZone",
     description:
-      "Calculate your exact age in years, months, and days as on SSC cutoff dates (01-08-2025 / 01-01-2025). Check age eligibility with UR, OBC (+3y), SC/ST (+5y), and PwD (+10y) relaxations for CGL, CHSL, CPO, MTS.",
+      "Calculate your exact age as on SSC cutoff dates with UR, OBC (+3y), SC/ST (+5y) & PwD relaxations for SSC CGL, CHSL, CPO & MTS.",
     keywords: [
       "SSC Age Calculator",
       "SSC Cutoff Date Age Calculator",

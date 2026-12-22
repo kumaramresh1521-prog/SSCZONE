@@ -37,6 +37,7 @@ import {
   Bell,
   Star,
   Smartphone,
+  Languages,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -68,6 +69,7 @@ const menuItems: MenuItem[] = [
   { label: "Typing Tests", href: "/admin/typing", icon: Keyboard },
   { label: "Questions", href: "/admin/questions", icon: CircleHelp },
   { label: "Daily Free Quiz", href: "/admin/daily-quiz", icon: Zap },
+  { label: "English Studio CMS", href: "/admin/english", icon: Languages },
   { label: "Flagged Reports", href: "/admin/reports", icon: Flag },
   { label: "Blogs", href: "/admin/blogs", icon: Newspaper },
   { label: "Chapter Notes & Reader", href: "/admin/chapter-notes", icon: BookOpen },

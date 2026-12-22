@@ -98,7 +98,7 @@ export const EXAM_RESIZER_PRESETS: ExamResizerPreset[] = [
     badgeBg: "bg-rose-600",
     seoTitle: "India Post GDS Photo & Signature Resizer 2026 (320×400 px, 30–100 KB)",
     seoDescription:
-      "Free India Post GDS Photo & Signature Resizer on SSCZone. Resize GDS photo to 320×400 px (30–100 KB) and signature to 300×120 px (20–100 KB) JPG with exact KB slider, Name & Date strip, Clean White Ink Boost, and 100% browser privacy.",
+      "Resize India Post GDS photo to 320×400 px (30–100 KB) and signature to 300×120 px (20–100 KB) JPG with exact KB slider, Name & Date strip & zero upload.",
     keywords: [
       "India Post GDS Photo Resizer",
       "Post Office GDS Photo and Signature Resizer",
@@ -280,7 +280,7 @@ export const EXAM_RESIZER_PRESETS: ExamResizerPreset[] = [
     badgeBg: "bg-blue-600",
     seoTitle: "SSC CGL Photo & Signature Resizer 2026 (20–50 KB & 10–20 KB)",
     seoDescription:
-      "Free SSC CGL Photo & Signature Resizer for ssc.gov.in. Resize signature to 4×2 cm (10–20 KB) & passport photo to 3.5×4.5 cm (20–50 KB) JPG with live photo rules, Clean White Ink Boost, and zero server upload.",
+      "Resize SSC CGL signature (4×2 cm, 10–20 KB) & passport photo (3.5×4.5 cm, 20–50 KB) JPG for ssc.gov.in with Clean White Ink Boost & zero server upload.",
     keywords: [
       "SSC CGL Photo Resizer",
       "SSC CGL Signature Resizer 10 to 20 KB",

@@ -6,6 +6,7 @@ import { getChapterNotes } from "@/lib/chapter-notes-store";
 import { getQuestionCanonicalPath, getPyqQuestionCanonicalPath } from "@/lib/question-seo";
 import { getPaperSlug } from "@/lib/paper-slugs";
 import { EXAM_RESIZER_PRESETS } from "@/lib/exam-resizer-presets";
+import { fetchAllDictionarySlugsFromCF } from "@/lib/english-cf-client";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
@@ -26,16 +27,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/mocks`, lastModified: new Date(), changeFrequency: "daily", priority: 0.95 },
     { url: `${baseUrl}/notes`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
     { url: `${baseUrl}/syllabus`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/practice`, lastModified: new Date(), changeFrequency: "daily", priority: 0.85 },
     { url: `${baseUrl}/toolkit`, lastModified: new Date(), changeFrequency: "daily", priority: 0.85 },
     { url: `${baseUrl}/daily-quiz`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
     { url: `${baseUrl}/speed-test`, lastModified: new Date(), changeFrequency: "daily", priority: 0.85 },
     { url: `${baseUrl}/download-app`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.9 },
     { url: `${baseUrl}/typing`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.85 },
+    { url: `${baseUrl}/english`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/english/dictionary`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
     { url: `${baseUrl}/books`, lastModified: new Date(), changeFrequency: "daily", priority: 0.8 },
     { url: `${baseUrl}/blog`, lastModified: new Date(), changeFrequency: "daily", priority: 0.8 },
     { url: `${baseUrl}/blog/notes`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
     { url: `${baseUrl}/pricing`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.75 },
-    { url: `${baseUrl}/search`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.7 },
     { url: `${baseUrl}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
     { url: `${baseUrl}/contact`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
     { url: `${baseUrl}/faq`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
@@ -179,8 +182,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("Sitemap pyq questions query error:", e);
   }
 
+  // Dynamic English Dictionary word routes (from Cloudflare D1, paginated past 1,000 limit!)
+  let englishDictRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const cfSlugs = await fetchAllDictionarySlugsFromCF();
+    englishDictRoutes = cfSlugs.map((item) => ({
+      url: `${baseUrl}/english/dictionary/${item.slug}`,
+      lastModified: item.updatedAt ? new Date(item.updatedAt) : new Date(),
+      changeFrequency: "weekly",
+      priority: 0.75,
+    }));
+  } catch (e) {
+    console.error("Sitemap english dictionary error:", e);
+  }
+
   return [
     ...staticRoutes,
+    ...englishDictRoutes,
     ...examRoutes,
     ...topicRoutes,
     ...blogRoutes,

@@ -192,6 +192,36 @@ export interface AppLinksConfig {
   youtubeUrl: string;
 }
 
+export interface ShareAppConfig {
+  enabled: boolean;
+  shareTitle: string;
+  shareMessage: string;
+  shareUrl: string;
+  showInAccount: boolean;
+  showInHomeHeader: boolean;
+  showInResult: boolean;
+}
+
+export interface MoreAppsItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  url: string;
+  active: boolean;
+}
+
+export interface MoreAppsConfig {
+  enabled: boolean;
+  sectionTitle: string;
+  developerTitle: string;
+  developerSubtitle: string;
+  developerBadge: string;
+  developerUrl: string;
+  showDeveloperRow: boolean;
+  items: MoreAppsItem[];
+}
+
 export interface PushNotificationConfig {
   enabled: boolean;
   projectId: string;
@@ -294,6 +324,8 @@ export interface MobileAppConfig {
   examMarkingPolicy: ExamMarkingPolicyConfig;
   focusTimerConfig: FocusTimerConfig;
   appLinks: AppLinksConfig;
+  shareApp: ShareAppConfig;
+  moreApps: MoreAppsConfig;
   pushNotifications: PushNotificationConfig;
   updatedAt?: string;
 }
@@ -482,6 +514,26 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     deleteAccountUrl: "https://ssczone.com/delete-account",
     telegramUrl: "",
     youtubeUrl: "",
+  },
+  shareApp: {
+    enabled: true,
+    shareTitle: "SSCZone — SSC PYQs, Mock Tests & Tracker",
+    shareMessage:
+      "Prepare smarter for SSC CGL, CHSL, CPO & MTS with 125+ real PYQ shift papers, 20,480+ MCQs & syllabus tracker on SSCZone!",
+    shareUrl: "https://play.google.com/store/apps/details?id=com.ssczone.app",
+    showInAccount: true,
+    showInHomeHeader: true,
+    showInResult: true,
+  },
+  moreApps: {
+    enabled: true,
+    sectionTitle: "SHARE & OUR OTHER APPS",
+    developerTitle: "Our Other Apps (Bluemark)",
+    developerSubtitle: "Explore all apps published by Bluemark on Google Play",
+    developerBadge: "PLAY STORE",
+    developerUrl: "https://play.google.com/store/apps/developer?id=bluemark",
+    showDeveloperRow: true,
+    items: [],
   },
   pushNotifications: {
     enabled: false,
@@ -760,6 +812,50 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
         typeof src.appLinks?.enabled === "boolean"
           ? src.appLinks.enabled
           : DEFAULT_MOBILE_APP_CONFIG.appLinks.enabled,
+    },
+    shareApp: {
+      ...DEFAULT_MOBILE_APP_CONFIG.shareApp,
+      ...(src.shareApp || {}),
+      enabled:
+        typeof src.shareApp?.enabled === "boolean"
+          ? src.shareApp.enabled
+          : DEFAULT_MOBILE_APP_CONFIG.shareApp.enabled,
+      showInAccount:
+        typeof src.shareApp?.showInAccount === "boolean"
+          ? src.shareApp.showInAccount
+          : DEFAULT_MOBILE_APP_CONFIG.shareApp.showInAccount,
+      showInHomeHeader:
+        typeof src.shareApp?.showInHomeHeader === "boolean"
+          ? src.shareApp.showInHomeHeader
+          : DEFAULT_MOBILE_APP_CONFIG.shareApp.showInHomeHeader,
+      showInResult:
+        typeof src.shareApp?.showInResult === "boolean"
+          ? src.shareApp.showInResult
+          : DEFAULT_MOBILE_APP_CONFIG.shareApp.showInResult,
+    },
+    moreApps: {
+      ...DEFAULT_MOBILE_APP_CONFIG.moreApps,
+      ...(src.moreApps || {}),
+      enabled:
+        typeof src.moreApps?.enabled === "boolean"
+          ? src.moreApps.enabled
+          : DEFAULT_MOBILE_APP_CONFIG.moreApps.enabled,
+      showDeveloperRow:
+        typeof src.moreApps?.showDeveloperRow === "boolean"
+          ? src.moreApps.showDeveloperRow
+          : DEFAULT_MOBILE_APP_CONFIG.moreApps.showDeveloperRow,
+      items: Array.isArray(src.moreApps?.items)
+        ? src.moreApps.items
+            .filter((item: any) => item && typeof item === "object")
+            .map((item: any, idx: number) => ({
+              id: String(item.id || `app_${idx + 1}`),
+              title: String(item.title || "").trim(),
+              subtitle: String(item.subtitle || "").trim(),
+              badge: String(item.badge || "").trim(),
+              url: String(item.url || "").trim(),
+              active: item.active !== false,
+            }))
+        : [],
     },
     pushNotifications: {
       ...DEFAULT_MOBILE_APP_CONFIG.pushNotifications,

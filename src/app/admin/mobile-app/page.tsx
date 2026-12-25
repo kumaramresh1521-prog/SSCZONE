@@ -28,6 +28,8 @@ import {
   Zap,
   Target,
   FileText,
+  Share2,
+  LayoutGrid,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -3624,6 +3626,358 @@ export default function MobileAppAdminPage() {
                   </div>
                 </div>
 
+                {/* App Share Controls (Account, Home Header & Result Screen) */}
+                <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Share2 className="h-4 w-4 text-indigo-600" />
+                      <div>
+                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          App Share &amp; Invite Controls
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Manage native Android Share buttons &amp; invite text across screens without rebuilding.
+                        </p>
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={config.shareApp.enabled}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            shareApp: { ...config.shareApp, enabled: e.target.checked },
+                          })
+                        }
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-600 peer-checked:after:translate-x-full dark:bg-slate-700" />
+                    </label>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    {[
+                      { key: "showInAccount", label: "Show in Account Tab" },
+                      { key: "showInHomeHeader", label: "Show Icon in Home Header" },
+                      { key: "showInResult", label: "Show Share Score in Result" },
+                    ].map((pl) => (
+                      <label
+                        key={pl.key}
+                        className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean((config.shareApp as any)[pl.key])}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              shareApp: { ...config.shareApp, [pl.key]: e.target.checked },
+                            })
+                          }
+                          className="h-3.5 w-3.5 accent-indigo-600"
+                        />
+                        {pl.label}
+                      </label>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Share Dialog Title
+                      </label>
+                      <input
+                        type="text"
+                        value={config.shareApp.shareTitle}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            shareApp: { ...config.shareApp, shareTitle: e.target.value },
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Share App Link (Play Store URL)
+                      </label>
+                      <input
+                        type="text"
+                        value={config.shareApp.shareUrl}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            shareApp: { ...config.shareApp, shareUrl: e.target.value },
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Share Invite Message
+                      </label>
+                      <input
+                        type="text"
+                        value={config.shareApp.shareMessage}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            shareApp: { ...config.shareApp, shareMessage: e.target.value },
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Our Other Apps & Bluemark Developer Page (Account Tab) */}
+                <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <LayoutGrid className="h-4 w-4 text-sky-600" />
+                      <div>
+                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          Our Other Apps (Bluemark Developer Store &amp; Featured Apps)
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Shown cleanly inside Account tab. Links to your Play Store developer portfolio &amp; any custom apps you add.
+                        </p>
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={config.moreApps.enabled}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            moreApps: { ...config.moreApps, enabled: e.target.checked },
+                          })
+                        }
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-sky-600 peer-checked:after:translate-x-full dark:bg-slate-700" />
+                    </label>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={config.moreApps.showDeveloperRow}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            moreApps: { ...config.moreApps, showDeveloperRow: e.target.checked },
+                          })
+                        }
+                        className="h-3.5 w-3.5 accent-sky-600"
+                      />
+                      Show Bluemark Developer Store Row
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig({
+                          ...config,
+                          moreApps: {
+                            ...config.moreApps,
+                            items: [
+                              ...config.moreApps.items,
+                              {
+                                id: `app_${Date.now()}`,
+                                title: "",
+                                subtitle: "",
+                                badge: "NEW",
+                                url: "https://play.google.com/store/apps/details?id=",
+                                active: true,
+                              },
+                            ],
+                          },
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-100"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add Individual App
+                    </button>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Account Section Heading
+                      </label>
+                      <input
+                        type="text"
+                        value={config.moreApps.sectionTitle}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            moreApps: { ...config.moreApps, sectionTitle: e.target.value },
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Developer Row Badge
+                      </label>
+                      <input
+                        type="text"
+                        value={config.moreApps.developerBadge}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            moreApps: { ...config.moreApps, developerBadge: e.target.value },
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Developer Row Title
+                      </label>
+                      <input
+                        type="text"
+                        value={config.moreApps.developerTitle}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            moreApps: { ...config.moreApps, developerTitle: e.target.value },
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Play Store Developer Page URL
+                      </label>
+                      <input
+                        type="text"
+                        value={config.moreApps.developerUrl}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            moreApps: { ...config.moreApps, developerUrl: e.target.value },
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        Developer Row Subtitle
+                      </label>
+                      <input
+                        type="text"
+                        value={config.moreApps.developerSubtitle}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            moreApps: { ...config.moreApps, developerSubtitle: e.target.value },
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  {config.moreApps.items.length > 0 && (
+                    <div className="mt-3 space-y-2.5">
+                      {config.moreApps.items.map((item, idx) => (
+                        <div
+                          key={item.id}
+                          className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/40"
+                        >
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                              Featured App #{idx + 1}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                                <input
+                                  type="checkbox"
+                                  checked={item.active}
+                                  onChange={(e) => {
+                                    const next = [...config.moreApps.items];
+                                    next[idx] = { ...next[idx], active: e.target.checked };
+                                    setConfig({ ...config, moreApps: { ...config.moreApps, items: next } });
+                                  }}
+                                  className="h-3.5 w-3.5 accent-emerald-600"
+                                />
+                                Active
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = config.moreApps.items.filter((_, i) => i !== idx);
+                                  setConfig({ ...config, moreApps: { ...config.moreApps, items: next } });
+                                }}
+                                className="rounded-lg p-1 text-rose-500 hover:bg-rose-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              placeholder="App Name (e.g. SmartCaller)"
+                              value={item.title}
+                              onChange={(e) => {
+                                const next = [...config.moreApps.items];
+                                next[idx] = { ...next[idx], title: e.target.value };
+                                setConfig({ ...config, moreApps: { ...config.moreApps, items: next } });
+                              }}
+                              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Badge (e.g. NEW / UTILITY)"
+                              value={item.badge || ""}
+                              onChange={(e) => {
+                                const next = [...config.moreApps.items];
+                                next[idx] = { ...next[idx], badge: e.target.value };
+                                setConfig({ ...config, moreApps: { ...config.moreApps, items: next } });
+                              }}
+                              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Short Tagline"
+                              value={item.subtitle}
+                              onChange={(e) => {
+                                const next = [...config.moreApps.items];
+                                next[idx] = { ...next[idx], subtitle: e.target.value };
+                                setConfig({ ...config, moreApps: { ...config.moreApps, items: next } });
+                              }}
+                              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            />
+                            <input
+                              type="text"
+                              placeholder="https://play.google.com/store/apps/details?id=..."
+                              value={item.url}
+                              onChange={(e) => {
+                                const next = [...config.moreApps.items];
+                                next[idx] = { ...next[idx], url: e.target.value };
+                                setConfig({ ...config, moreApps: { ...config.moreApps, items: next } });
+                              }}
+                              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Push Client Settings */}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
                   <div>
@@ -3698,6 +4052,9 @@ export default function MobileAppAdminPage() {
                       <p className="text-xs font-black text-slate-900">SSC CGL ▾</p>
                     </div>
                     <div className="flex items-center gap-1.5">
+                      {config.shareApp.enabled && config.shareApp.showInHomeHeader && (
+                        <span className="rounded-full bg-indigo-100 p-1 text-[9px]" title="Share App Icon">📤</span>
+                      )}
                       <span className="rounded-full bg-blue-100 p-1 text-[9px]">🔔</span>
                     </div>
                   </div>

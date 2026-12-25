@@ -204,6 +204,76 @@ export default function MobileAppAdminPage() {
   const [webPushImage, setWebPushImage] = useState("");
   const [sendingWebPush, setSendingWebPush] = useState(false);
 
+  // App User Suggestions State
+  const [suggestions, setSuggestions] = useState<
+    Array<{
+      id: string;
+      email: string;
+      category: "feature" | "bug" | "content" | "other";
+      description: string;
+      appVersion: string;
+      examSlug: string;
+      platform: string;
+      status: "new" | "reviewed" | "resolved";
+      createdAt: string;
+    }>
+  >([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+
+  const fetchSuggestions = useCallback(async () => {
+    try {
+      setLoadingSuggestions(true);
+      const res = await fetch("/api/app-suggestions", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setSuggestions(Array.isArray(json?.items) ? json.items : []);
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  }, []);
+
+  const handleUpdateSuggestionStatus = async (
+    id: string,
+    status: "new" | "reviewed" | "resolved"
+  ) => {
+    try {
+      const res = await fetch("/api/app-suggestions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      if (!res.ok) {
+        toast.error("Failed to update status");
+        return;
+      }
+      setSuggestions((prev) => prev.map((s) => (s.id === id ? { ...s, status } : s)));
+      toast.success(`Marked as ${status}`);
+    } catch {
+      toast.error("Network error updating suggestion");
+    }
+  };
+
+  const handleDeleteSuggestion = async (id: string) => {
+    try {
+      const res = await fetch("/api/app-suggestions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) {
+        toast.error("Failed to delete suggestion");
+        return;
+      }
+      setSuggestions((prev) => prev.filter((s) => s.id !== id));
+      toast.success("Suggestion deleted");
+    } catch {
+      toast.error("Network error deleting suggestion");
+    }
+  };
+
   const fetchWebPushStatus = useCallback(async () => {
     try {
       const res = await fetch("/api/web-push/send", { cache: "no-store" });
@@ -262,7 +332,8 @@ export default function MobileAppAdminPage() {
     void fetchTelemetry();
     void fetchPushStatus();
     void fetchWebPushStatus();
-  }, [fetchConfig, fetchTelemetry, fetchPushStatus, fetchWebPushStatus]);
+    void fetchSuggestions();
+  }, [fetchConfig, fetchTelemetry, fetchPushStatus, fetchWebPushStatus, fetchSuggestions]);
 
   const handleSendPush = async () => {
     if (!pushTitle.trim() || !pushBody.trim()) {
@@ -3670,6 +3741,101 @@ export default function MobileAppAdminPage() {
                           <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                             {r.status}
                           </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* User Suggestions & Feedback Inbox */}
+                <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        User Suggestions &amp; Feedback ({suggestions.length})
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Submitted directly from the mobile app Account screen ({suggestions.filter((s) => s.status === "new").length} new).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void fetchSuggestions()}
+                      disabled={loadingSuggestions}
+                      className="flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 ${loadingSuggestions ? "animate-spin" : ""}`}
+                      />
+                      Refresh
+                    </button>
+                  </div>
+
+                  <div className="mt-3 space-y-2.5">
+                    {suggestions.length === 0 ? (
+                      <p className="text-xs text-slate-500">
+                        No user suggestions yet. Entries from the app feedback form will appear here.
+                      </p>
+                    ) : (
+                      suggestions.slice(0, 30).map((s) => (
+                        <div
+                          key={s.id}
+                          className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200">
+                                {s.category}
+                              </span>
+                              <span
+                                className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  s.status === "resolved"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : s.status === "reviewed"
+                                    ? "bg-sky-100 text-sky-800"
+                                    : "bg-amber-100 text-amber-800"
+                                }`}
+                              >
+                                {s.status}
+                              </span>
+                              <span className="font-bold text-slate-800 dark:text-slate-100">
+                                {s.email}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-500">
+                              v{s.appVersion} · {s.examSlug} · {new Date(s.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 whitespace-pre-wrap text-slate-700 dark:text-slate-200">
+                            {s.description}
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            {s.status !== "reviewed" && (
+                              <button
+                                type="button"
+                                onClick={() => void handleUpdateSuggestionStatus(s.id, "reviewed")}
+                                className="rounded-md bg-sky-100 px-2 py-1 text-[10px] font-bold text-sky-800 hover:bg-sky-200"
+                              >
+                                Mark Reviewed
+                              </button>
+                            )}
+                            {s.status !== "resolved" && (
+                              <button
+                                type="button"
+                                onClick={() => void handleUpdateSuggestionStatus(s.id, "resolved")}
+                                className="rounded-md bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-200"
+                              >
+                                Mark Resolved
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteSuggestion(s.id)}
+                              className="rounded-md bg-rose-100 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-200"
+                            >
+                              Delete
+                            </button>
+                          </div>
                         </div>
                       ))
                     )}

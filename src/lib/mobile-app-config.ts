@@ -536,10 +536,10 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     items: [],
   },
   pushNotifications: {
-    enabled: false,
+    enabled: true,
     projectId: "ssczone-app-push",
     defaultChannelName: "SSCZone Alerts & Quizzes",
-    askPermissionAfterOnboarding: false,
+    askPermissionAfterOnboarding: true,
   },
 };
 

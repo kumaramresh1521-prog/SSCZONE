@@ -41,44 +41,79 @@ function buildDailyDeviceHash(req: NextRequest, dayKey: string, version: string)
     .slice(0, 16);
 }
 
+let cachedGaId = "";
+let cachedGaIdAt = 0;
+const GA_ID_CACHE_MS = 10 * 60 * 1000;
+
+async function resolveGaMeasurementId(): Promise<string> {
+  const fromEnv = (
+    process.env.GA_MEASUREMENT_ID ||
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
+    ""
+  ).trim();
+  if (fromEnv) return fromEnv;
+
+  if (cachedGaId && Date.now() - cachedGaIdAt < GA_ID_CACHE_MS) {
+    return cachedGaId;
+  }
+
+  try {
+    const { data } = await supabaseAdmin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "seo_config")
+      .maybeSingle();
+    const fromSeo = String(data?.value?.verification?.googleAnalyticsId || "").trim();
+    cachedGaId = fromSeo;
+    cachedGaIdAt = Date.now();
+    return fromSeo;
+  } catch {
+    return cachedGaId;
+  }
+}
+
 async function forwardToGa4MeasurementProtocol(params: {
   clientId: string;
   version: string;
   examSlug: string;
   platform: string;
 }) {
-  const measurementId = (
-    process.env.GA_MEASUREMENT_ID ||
-    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
-    ""
-  ).trim();
   const apiSecret = (process.env.GA_API_SECRET || "").trim();
-  if (!measurementId || !apiSecret) return;
+  if (!apiSecret) return;
+  const measurementId = await resolveGaMeasurementId();
+  if (!measurementId) return;
 
   try {
-    await fetch(
-      `https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(
-        measurementId
-      )}&api_secret=${encodeURIComponent(apiSecret)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          client_id: params.clientId,
-          events: [
-            {
-              name: "mobile_app_launch",
-              params: {
-                app_version: params.version,
-                exam_slug: params.examSlug,
-                app_platform: params.platform,
-                engagement_time_msec: 100,
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    try {
+      await fetch(
+        `https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(
+          measurementId
+        )}&api_secret=${encodeURIComponent(apiSecret)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            client_id: params.clientId,
+            events: [
+              {
+                name: "mobile_app_launch",
+                params: {
+                  app_version: params.version,
+                  exam_slug: params.examSlug,
+                  app_platform: params.platform,
+                  engagement_time_msec: 100,
+                },
               },
-            },
-          ],
-        }),
-      }
-    );
+            ],
+          }),
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
   } catch {
     // Best-effort GA4 forwarding; never fail mobile ping
   }
@@ -179,7 +214,7 @@ export async function POST(req: NextRequest) {
       { onConflict: "key" }
     );
 
-    void forwardToGa4MeasurementProtocol({
+    await forwardToGa4MeasurementProtocol({
       clientId: `${dailyHash}.1`,
       version,
       examSlug,

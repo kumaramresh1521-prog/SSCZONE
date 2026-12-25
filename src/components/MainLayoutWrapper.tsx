@@ -9,6 +9,7 @@ import GuestSessionGateModal from "@/components/GuestSessionGateModal";
 import AnnouncementModal from "@/components/AnnouncementModal";
 import TopGovernmentDisclaimer from "@/components/TopGovernmentDisclaimer";
 import AdBannerSlot from "@/components/AdBannerSlot";
+import WebPushPrompt from "@/components/WebPushPrompt";
 import { TopDisclaimerConfig } from "@/lib/static-pages-store";
 
 export default function MainLayoutWrapper({
@@ -54,6 +55,7 @@ export default function MainLayoutWrapper({
       <main className="flex-1 w-full max-w-full">{children}</main>
       <Footer />
       <MobileBottomNav />
+      <WebPushPrompt />
       <div className="fixed bottom-14 sm:bottom-4 inset-x-0 z-40 px-3 pointer-events-none">
         <div className="max-w-3xl mx-auto pointer-events-auto">
           <AdBannerSlot slotKey="global_bottom_bar" />

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { getAdsConfigAsync } from "@/lib/ads-store";
+import { getWebPushStats } from "@/lib/web-push-server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -13,9 +14,15 @@ const supabaseAdmin = createSupabaseClient(supabaseUrl, supabaseServiceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
+function getIstDateKey(offsetDays = 0): string {
+  const istMs = Date.now() + 5.5 * 60 * 60 * 1000 + offsetDays * 86400 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
+}
+
 export async function GET() {
   try {
     const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
 
     const [
       usersRes,
@@ -31,6 +38,8 @@ export async function GET() {
       activeSubsRes,
       adsRes,
       pingRes,
+      pushDevicesRes,
+      webPushStatsRes,
     ] = await Promise.allSettled([
       supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
       supabaseAdmin
@@ -63,6 +72,12 @@ export async function GET() {
         .select("value, updated_at")
         .eq("key", "mobile_app_telemetry")
         .maybeSingle(),
+      supabaseAdmin
+        .from("site_settings")
+        .select("value, updated_at")
+        .eq("key", "mobile_push_devices")
+        .maybeSingle(),
+      getWebPushStats(),
     ]);
 
     const getCount = (res: PromiseSettledResult<any>) =>
@@ -95,10 +110,88 @@ export async function GET() {
         }))
       : [];
 
-    const pingSummary =
+    const rawPing =
       pingRes.status === "fulfilled" && pingRes.value?.data?.value
         ? pingRes.value.data.value
-        : { totalPings: 0, byVersion: {}, byExam: {}, lastPingAt: null };
+        : {};
+    const byDate: Record<string, { pings: number; approxUnique: number }> =
+      rawPing?.byDate && typeof rawPing.byDate === "object" ? rawPing.byDate : {};
+
+    const todayKey = getIstDateKey(0);
+    let last7dPings = 0;
+    let last7dApproxDevices = 0;
+    const dailyTrend: Array<{ date: string; pings: number; approxUnique: number }> = [];
+    for (let i = -6; i <= 0; i++) {
+      const dk = getIstDateKey(i);
+      const entry = byDate[dk] || { pings: 0, approxUnique: 0 };
+      const pings = Number(entry.pings || 0);
+      const uniq = Number(entry.approxUnique || 0);
+      last7dPings += pings;
+      last7dApproxDevices += uniq;
+      dailyTrend.push({ date: dk, pings, approxUnique: uniq });
+    }
+
+    const pingSummary = {
+      totalPings: Number(rawPing?.totalPings || 0),
+      byVersion: rawPing?.byVersion || {},
+      byExam: rawPing?.byExam || {},
+      lastPingAt: rawPing?.lastPingAt || null,
+      todayPings: Number(byDate[todayKey]?.pings || 0),
+      todayApproxDevices: Number(byDate[todayKey]?.approxUnique || 0),
+      last7dPings,
+      last7dApproxDevices,
+      dailyTrend,
+    };
+
+    // Registered App Push Devices Breakdown
+    const rawDevMap =
+      pushDevicesRes.status === "fulfilled" &&
+      pushDevicesRes.value?.data?.value &&
+      typeof pushDevicesRes.value.data.value === "object"
+        ? (pushDevicesRes.value.data.value as Record<string, any>)
+        : {};
+    const devList = Object.values(rawDevMap);
+    let playCount = 0;
+    let websiteCount = 0;
+    let permGranted = 0;
+    let last24h = 0;
+    let last7d = 0;
+    let latestAt: string | null = null;
+    const devByVersion: Record<string, number> = {};
+    const devByExam: Record<string, number> = {};
+
+    for (const d of devList) {
+      if (d?.flavor === "play") playCount += 1;
+      else websiteCount += 1;
+      if (d?.permissionGranted !== false) permGranted += 1;
+      const v = String(d?.appVersion || "unknown");
+      const ex = String(d?.examSlug || "ssc-cgl");
+      devByVersion[v] = (devByVersion[v] || 0) + 1;
+      devByExam[ex] = (devByExam[ex] || 0) + 1;
+      const ts = new Date(d?.updatedAt || 0).getTime();
+      if (ts && nowMs - ts <= 24 * 3600 * 1000) last24h += 1;
+      if (ts && nowMs - ts <= 7 * 24 * 3600 * 1000) last7d += 1;
+      if (d?.updatedAt && (!latestAt || d.updatedAt > latestAt)) {
+        latestAt = d.updatedAt;
+      }
+    }
+
+    const webPush =
+      webPushStatsRes.status === "fulfilled" && webPushStatsRes.value
+        ? {
+            configured: webPushStatsRes.value.configured,
+            totalSubscribers: webPushStatsRes.value.totalSubscribers,
+            mobileCount: webPushStatsRes.value.mobileCount,
+            desktopCount: webPushStatsRes.value.desktopCount,
+            last24h: webPushStatsRes.value.last24h,
+          }
+        : {
+            configured: false,
+            totalSubscribers: 0,
+            mobileCount: 0,
+            desktopCount: 0,
+            last24h: 0,
+          };
 
     return NextResponse.json(
       {
@@ -125,6 +218,18 @@ export async function GET() {
           slots: adSlots,
         },
         pingSummary,
+        registeredDevices: {
+          total: devList.length,
+          playCount,
+          websiteCount,
+          permGranted,
+          last24h,
+          last7d,
+          latestAt,
+          byVersion: devByVersion,
+          byExam: devByExam,
+        },
+        webPush,
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );

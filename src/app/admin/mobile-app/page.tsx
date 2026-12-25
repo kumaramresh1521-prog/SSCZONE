@@ -110,6 +110,29 @@ interface TelemetryData {
     byVersion: Record<string, number>;
     byExam: Record<string, number>;
     lastPingAt: string | null;
+    todayPings?: number;
+    todayApproxDevices?: number;
+    last7dPings?: number;
+    last7dApproxDevices?: number;
+    dailyTrend?: Array<{ date: string; pings: number; approxUnique: number }>;
+  };
+  registeredDevices?: {
+    total: number;
+    playCount: number;
+    websiteCount: number;
+    permGranted: number;
+    last24h: number;
+    last7d: number;
+    latestAt: string | null;
+    byVersion: Record<string, number>;
+    byExam: Record<string, number>;
+  };
+  webPush?: {
+    configured: boolean;
+    totalSubscribers: number;
+    mobileCount: number;
+    desktopCount: number;
+    last24h: number;
   };
 }
 
@@ -156,6 +179,40 @@ export default function MobileAppAdminPage() {
   const [pushActionTarget, setPushActionTarget] = useState("");
   const [pushAddToFeed, setPushAddToFeed] = useState(true);
   const [sendingPush, setSendingPush] = useState(false);
+
+  // Web Browser Push Notification State (VAPID)
+  const [webPushStatus, setWebPushStatus] = useState<{
+    configured: boolean;
+    totalSubscribers: number;
+    mobileCount: number;
+    desktopCount: number;
+    last24h: number;
+    history: Array<{
+      id: string;
+      title: string;
+      body: string;
+      url: string;
+      sentCount: number;
+      failedCount: number;
+      removedExpired: number;
+      sentAt: string;
+    }>;
+  } | null>(null);
+  const [webPushTitle, setWebPushTitle] = useState("");
+  const [webPushBody, setWebPushBody] = useState("");
+  const [webPushUrl, setWebPushUrl] = useState("/daily-quiz");
+  const [webPushImage, setWebPushImage] = useState("");
+  const [sendingWebPush, setSendingWebPush] = useState(false);
+
+  const fetchWebPushStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/web-push/send", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setWebPushStatus(json);
+      }
+    } catch {}
+  }, []);
 
   const fetchPushStatus = useCallback(async () => {
     try {
@@ -204,7 +261,8 @@ export default function MobileAppAdminPage() {
     void fetchConfig();
     void fetchTelemetry();
     void fetchPushStatus();
-  }, [fetchConfig, fetchTelemetry, fetchPushStatus]);
+    void fetchWebPushStatus();
+  }, [fetchConfig, fetchTelemetry, fetchPushStatus, fetchWebPushStatus]);
 
   const handleSendPush = async () => {
     if (!pushTitle.trim() || !pushBody.trim()) {
@@ -239,6 +297,43 @@ export default function MobileAppAdminPage() {
       toast.error("Network error sending push notification");
     } finally {
       setSendingPush(false);
+    }
+  };
+
+  const handleSendWebPush = async () => {
+    if (!webPushTitle.trim() || !webPushBody.trim()) {
+      toast.error("Web notification title and message are required");
+      return;
+    }
+    try {
+      setSendingWebPush(true);
+      const res = await fetch("/api/web-push/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: webPushTitle.trim(),
+          body: webPushBody.trim(),
+          url: webPushUrl.trim() || "/",
+          image: webPushImage.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json?.error || "Failed to send web push notification");
+        return;
+      }
+      toast.success(
+        `Web push sent to ${json.result?.sentCount ?? 0} browser(s)!`
+      );
+      setWebPushTitle("");
+      setWebPushBody("");
+      setWebPushImage("");
+      void fetchWebPushStatus();
+      void fetchTelemetry();
+    } catch {
+      toast.error("Network error sending web push notification");
+    } finally {
+      setSendingWebPush(false);
     }
   };
 
@@ -1223,6 +1318,99 @@ export default function MobileAppAdminPage() {
                           </div>
                           <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
                             {h.topic}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Web Browser Push Notifications (Outside-Browser Lockscreen / Desktop Tray) */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-6 shadow-sm dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-4 dark:border-emerald-900/40">
+                  <div>
+                    <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
+                      <Globe className="h-5 w-5 text-emerald-600" />
+                      Send Web Browser Push Notification
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Appears outside the browser in phone notification bar &amp; PC tray even when site is closed. Subscribers:{" "}
+                      <strong>{webPushStatus?.totalSubscribers ?? 0}</strong> (Mobile:{" "}
+                      {webPushStatus?.mobileCount ?? 0} · Desktop:{" "}
+                      {webPushStatus?.desktopCount ?? 0}).
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                      webPushStatus?.configured
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {webPushStatus?.configured ? "VAPID Ready" : "Add VAPID Keys"}
+                  </span>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      placeholder="Web Notification Title (e.g. Daily Free SSC Quiz Live!)"
+                      value={webPushTitle}
+                      onChange={(e) => setWebPushTitle(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Click Target URL (e.g. /daily-quiz or /papers)"
+                      value={webPushUrl}
+                      onChange={(e) => setWebPushUrl(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="Short alert message shown on phone lock-screen & desktop notification..."
+                    value={webPushBody}
+                    onChange={(e) => setWebPushBody(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <input
+                      type="text"
+                      placeholder="Optional Banner Image URL (https://...)"
+                      value={webPushImage}
+                      onChange={(e) => setWebPushImage(e.target.value)}
+                      className="min-w-[220px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleSendWebPush()}
+                      disabled={sendingWebPush}
+                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      <Bell className="h-3.5 w-3.5" />
+                      {sendingWebPush ? "Sending Web Push..." : "Send Web Notification"}
+                    </button>
+                  </div>
+
+                  {(webPushStatus?.history?.length || 0) > 0 && (
+                    <div className="mt-3 space-y-1.5 border-t border-emerald-100 pt-3 dark:border-emerald-900/40">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                        Recent Web Broadcasts ({webPushStatus!.history.length})
+                      </p>
+                      {webPushStatus!.history.slice(0, 4).map((wh) => (
+                        <div
+                          key={wh.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-1.5 text-xs dark:bg-slate-900"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-900 dark:text-white">{wh.title}</span>
+                            <span className="ml-2 text-slate-500">{wh.url}</span>
+                          </div>
+                          <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                            Sent {wh.sentCount} · Fail {wh.failedCount}
                           </span>
                         </div>
                       ))}
@@ -3332,7 +3520,74 @@ export default function MobileAppAdminPage() {
                   })}
                 </div>
 
-                {/* App Ping Version Breakdown */}
+                {/* Active Devices, Web Push & Firebase Analytics Summary */}
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 dark:border-indigo-900/40 dark:bg-indigo-950/20">
+                    <p className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                      Registered App Devices
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                      {telemetry?.registeredDevices?.total ?? 0}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      Play: {telemetry?.registeredDevices?.playCount ?? 0} · Web APK:{" "}
+                      {telemetry?.registeredDevices?.websiteCount ?? 0} · 7d:{" "}
+                      {telemetry?.registeredDevices?.last7d ?? 0}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                    <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      Web Push Subscribers
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                      {telemetry?.webPush?.totalSubscribers ?? 0}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      Mobile: {telemetry?.webPush?.mobileCount ?? 0} · Desktop:{" "}
+                      {telemetry?.webPush?.desktopCount ?? 0} · 24h:{" "}
+                      {telemetry?.webPush?.last24h ?? 0}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3.5 dark:border-sky-900/40 dark:bg-sky-950/20">
+                    <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                      Today / 7-Day App Launches
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                      {telemetry?.pingSummary?.todayPings ?? 0}{" "}
+                      <span className="text-sm font-bold text-slate-500">
+                        / {telemetry?.pingSummary?.last7dPings ?? 0}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      ~{telemetry?.pingSummary?.todayApproxDevices ?? 0} active today ·{" "}
+                      {telemetry?.pingSummary?.totalPings ?? 0} total pings
+                    </p>
+                  </div>
+                </div>
+
+                {(telemetry?.registeredDevices?.total || 0) > 0 && (
+                  <div className="mt-3 rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      Registered Devices by App Version
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {Object.entries(telemetry!.registeredDevices!.byVersion || {}).map(
+                        ([ver, cnt]) => (
+                          <span
+                            key={ver}
+                            className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            v{ver}: {cnt}
+                          </span>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* App Ping Version & 7-Day Breakdown */}
                 {telemetry?.pingSummary && telemetry.pingSummary.totalPings > 0 && (
                   <div className="mt-4 rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
                     <p className="text-xs font-bold text-slate-900 dark:text-white">
@@ -3347,9 +3602,45 @@ export default function MobileAppAdminPage() {
                           v{ver}: {cnt}
                         </span>
                       ))}
+                      {Object.entries(telemetry.pingSummary.byExam || {}).map(([ex, cnt]) => (
+                        <span
+                          key={ex}
+                          className="rounded-md bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700"
+                        >
+                          {ex}: {cnt}
+                        </span>
+                      ))}
                     </div>
+                    {(telemetry.pingSummary.dailyTrend?.length || 0) > 0 && (
+                      <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
+                        {telemetry.pingSummary.dailyTrend!.map((day) => (
+                          <div
+                            key={day.date}
+                            className="rounded-lg bg-slate-50 px-1 py-2 dark:bg-slate-800/60"
+                          >
+                            <p className="text-[10px] font-bold text-slate-500">
+                              {day.date.slice(5)}
+                            </p>
+                            <p className="text-xs font-black text-slate-900 dark:text-white">
+                              {day.pings}
+                            </p>
+                            <p className="text-[9px] text-slate-400">~{day.approxUnique} dev</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
+
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+                  <strong>Firebase Analytics (ssczone-app-push):</strong> Native{" "}
+                  <code>firebase-analytics</code> tracking (with Ad ID stripped for Play Store{" "}
+                  <code>Ads = No</code> compliance) is wired in the Android codebase. Upload the next{" "}
+                  <code>.aab</code> build when ready to view live Installs, DAU/MAU, Retention &amp;
+                  Screen Views directly in Firebase Console. Meanwhile, enable{" "}
+                  <strong>Anonymous Mobile Launch Ping</strong> above for immediate server-side
+                  counts from existing installed apps.
+                </div>
 
                 {/* Recent Question Error Reports */}
                 <div className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800">

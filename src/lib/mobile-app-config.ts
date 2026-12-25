@@ -54,6 +54,7 @@ export interface NotificationsFeedConfig {
 }
 
 export type HomeSectionId =
+  | "home_banners"
   | "continue"
   | "today"
   | "week"
@@ -331,6 +332,7 @@ export interface MobileAppConfig {
 }
 
 export const DEFAULT_HOME_SECTIONS: HomeSectionConfig[] = [
+  { id: "home_banners", title: "Carousel Banners", visible: true },
   { id: "continue", title: "Continue where you left off", visible: true },
   { id: "today", title: "Today's Activity", visible: true },
   { id: "week", title: "This week", visible: true },
@@ -736,7 +738,9 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
       ...(src.homeLayout || {}),
       sections:
         Array.isArray(src.homeLayout?.sections) && src.homeLayout.sections.length > 0
-          ? src.homeLayout.sections
+          ? src.homeLayout.sections.some((s: any) => s?.id === "home_banners")
+            ? src.homeLayout.sections
+            : [{ id: "home_banners", title: "Carousel Banners", visible: true }, ...src.homeLayout.sections]
           : DEFAULT_HOME_SECTIONS,
       moduleBadges: {
         ...DEFAULT_MOBILE_APP_CONFIG.homeLayout.moduleBadges,

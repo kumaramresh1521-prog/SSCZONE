@@ -47,8 +47,31 @@ export async function GET(request: NextRequest) {
   );
 
   if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      if (data?.user?.id) {
+        try {
+          const { data: existingProfile } = await supabase
+            .from("profiles")
+            .select("id")
+            .eq("id", data.user.id)
+            .maybeSingle();
+          if (!existingProfile) {
+            const fullName = String(
+              data.user.user_metadata?.full_name ||
+                data.user.user_metadata?.name ||
+                ""
+            ).trim();
+            await supabase.from("profiles").insert({
+              id: data.user.id,
+              email: data.user.email || "",
+              full_name: fullName,
+            });
+          }
+        } catch {
+          // Profile row may already exist via DB trigger; never block login redirect
+        }
+      }
       return NextResponse.redirect(new URL(next, request.url));
     }
     return NextResponse.redirect(

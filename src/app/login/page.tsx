@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Eye, EyeOff, Lock, Mail, ArrowRight, Sparkles, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import BrandLogo from "@/components/BrandLogo";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -14,6 +15,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(false);
   const [redirectUrl, setRedirectUrl] = useState<string | null>(null);
   const router = useRouter();
 
@@ -27,6 +29,7 @@ export default function LoginPage() {
       const urlErr = sp.get("error");
       if (urlErr === "auth_callback_failed") {
         setError("Verification link expired or invalid. Please sign in again or request a fresh link.");
+        setShowEmailForm(true);
       } else if (urlErr && urlErr !== "configuration") {
         setError(urlErr);
       }
@@ -101,7 +104,45 @@ export default function LoginPage() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 relative z-10">
         <div className="bg-white/10 backdrop-blur-xl border border-white/15 py-8 px-6 sm:px-10 shadow-2xl rounded-3xl">
-          <form onSubmit={handleLogin} className="space-y-5">
+          {/* Primary Default: Continue with Google */}
+          <div className="space-y-4">
+            <GoogleSignInButton
+              nextPath={redirectUrl || "/dashboard"}
+              label="Continue with Google"
+              onError={(msg) => setError(msg)}
+            />
+
+            {!showEmailForm && error && (
+              <div className="rounded-xl bg-rose-500/20 border border-rose-500/40 p-3 text-xs font-bold text-rose-200 animate-shake">
+                {error}
+              </div>
+            )}
+
+            <div className="relative flex items-center gap-3 py-1">
+              <div className="h-px flex-1 bg-white/15" />
+              <span className="text-[11px] font-bold uppercase tracking-widest text-blue-200/60">
+                OR
+              </span>
+              <div className="h-px flex-1 bg-white/15" />
+            </div>
+
+            {!showEmailForm ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setShowEmailForm(true);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm transition-all cursor-pointer"
+              >
+                <Mail className="h-4 w-4 text-blue-200" />
+                <span>Continue with Email</span>
+              </button>
+            ) : null}
+          </div>
+
+          {showEmailForm && (
+          <form onSubmit={handleLogin} className="mt-5 space-y-5">
             {/* Email Field */}
             <div>
               <label htmlFor="email" className="block text-xs font-bold text-blue-100 uppercase tracking-wider mb-2">
@@ -188,6 +229,7 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+          )}
 
           {/* Footer Signup Link */}
           <div className="mt-6 pt-5 border-t border-white/10 text-center">

@@ -179,9 +179,16 @@ export async function POST(req: NextRequest) {
         },
         android: {
           priority: "HIGH",
+          ttl: "86400s",
           notification: {
+            icon: "splashscreen_logo",
+            color: "#1e40af",
             channel_id: "ssczone_updates",
             sound: "default",
+            default_sound: true,
+            default_vibrate_timings: true,
+            notification_priority: "PRIORITY_MAX",
+            visibility: "PUBLIC",
           },
         },
       },

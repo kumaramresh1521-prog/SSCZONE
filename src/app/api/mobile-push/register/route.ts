@@ -23,6 +23,7 @@ export interface RegisteredPushDevice {
   userId: string | null;
   platform: string;
   permissionGranted?: boolean;
+  firstSeenAt?: string;
   updatedAt: string;
 }
 
@@ -35,17 +36,7 @@ export async function POST(req: NextRequest) {
     }
 
     const tokenId = crypto.createHash("sha256").update(token).digest("hex").slice(0, 20);
-    const entry: RegisteredPushDevice = {
-      token,
-      examSlug: String(body?.examSlug || "ssc-cgl").trim().toLowerCase(),
-      appVersion: String(body?.appVersion || "unknown").trim(),
-      flavor: String(body?.flavor || "website").trim(),
-      userId: typeof body?.userId === "string" && body.userId ? body.userId : null,
-      platform: String(body?.platform || "android").trim(),
-      permissionGranted:
-        typeof body?.permissionGranted === "boolean" ? body.permissionGranted : true,
-      updatedAt: new Date().toISOString(),
-    };
+    const nowIso = new Date().toISOString();
 
     const { data } = await supabaseAdmin
       .from("site_settings")
@@ -57,6 +48,20 @@ export async function POST(req: NextRequest) {
       data?.value && typeof data.value === "object" && !Array.isArray(data.value)
         ? { ...data.value }
         : {};
+
+    const existingEntry = currentMap[tokenId];
+    const entry: RegisteredPushDevice = {
+      token,
+      examSlug: String(body?.examSlug || "ssc-cgl").trim().toLowerCase(),
+      appVersion: String(body?.appVersion || "unknown").trim(),
+      flavor: String(body?.flavor || "website").trim(),
+      userId: typeof body?.userId === "string" && body.userId ? body.userId : null,
+      platform: String(body?.platform || "android").trim(),
+      permissionGranted:
+        typeof body?.permissionGranted === "boolean" ? body.permissionGranted : true,
+      firstSeenAt: existingEntry?.firstSeenAt || nowIso,
+      updatedAt: nowIso,
+    };
 
     currentMap[tokenId] = entry;
 

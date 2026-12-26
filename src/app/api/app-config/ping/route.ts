@@ -195,13 +195,29 @@ export async function POST(req: NextRequest) {
       delete seenHashesByDate[dk];
     }
 
-    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const prevActiveNow: Record<string, number> =
+      prev.activeNowHashes && typeof prev.activeNowHashes === "object"
+        ? prev.activeNowHashes
+        : {};
+    const activeNowEntries = Object.entries(prevActiveNow).filter(
+      ([, ts]) => typeof ts === "number" && nowMs - ts <= 60 * 60 * 1000
+    );
+    const activeNowMap: Record<string, number> = Object.fromEntries(activeNowEntries);
+    activeNowMap[dailyHash] = nowMs;
+    const cappedActiveEntries = Object.entries(activeNowMap)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, MAX_HASHES_PER_DAY);
+    const activeNowHashes: Record<string, number> = Object.fromEntries(cappedActiveEntries);
+
     const nextSummary = {
       totalPings: Number(prev.totalPings || 0) + 1,
       byVersion,
       byExam,
       byDate,
       seenHashesByDate,
+      activeNowHashes,
       lastPingAt: nowIso,
     };
 

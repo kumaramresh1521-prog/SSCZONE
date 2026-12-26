@@ -39,6 +39,7 @@ export async function GET() {
       adsRes,
       pingRes,
       pushDevicesRes,
+      cleanupStatsRes,
       webPushStatsRes,
     ] = await Promise.allSettled([
       supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
@@ -76,6 +77,11 @@ export async function GET() {
         .from("site_settings")
         .select("value, updated_at")
         .eq("key", "mobile_push_devices")
+        .maybeSingle(),
+      supabaseAdmin
+        .from("site_settings")
+        .select("value, updated_at")
+        .eq("key", "mobile_push_cleanup_stats")
         .maybeSingle(),
       getWebPushStats(),
     ]);
@@ -120,6 +126,7 @@ export async function GET() {
     const todayKey = getIstDateKey(0);
     let last7dPings = 0;
     let last7dApproxDevices = 0;
+    let last30dPings = 0;
     const dailyTrend: Array<{ date: string; pings: number; approxUnique: number }> = [];
     for (let i = -6; i <= 0; i++) {
       const dk = getIstDateKey(i);
@@ -129,6 +136,23 @@ export async function GET() {
       last7dPings += pings;
       last7dApproxDevices += uniq;
       dailyTrend.push({ date: dk, pings, approxUnique: uniq });
+    }
+    for (let i = -29; i <= 0; i++) {
+      const dk = getIstDateKey(i);
+      last30dPings += Number(byDate[dk]?.pings || 0);
+    }
+
+    const activeNowHashes: Record<string, number> =
+      rawPing?.activeNowHashes && typeof rawPing.activeNowHashes === "object"
+        ? rawPing.activeNowHashes
+        : {};
+    let onlineNow15m = 0;
+    let onlineNow60m = 0;
+    for (const ts of Object.values(activeNowHashes)) {
+      if (typeof ts !== "number") continue;
+      const age = nowMs - ts;
+      if (age <= 60 * 60 * 1000) onlineNow60m += 1;
+      if (age <= 15 * 60 * 1000) onlineNow15m += 1;
     }
 
     const pingSummary = {
@@ -140,6 +164,9 @@ export async function GET() {
       todayApproxDevices: Number(byDate[todayKey]?.approxUnique || 0),
       last7dPings,
       last7dApproxDevices,
+      last30dPings,
+      onlineNow15m,
+      onlineNow60m,
       dailyTrend,
     };
 
@@ -156,6 +183,10 @@ export async function GET() {
     let permGranted = 0;
     let last24h = 0;
     let last7d = 0;
+    let last30d = 0;
+    let newToday = 0;
+    let newLast7d = 0;
+    let trackedFirstSeenCount = 0;
     let latestAt: string | null = null;
     const devByVersion: Record<string, number> = {};
     const devByExam: Record<string, number> = {};
@@ -171,10 +202,41 @@ export async function GET() {
       const ts = new Date(d?.updatedAt || 0).getTime();
       if (ts && nowMs - ts <= 24 * 3600 * 1000) last24h += 1;
       if (ts && nowMs - ts <= 7 * 24 * 3600 * 1000) last7d += 1;
+      if (ts && nowMs - ts <= 30 * 24 * 3600 * 1000) last30d += 1;
+      if (d?.firstSeenAt) {
+        trackedFirstSeenCount += 1;
+        const fts = new Date(d.firstSeenAt).getTime();
+        if (fts && nowMs - fts <= 24 * 3600 * 1000) newToday += 1;
+        if (fts && nowMs - fts <= 7 * 24 * 3600 * 1000) newLast7d += 1;
+      }
       if (d?.updatedAt && (!latestAt || d.updatedAt > latestAt)) {
         latestAt = d.updatedAt;
       }
     }
+
+    const rawCleanup =
+      cleanupStatsRes.status === "fulfilled" &&
+      cleanupStatsRes.value?.data?.value &&
+      typeof cleanupStatsRes.value.data.value === "object"
+        ? (cleanupStatsRes.value.data.value as Record<string, any>)
+        : null;
+    const cleanupStats = rawCleanup
+      ? {
+          lastCheckedAt: rawCleanup.lastCheckedAt || null,
+          checkedTotal: Number(rawCleanup.checkedTotal || 0),
+          activeInstalled: Number(rawCleanup.activeInstalled || 0),
+          uninstalledRemoved: Number(rawCleanup.uninstalledRemoved || 0),
+          cumulativeUninstalled: Number(rawCleanup.cumulativeUninstalled || 0),
+          unknownSkipped: Number(rawCleanup.unknownSkipped || 0),
+        }
+      : {
+          lastCheckedAt: null,
+          checkedTotal: 0,
+          activeInstalled: 0,
+          uninstalledRemoved: 0,
+          cumulativeUninstalled: 0,
+          unknownSkipped: 0,
+        };
 
     const webPush =
       webPushStatsRes.status === "fulfilled" && webPushStatsRes.value
@@ -225,9 +287,14 @@ export async function GET() {
           permGranted,
           last24h,
           last7d,
+          last30d,
+          newToday,
+          newLast7d,
+          trackedFirstSeenCount,
           latestAt,
           byVersion: devByVersion,
           byExam: devByExam,
+          cleanupStats,
         },
         webPush,
       },

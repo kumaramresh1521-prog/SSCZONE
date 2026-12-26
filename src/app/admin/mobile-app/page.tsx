@@ -114,6 +114,9 @@ interface TelemetryData {
     todayApproxDevices?: number;
     last7dPings?: number;
     last7dApproxDevices?: number;
+    last30dPings?: number;
+    onlineNow15m?: number;
+    onlineNow60m?: number;
     dailyTrend?: Array<{ date: string; pings: number; approxUnique: number }>;
   };
   registeredDevices?: {
@@ -123,9 +126,21 @@ interface TelemetryData {
     permGranted: number;
     last24h: number;
     last7d: number;
+    last30d?: number;
+    newToday?: number;
+    newLast7d?: number;
+    trackedFirstSeenCount?: number;
     latestAt: string | null;
     byVersion: Record<string, number>;
     byExam: Record<string, number>;
+    cleanupStats?: {
+      lastCheckedAt: string | null;
+      checkedTotal: number;
+      activeInstalled: number;
+      uninstalledRemoved: number;
+      cumulativeUninstalled: number;
+      unknownSkipped: number;
+    };
   };
   webPush?: {
     configured: boolean;
@@ -144,6 +159,7 @@ export default function MobileAppAdminPage() {
 
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+  const [cleaningDevices, setCleaningDevices] = useState(false);
 
   // Syllabus Editor Draft State (D)
   const [selectedSylExam, setSelectedSylExam] = useState("ssc-cgl");
@@ -308,6 +324,26 @@ export default function MobileAppAdminPage() {
       setLoadingTelemetry(false);
     }
   }, []);
+
+  const handleCleanupDevices = useCallback(async () => {
+    try {
+      setCleaningDevices(true);
+      const res = await fetch("/api/mobile-push/cleanup", { method: "POST" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(json?.error || "Failed to verify installed devices");
+        return;
+      }
+      toast.success(
+        `Checked ${json.checkedTotal}: ${json.activeInstalled} active, ${json.uninstalledRemoved} uninstalled removed!`
+      );
+      void fetchTelemetry();
+    } catch {
+      toast.error("Network error checking installed devices");
+    } finally {
+      setCleaningDevices(false);
+    }
+  }, [fetchTelemetry]);
 
   const fetchConfig = useCallback(async () => {
     try {
@@ -3827,16 +3863,30 @@ export default function MobileAppAdminPage() {
                       Real-time Supabase snapshot across users, exams, tests, bookmarks &amp; reports.
                     </p>
                   </div>
-                  <button
-                    onClick={() => void fetchTelemetry()}
-                    disabled={loadingTelemetry}
-                    className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${loadingTelemetry ? "animate-spin" : ""}`}
-                    />
-                    Refresh
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleCleanupDevices()}
+                      disabled={cleaningDevices}
+                      className="flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                      title="Silently checks Firebase tokens (validate_only=true, 0 notifications sent) and removes uninstalled phones"
+                    >
+                      <Trash2
+                        className={`h-3.5 w-3.5 ${cleaningDevices ? "animate-pulse" : ""}`}
+                      />
+                      {cleaningDevices ? "Checking..." : "Clean Uninstalled"}
+                    </button>
+                    <button
+                      onClick={() => void fetchTelemetry()}
+                      disabled={loadingTelemetry}
+                      className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${loadingTelemetry ? "animate-spin" : ""}`}
+                      />
+                      Refresh
+                    </button>
+                  </div>
                 </div>
 
                 {/* Heartbeat Toggle (OFF by default) */}
@@ -3895,19 +3945,86 @@ export default function MobileAppAdminPage() {
                   })}
                 </div>
 
-                {/* Active Devices, Web Push & Firebase Analytics Summary */}
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {/* Realtime, Installed, Active, New Installs, Uninstalled & Web Push */}
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3.5 dark:border-emerald-800/60 dark:bg-emerald-950/30">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                        Realtime Users (15m)
+                      </p>
+                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    </div>
+                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                      {telemetry?.pingSummary?.onlineNow15m ?? 0}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      Last 60 min: ~{telemetry?.pingSummary?.onlineNow60m ?? 0} devices
+                    </p>
+                  </div>
+
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 dark:border-indigo-900/40 dark:bg-indigo-950/20">
                     <p className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
-                      Registered App Devices
+                      All Installed Devices
                     </p>
                     <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
                       {telemetry?.registeredDevices?.total ?? 0}
                     </p>
                     <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
                       Play: {telemetry?.registeredDevices?.playCount ?? 0} · Web APK:{" "}
-                      {telemetry?.registeredDevices?.websiteCount ?? 0} · 7d:{" "}
-                      {telemetry?.registeredDevices?.last7d ?? 0}
+                      {telemetry?.registeredDevices?.websiteCount ?? 0} · Allowed:{" "}
+                      {telemetry?.registeredDevices?.permGranted ?? 0}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3.5 dark:border-sky-900/40 dark:bg-sky-950/20">
+                    <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                      Active Users (24h / 7d / 30d)
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                      {telemetry?.pingSummary?.todayApproxDevices ?? 0}{" "}
+                      <span className="text-sm font-bold text-slate-500">
+                        / {telemetry?.registeredDevices?.last7d ?? 0} /{" "}
+                        {telemetry?.registeredDevices?.last30d ?? 0}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      Today pings: {telemetry?.pingSummary?.todayPings ?? 0} · 7d:{" "}
+                      {telemetry?.pingSummary?.last7dPings ?? 0}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 dark:border-blue-900/40 dark:bg-blue-950/20">
+                    <p className="text-[11px] font-bold text-blue-700 dark:text-blue-300">
+                      New Installs (24h / 7d)
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                      {telemetry?.registeredDevices?.newToday ?? 0}{" "}
+                      <span className="text-sm font-bold text-slate-500">
+                        / {telemetry?.registeredDevices?.newLast7d ?? 0}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      {telemetry?.registeredDevices?.trackedFirstSeenCount
+                        ? `Tracked devices: ${telemetry.registeredDevices.trackedFirstSeenCount}`
+                        : "Counts new installs from now onward"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3.5 dark:border-rose-900/40 dark:bg-rose-950/20">
+                    <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                      Uninstalled / Dead Removed
+                    </p>
+                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                      {telemetry?.registeredDevices?.cleanupStats?.cumulativeUninstalled ?? 0}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      {telemetry?.registeredDevices?.cleanupStats?.lastCheckedAt
+                        ? `Last check: ${new Date(
+                            telemetry.registeredDevices.cleanupStats.lastCheckedAt
+                          ).toLocaleString()} (last removed: ${
+                            telemetry.registeredDevices.cleanupStats.uninstalledRemoved
+                          })`
+                        : 'Click "Clean Uninstalled" (0 notifications sent)'}
                     </p>
                   </div>
 
@@ -3922,22 +4039,6 @@ export default function MobileAppAdminPage() {
                       Mobile: {telemetry?.webPush?.mobileCount ?? 0} · Desktop:{" "}
                       {telemetry?.webPush?.desktopCount ?? 0} · 24h:{" "}
                       {telemetry?.webPush?.last24h ?? 0}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3.5 dark:border-sky-900/40 dark:bg-sky-950/20">
-                    <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300">
-                      Today / 7-Day App Launches
-                    </p>
-                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
-                      {telemetry?.pingSummary?.todayPings ?? 0}{" "}
-                      <span className="text-sm font-bold text-slate-500">
-                        / {telemetry?.pingSummary?.last7dPings ?? 0}
-                      </span>
-                    </p>
-                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                      ~{telemetry?.pingSummary?.todayApproxDevices ?? 0} active today ·{" "}
-                      {telemetry?.pingSummary?.totalPings ?? 0} total pings
                     </p>
                   </div>
                 </div>

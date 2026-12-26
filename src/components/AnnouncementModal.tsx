@@ -22,9 +22,18 @@ export default function AnnouncementModal() {
         const cfg: AnnouncementConfig = data.config;
         if (!cfg.enabled) return;
 
-        // Check if user already dismissed this specific version in this browser session
+        // Check if user already dismissed this specific version persistently (localStorage)
         const storageKey = `ssczone_announcement_seen_${cfg.version || "default"}`;
-        const alreadySeen = typeof window !== "undefined" && sessionStorage.getItem(storageKey);
+        let alreadySeen = false;
+        if (typeof window !== "undefined") {
+          try {
+            alreadySeen = Boolean(
+              localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey)
+            );
+          } catch {
+            alreadySeen = false;
+          }
+        }
 
         if (!alreadySeen) {
           setConfig(cfg);
@@ -47,8 +56,14 @@ export default function AnnouncementModal() {
   }, []);
 
   function handleDismiss() {
-    if (config?.version && typeof window !== "undefined") {
-      sessionStorage.setItem(`ssczone_announcement_seen_${config.version}`, "true");
+    if (typeof window !== "undefined") {
+      const storageKey = `ssczone_announcement_seen_${config?.version || "default"}`;
+      try {
+        localStorage.setItem(storageKey, "1");
+      } catch {}
+      try {
+        sessionStorage.setItem(storageKey, "1");
+      } catch {}
     }
     setIsOpen(false);
   }
@@ -72,7 +87,7 @@ export default function AnnouncementModal() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen]);
+  }, [isOpen, config?.version]);
 
   if (!isOpen || !config) return null;
 

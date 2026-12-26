@@ -23,7 +23,15 @@ export async function GET(req: NextRequest) {
       if (!note || !note.is_active) {
         return NextResponse.json({ error: "Chapter note not found or inactive" }, { status: 404 });
       }
-      return NextResponse.json({ success: true, note });
+      return NextResponse.json(
+        { success: true, note },
+        {
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+          },
+        }
+      );
     }
 
     // List of active chapter notes
@@ -36,13 +44,23 @@ export async function GET(req: NextRequest) {
 
     const stats = includeStats ? getSubjectStats() : undefined;
 
-    return NextResponse.json({
-      success: true,
-      count: notes.length,
-      subjects: ALL_SUBJECTS,
-      notes,
-      stats,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        count: notes.length,
+        subjects: ALL_SUBJECTS,
+        notes,
+        stats,
+      },
+      {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Cache-Control": search
+            ? "no-store, max-age=0"
+            : "public, s-maxage=300, stale-while-revalidate=3600",
+        },
+      }
+    );
   } catch (err: any) {
     console.error("Public chapter notes API error:", err);
     return NextResponse.json({ error: err.message || "Failed to fetch chapter notes" }, { status: 500 });

@@ -117,6 +117,28 @@ export interface TelemetryConfig {
   enabled: boolean; // while false, mobile app sends 0 heartbeat pings
 }
 
+export interface AdMobRemoteConfig {
+  enabled: boolean;
+  useTestAds: boolean;
+  publisherId: string;
+  bannerEnabled: boolean;
+  nativeEnabled: boolean;
+  nativeInterval: number;
+  resultRectEnabled: boolean;
+  interstitialEnabled: boolean;
+  interstitialCooldownMinutes: number;
+  newUserGraceMinutes: number;
+  rewardedEnabled: boolean;
+  appOpenEnabled: boolean;
+  appOpenCooldownHours: number;
+  bannerUnitId: string;
+  nativeUnitId: string;
+  rectUnitId: string;
+  interstitialUnitId: string;
+  rewardedUnitId: string;
+  appOpenUnitId: string;
+}
+
 export interface AdsControlConfig {
   enabled: boolean; // master gate; while false, 0 ads/promos appear on mobile
   syncFromWebAds: boolean;
@@ -131,6 +153,7 @@ export interface AdsControlConfig {
     ctaText: string;
     targetUrl: string;
   };
+  admob?: AdMobRemoteConfig;
 }
 
 export interface PackagesControlConfig {
@@ -429,6 +452,27 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       subtitle: "Unlimited mock tests, PDFs & bilingual detailed solutions.",
       ctaText: "View Plans →",
       targetUrl: "https://ssczone.com/pricing",
+    },
+    admob: {
+      enabled: false,
+      useTestAds: true,
+      publisherId: "pub-3064744425238025",
+      bannerEnabled: true,
+      nativeEnabled: true,
+      nativeInterval: 5,
+      resultRectEnabled: true,
+      interstitialEnabled: true,
+      interstitialCooldownMinutes: 10,
+      newUserGraceMinutes: 3,
+      rewardedEnabled: true,
+      appOpenEnabled: false,
+      appOpenCooldownHours: 4,
+      bannerUnitId: "",
+      nativeUnitId: "",
+      rectUnitId: "",
+      interstitialUnitId: "",
+      rewardedUnitId: "",
+      appOpenUnitId: "",
     },
   },
   packagesControl: {
@@ -776,6 +820,10 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
       customPromo: {
         ...DEFAULT_MOBILE_APP_CONFIG.adsControl.customPromo,
         ...(src.adsControl?.customPromo || {}),
+      },
+      admob: {
+        ...DEFAULT_MOBILE_APP_CONFIG.adsControl.admob!,
+        ...(src.adsControl?.admob || {}),
       },
     },
     packagesControl: {

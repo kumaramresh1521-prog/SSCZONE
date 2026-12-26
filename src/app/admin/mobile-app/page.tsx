@@ -3393,6 +3393,232 @@ export default function MobileAppAdminPage() {
                 </div>
               </div>
 
+              {/* Google AdMob Remote Control (Anti-Frustration & Policy-Safe) */}
+              {(() => {
+                const admob = config.adsControl.admob || {
+                  enabled: false,
+                  useTestAds: true,
+                  publisherId: "pub-3064744425238025",
+                  bannerEnabled: true,
+                  nativeEnabled: true,
+                  nativeInterval: 5,
+                  resultRectEnabled: true,
+                  interstitialEnabled: true,
+                  interstitialCooldownMinutes: 10,
+                  newUserGraceMinutes: 3,
+                  rewardedEnabled: true,
+                  appOpenEnabled: false,
+                  appOpenCooldownHours: 4,
+                  bannerUnitId: "",
+                  nativeUnitId: "",
+                  rectUnitId: "",
+                  interstitialUnitId: "",
+                  rewardedUnitId: "",
+                  appOpenUnitId: "",
+                };
+                const patchAdMob = (patch: Partial<typeof admob>) =>
+                  setConfig({
+                    ...config,
+                    adsControl: {
+                      ...config.adsControl,
+                      admob: { ...admob, ...patch },
+                    },
+                  });
+
+                return (
+                  <div className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm dark:border-amber-900/40 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <DollarSign className="h-4 w-4 text-amber-600" />
+                          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                            Google AdMob Remote Control (All 5 Formats)
+                          </h2>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                              admob.enabled
+                                ? admob.useTestAds
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-emerald-100 text-emerald-700"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {admob.enabled
+                              ? admob.useTestAds
+                                ? "ON (TEST IDS SAFE)"
+                                : "LIVE ADS ACTIVE"
+                              : "OFF"}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          CBT Mock Exam hamesha 0 Ads rehta hai. app-ads.txt:{" "}
+                          <a
+                            href="/app-ads.txt"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold text-blue-600 hover:underline"
+                          >
+                            /app-ads.txt
+                          </a>
+                        </p>
+                      </div>
+                      <label className="relative inline-flex cursor-pointer items-center">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(admob.enabled)}
+                          onChange={(e) => patchAdMob({ enabled: e.target.checked })}
+                          className="peer sr-only"
+                        />
+                        <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-amber-500 peer-checked:after:translate-x-full dark:bg-slate-700" />
+                      </label>
+                    </div>
+
+                    <div className="mt-4 space-y-4">
+                      {/* Safe Test Mode Switch */}
+                      <label className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs dark:border-amber-900/40 dark:bg-amber-950/20">
+                        <div>
+                          <p className="font-bold text-amber-900 dark:text-amber-200">
+                            Test Ads Mode (Recommended while testing!)
+                          </p>
+                          <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                            ON hone pe Google ke official Test IDs chalte hain — self-click ban risk zero. Real launch pe OFF karein.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={admob.useTestAds !== false}
+                          onChange={(e) => patchAdMob({ useTestAds: e.target.checked })}
+                          className="h-4 w-4 accent-amber-600"
+                        />
+                      </label>
+
+                      {/* Format Toggles */}
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {[
+                          { key: "bannerEnabled" as const, label: "Adaptive Bottom Banner (Home/Bank/PDF)" },
+                          { key: "nativeEnabled" as const, label: "Inline Feed Banner (Question Bank)" },
+                          { key: "resultRectEnabled" as const, label: "Large 300×250 Banner (Result Screen)" },
+                          { key: "interstitialEnabled" as const, label: "Video Interstitial (After Test Only)" },
+                          { key: "rewardedEnabled" as const, label: "Rewarded Video (PDF Download Unlock)" },
+                          { key: "appOpenEnabled" as const, label: "App Open Ad (Cold Launch, Optional)" },
+                        ].map((item) => (
+                          <label
+                            key={item.key}
+                            className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-200"
+                          >
+                            <span>{item.label}</span>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(admob[item.key])}
+                              onChange={(e) => patchAdMob({ [item.key]: e.target.checked })}
+                              className="h-4 w-4 shrink-0 accent-blue-600"
+                            />
+                          </label>
+                        ))}
+                      </div>
+
+                      {/* Anti-Frustration Cooldown Inputs */}
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            Interstitial Cooldown (min)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={120}
+                            value={admob.interstitialCooldownMinutes}
+                            onChange={(e) =>
+                              patchAdMob({
+                                interstitialCooldownMinutes: Math.max(1, Number(e.target.value) || 10),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            New User Grace (min)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={60}
+                            value={admob.newUserGraceMinutes}
+                            onChange={(e) =>
+                              patchAdMob({
+                                newUserGraceMinutes: Math.max(0, Number(e.target.value) || 0),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            Q-Bank Inline Every (Qs)
+                          </label>
+                          <input
+                            type="number"
+                            min={3}
+                            max={25}
+                            value={admob.nativeInterval}
+                            onChange={(e) =>
+                              patchAdMob({
+                                nativeInterval: Math.max(3, Number(e.target.value) || 5),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            App Open Cooldown (hrs)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={48}
+                            value={admob.appOpenCooldownHours}
+                            onChange={(e) =>
+                              patchAdMob({
+                                appOpenCooldownHours: Math.max(1, Number(e.target.value) || 4),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Real Ad Unit IDs (optional while in Test Mode) */}
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        {[
+                          { key: "publisherId" as const, label: "Publisher ID (app-ads.txt)", ph: "pub-3064744425238025" },
+                          { key: "bannerUnitId" as const, label: "Banner Ad Unit ID", ph: "ca-app-pub-3064744425238025/..." },
+                          { key: "nativeUnitId" as const, label: "Q-Bank Inline Unit ID", ph: "ca-app-pub-3064744425238025/..." },
+                          { key: "rectUnitId" as const, label: "Result 300×250 Unit ID", ph: "ca-app-pub-3064744425238025/..." },
+                          { key: "interstitialUnitId" as const, label: "Interstitial Unit ID", ph: "ca-app-pub-3064744425238025/..." },
+                          { key: "rewardedUnitId" as const, label: "Rewarded Video Unit ID", ph: "ca-app-pub-3064744425238025/..." },
+                          { key: "appOpenUnitId" as const, label: "App Open Unit ID (Optional)", ph: "ca-app-pub-3064744425238025/..." },
+                        ].map((field) => (
+                          <div key={field.key}>
+                            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                              {field.label}
+                            </label>
+                            <input
+                              type="text"
+                              value={admob[field.key] || ""}
+                              placeholder={field.ph}
+                              onChange={(e) => patchAdMob({ [field.key]: e.target.value.trim() })}
+                              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Packages Control */}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">

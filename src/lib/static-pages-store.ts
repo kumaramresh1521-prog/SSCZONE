@@ -84,7 +84,7 @@ export const DEFAULT_STATIC_PAGES_CONFIG: StaticPagesConfig = {
   },
   privacy: {
     heading: "Privacy Policy",
-    lastUpdated: "November 2026",
+    lastUpdated: "December 2026",
     contentHtml: `<div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">1. Introduction</h2>
   <p>Welcome to <b>SSCZone</b> ("we", "our", "us"). We value your trust and are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website <b>ssczone.com</b> or use the <b>SSCZone Android Mobile Application</b> (<code>com.ssczone.app</code>).</p>
@@ -92,30 +92,38 @@ export const DEFAULT_STATIC_PAGES_CONFIG: StaticPagesConfig = {
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">2. Information We Collect</h2>
   <ul class="list-disc pl-5 space-y-1">
-    <li><b>Account Identification (Optional):</b> Email address and optional profile details when you choose to sign in or create an account for cloud sync. You can also practice in Guest mode without creating an account.</li>
+    <li><b>Account Identification (Optional):</b> When you sign in with <b>Google Sign-In</b> or Email/Password, we receive your name, email address, and unique user ID via Supabase Authentication for cloud sync. You can also practice in Guest mode without creating an account.</li>
     <li><b>Study Progress &amp; Activity:</b> Test attempt scores, bookmarked questions, syllabus tracker progress, and study activity synced via Supabase for signed-in users, or stored locally on your device.</li>
-    <li><b>Local Device Storage (Mobile App):</b> Cached previous year papers, offline study notes, app preferences, and focus timer sessions stored locally using device storage (AsyncStorage) so offline study works seamlessly.</li>
+    <li><b>Suggestions &amp; Feedback (Optional):</b> If you voluntarily use the in-app "Send Suggestion / Feedback" form, we store the email address, category, message, app version, and selected exam you submit so our team can review and respond.</li>
+    <li><b>Notifications &amp; Device Push Tokens:</b> With your permission, Firebase Cloud Messaging (FCM) generates an anonymous device token to deliver exam alerts and quiz updates. Daily study reminders run locally on your device and can be turned off anytime inside Account settings.</li>
+    <li><b>Analytics &amp; App Usage:</b> The Android app uses <b>Google Firebase Analytics</b> (with Analytics Ad-ID collection disabled) to understand anonymous installs, app opens, screen views, quiz completions, app version, and device model so we can improve reliability. Our website uses Google Analytics (GA4).</li>
+    <li><b>Advertising &amp; Advertising ID:</b> To keep exam preparation free, the SSCZone Android app integrates <b>Google AdMob</b> (Google Mobile Ads SDK). AdMob may collect or process the Android <b>Advertising ID (<code>AD_ID</code>)</b>, IP address, coarse diagnostics, and ad interaction data to serve, cap, and measure advertisements (including Banner, Interstitial, Rewarded Video, and App Open ads). You can reset or limit personalized ads anytime in <b>Android Settings → Google → Ads</b>.</li>
+    <li><b>Local Device Storage (Mobile App):</b> Cached previous year papers, offline study notes, sound/reminder preferences, and focus timer sessions stored locally using device storage (AsyncStorage) so offline study works seamlessly.</li>
     <li><b>Website Payment Information:</b> Optional web subscription transactions on ssczone.com are processed securely via Razorpay payment gateway (we never store card or UPI credentials on our servers).</li>
   </ul>
 </div>
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">3. How We Use Your Data</h2>
-  <p>We use collected information solely to authenticate optional cloud accounts, deliver SSC exam practice content and syllabus tracking, synchronize your test progress across devices, respond to support emails (<b>support@ssczone.com</b>), and maintain platform reliability. We do not sell your personal data to third parties.</p>
+  <p>We use collected information to authenticate optional cloud accounts, deliver SSC exam practice content and syllabus tracking, synchronize progress across devices, send opt-in quiz alerts, review user suggestions, measure app performance, display advertisements via Google AdMob, respond to support emails (<b>support@ssczone.com</b>), and maintain platform reliability. We do not sell your personal account data to third parties.</p>
 </div>
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">4. Data Security &amp; Third-Party Services</h2>
-  <p>All network traffic is encrypted via HTTPS/TLS. Cloud accounts and synced progress use Supabase authentication and database safeguards, and static study assets are delivered over Cloudflare CDN.</p>
+  <p>All network traffic is encrypted in transit via HTTPS/TLS. We rely on trusted infrastructure providers including <b>Supabase</b> (authentication &amp; cloud database), <b>Cloudflare</b> (CDN &amp; asset delivery), <b>Google Firebase</b> (Cloud Messaging &amp; Analytics), and <b>Google AdMob</b> (advertising). Learn more about how Google handles data at <a href="https://policies.google.com/technologies/partner-sites" class="text-blue-600 underline font-semibold" target="_blank" rel="noopener noreferrer">Google Partner Sites Policy</a>.</p>
 </div>
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">5. Account &amp; Data Deletion Rights</h2>
   <p>You can permanently delete your SSCZone account and all synced cloud data anytime directly inside the Android app (<b>Account → Delete Account</b>), online at <a href="https://ssczone.com/delete-account" class="text-blue-600 underline font-semibold">ssczone.com/delete-account</a>, or by emailing <b>support@ssczone.com</b> from your registered email address.</p>
 </div>
 <div>
-  <h2 class="text-lg font-bold text-gray-900 mb-2">6. Educational Disclaimer</h2>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">6. Children&apos;s Privacy</h2>
+  <p>SSCZone is designed for competitive exam aspirants aged <b>16 and older</b> and does not knowingly collect personal information from children under 13.</p>
+</div>
+<div>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">7. Educational Disclaimer</h2>
   <p>SSCZone is an independent educational study app and is <b>not affiliated with, authorized, or endorsed by the Staff Selection Commission (SSC) or the Government of India</b>. Previous year papers and syllabus references are compiled purely for student practice based on publicly available examination patterns.</p>
 </div>
 <div>
-  <h2 class="text-lg font-bold text-gray-900 mb-2">7. Contact Us</h2>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">8. Contact Us</h2>
   <p>If you have any questions about this Privacy Policy or your personal data, please email us at <b>support@ssczone.com</b>.</p>
 </div>`,
   },

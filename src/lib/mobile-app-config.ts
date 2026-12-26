@@ -129,8 +129,15 @@ export interface AdMobRemoteConfig {
   interstitialCooldownMinutes: number;
   newUserGraceMinutes: number;
   rewardedEnabled: boolean;
+  rewardPassMinutes: number;
+  speedTestResultEnabled: boolean;
+  questionBankFinishEnabled: boolean;
+  trackerBannerEnabled: boolean;
+  trackerDelayMinutes: number;
   appOpenEnabled: boolean;
   appOpenCooldownHours: number;
+  appOpenDelayHours: number;
+  appOpenMaxPerDay: number;
   bannerUnitId: string;
   nativeUnitId: string;
   rectUnitId: string;
@@ -465,8 +472,15 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       interstitialCooldownMinutes: 10,
       newUserGraceMinutes: 3,
       rewardedEnabled: true,
+      rewardPassMinutes: 15,
+      speedTestResultEnabled: true,
+      questionBankFinishEnabled: true,
+      trackerBannerEnabled: true,
+      trackerDelayMinutes: 5,
       appOpenEnabled: false,
       appOpenCooldownHours: 4,
+      appOpenDelayHours: 24,
+      appOpenMaxPerDay: 2,
       bannerUnitId: "",
       nativeUnitId: "",
       rectUnitId: "",

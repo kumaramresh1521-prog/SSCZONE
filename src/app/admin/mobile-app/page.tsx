@@ -3407,8 +3407,15 @@ export default function MobileAppAdminPage() {
                   interstitialCooldownMinutes: 10,
                   newUserGraceMinutes: 3,
                   rewardedEnabled: true,
+                  rewardPassMinutes: 15,
+                  speedTestResultEnabled: true,
+                  questionBankFinishEnabled: true,
+                  trackerBannerEnabled: true,
+                  trackerDelayMinutes: 5,
                   appOpenEnabled: false,
                   appOpenCooldownHours: 4,
+                  appOpenDelayHours: 24,
+                  appOpenMaxPerDay: 2,
                   bannerUnitId: "",
                   nativeUnitId: "",
                   rectUnitId: "",
@@ -3499,8 +3506,11 @@ export default function MobileAppAdminPage() {
                           { key: "nativeEnabled" as const, label: "Inline Feed Banner (Question Bank)" },
                           { key: "resultRectEnabled" as const, label: "Large 300×250 Banner (Result Screen)" },
                           { key: "interstitialEnabled" as const, label: "Video Interstitial (After Test Only)" },
-                          { key: "rewardedEnabled" as const, label: "Rewarded Video (PDF Download Unlock)" },
-                          { key: "appOpenEnabled" as const, label: "App Open Ad (Cold Launch, Optional)" },
+                          { key: "rewardedEnabled" as const, label: "Rewarded Video (PDF / Save All Unlock)" },
+                          { key: "speedTestResultEnabled" as const, label: "Speed Test Finish (Interstitial + 300×250)" },
+                          { key: "questionBankFinishEnabled" as const, label: "Q-Bank Set Finish (Interstitial)" },
+                          { key: "trackerBannerEnabled" as const, label: "Syllabus Tracker Banner (Delayed)" },
+                          { key: "appOpenEnabled" as const, label: "App Open Ad (Day 2+, Max 2/Day)" },
                         ].map((item) => (
                           <label
                             key={item.key}
@@ -3582,6 +3592,74 @@ export default function MobileAppAdminPage() {
                             onChange={(e) =>
                               patchAdMob({
                                 appOpenCooldownHours: Math.max(1, Number(e.target.value) || 4),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            App Open Start Delay (hrs)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={168}
+                            value={admob.appOpenDelayHours ?? 24}
+                            onChange={(e) =>
+                              patchAdMob({
+                                appOpenDelayHours: Math.max(0, Number(e.target.value) || 0),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            App Open Max / Day
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={admob.appOpenMaxPerDay ?? 2}
+                            onChange={(e) =>
+                              patchAdMob({
+                                appOpenMaxPerDay: Math.max(1, Math.min(10, Number(e.target.value) || 2)),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            Tracker Banner Delay (min)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={30}
+                            value={admob.trackerDelayMinutes ?? 5}
+                            onChange={(e) =>
+                              patchAdMob({
+                                trackerDelayMinutes: Math.max(1, Number(e.target.value) || 5),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            Reward PDF Pass (min)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={120}
+                            value={admob.rewardPassMinutes ?? 15}
+                            onChange={(e) =>
+                              patchAdMob({
+                                rewardPassMinutes: Math.max(1, Number(e.target.value) || 15),
                               })
                             }
                             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"

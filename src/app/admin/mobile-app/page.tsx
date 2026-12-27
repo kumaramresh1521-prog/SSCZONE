@@ -161,6 +161,24 @@ export default function MobileAppAdminPage() {
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
   const [cleaningDevices, setCleaningDevices] = useState(false);
 
+  // Live Firebase Analytics (GA4 Data API) State
+  const [ga4, setGa4] = useState<{
+    fetchedAt: string;
+    propertyId: string;
+    realtime30m: number;
+    today: { activeUsers: number; newUsers: number; sessions: number; screenViews: number; engagementSec: number };
+    last7d: { activeUsers: number; newUsers: number; sessions: number; screenViews: number; engagementSec: number };
+    last30d: { activeUsers: number; newUsers: number; sessions: number; screenViews: number; engagementSec: number; eventCount: number };
+    dailyTrend: Array<{ date: string; activeUsers: number; newUsers: number; sessions: number }>;
+    byVersion: Array<{ version: string; activeUsers: number; newUsers: number }>;
+    byCity: Array<{ city: string; region: string; activeUsers: number }>;
+    byScreen: Array<{ screen: string; views: number; activeUsers: number; engagementSec: number }>;
+    byEvent: Array<{ event: string; count: number; activeUsers: number }>;
+    byDevice: Array<{ model: string; activeUsers: number }>;
+  } | null>(null);
+  const [loadingGa4, setLoadingGa4] = useState(false);
+  const [ga4Error, setGa4Error] = useState<string | null>(null);
+
   // Syllabus Editor Draft State (D)
   const [selectedSylExam, setSelectedSylExam] = useState("ssc-cgl");
   const [newChapSubj, setNewChapSubj] =
@@ -310,6 +328,27 @@ export default function MobileAppAdminPage() {
     } catch {}
   }, []);
 
+  const fetchGa4 = useCallback(async (forceRefresh = false) => {
+    try {
+      setLoadingGa4(true);
+      setGa4Error(null);
+      const res = await fetch(
+        forceRefresh ? "/api/firebase-analytics?refresh=1" : "/api/firebase-analytics",
+        { cache: "no-store" }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setGa4Error(json?.error || "Could not load GA4 Analytics");
+        return;
+      }
+      setGa4(json);
+    } catch {
+      setGa4Error("Network error loading Firebase Analytics");
+    } finally {
+      setLoadingGa4(false);
+    }
+  }, []);
+
   const fetchTelemetry = useCallback(async () => {
     try {
       setLoadingTelemetry(true);
@@ -366,10 +405,11 @@ export default function MobileAppAdminPage() {
   useEffect(() => {
     void fetchConfig();
     void fetchTelemetry();
+    void fetchGa4();
     void fetchPushStatus();
     void fetchWebPushStatus();
     void fetchSuggestions();
-  }, [fetchConfig, fetchTelemetry, fetchPushStatus, fetchWebPushStatus, fetchSuggestions]);
+  }, [fetchConfig, fetchTelemetry, fetchGa4, fetchPushStatus, fetchWebPushStatus, fetchSuggestions]);
 
   const handleSendPush = async () => {
     if (!pushTitle.trim() || !pushBody.trim()) {
@@ -4108,14 +4148,213 @@ export default function MobileAppAdminPage() {
                   </div>
                 )}
 
-                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
-                  <strong>Firebase Analytics (ssczone-app-push):</strong> Native{" "}
-                  <code>firebase-analytics</code> tracking (with Ad ID stripped for Play Store{" "}
-                  <code>Ads = No</code> compliance) is wired in the Android codebase. Upload the next{" "}
-                  <code>.aab</code> build when ready to view live Installs, DAU/MAU, Retention &amp;
-                  Screen Views directly in Firebase Console. Meanwhile, enable{" "}
-                  <strong>Anonymous Mobile Launch Ping</strong> above for immediate server-side
-                  counts from existing installed apps.
+                {/* Live Firebase Analytics (GA4 Property 571491405) */}
+                <div className="mt-4 rounded-xl border border-orange-200 bg-gradient-to-br from-orange-50/60 via-white to-amber-50/50 p-4 dark:border-orange-900/40 dark:from-orange-950/20 dark:via-slate-900 dark:to-amber-950/10">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-100 pb-3 dark:border-orange-900/30">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Firebase Analytics Live (GA4 · {ga4?.propertyId || "571491405"})
+                      </h3>
+                      {ga4 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                          {ga4.realtime30m} Online (30m)
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => void fetchGa4(true)}
+                      disabled={loadingGa4}
+                      className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loadingGa4 ? "animate-spin" : ""}`} />
+                      {loadingGa4 ? "Syncing..." : "Refresh GA4"}
+                    </button>
+                  </div>
+
+                  {ga4Error ? (
+                    <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                      {ga4Error}
+                    </p>
+                  ) : !ga4 ? (
+                    <p className="mt-3 text-xs text-slate-500">
+                      {loadingGa4
+                        ? "Fetching live Firebase Analytics..."
+                        : "Click Refresh GA4 to load live analytics."}
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-3">
+                      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+                        <div className="rounded-lg border border-emerald-200 bg-white p-3 dark:border-emerald-900/40 dark:bg-slate-900">
+                          <p className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                            Realtime (30m)
+                          </p>
+                          <p className="mt-0.5 text-2xl font-black text-slate-900 dark:text-white">
+                            {ga4.realtime30m}
+                          </p>
+                          <p className="text-[10px] text-slate-500">Active users right now</p>
+                        </div>
+
+                        <div className="rounded-lg border border-sky-200 bg-white p-3 dark:border-sky-900/40 dark:bg-slate-900">
+                          <p className="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-300">
+                            Active (Today / 7d / 30d)
+                          </p>
+                          <p className="mt-0.5 text-xl font-black text-slate-900 dark:text-white">
+                            {ga4.today.activeUsers}{" "}
+                            <span className="text-sm font-bold text-slate-400">
+                              / {ga4.last7d.activeUsers} / {ga4.last30d.activeUsers}
+                            </span>
+                          </p>
+                          <p className="text-[10px] text-slate-500">
+                            {ga4.last30d.sessions} sessions · {ga4.last30d.screenViews} views
+                          </p>
+                        </div>
+
+                        <div className="rounded-lg border border-indigo-200 bg-white p-3 dark:border-indigo-900/40 dark:bg-slate-900">
+                          <p className="text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-300">
+                            New Users (Today / 30d)
+                          </p>
+                          <p className="mt-0.5 text-xl font-black text-slate-900 dark:text-white">
+                            {ga4.today.newUsers}{" "}
+                            <span className="text-sm font-bold text-slate-400">
+                              / {ga4.last30d.newUsers}
+                            </span>
+                          </p>
+                          <p className="text-[10px] text-slate-500">
+                            Total events (30d): {ga4.last30d.eventCount}
+                          </p>
+                        </div>
+
+                        <div className="rounded-lg border border-amber-200 bg-white p-3 dark:border-amber-900/40 dark:bg-slate-900">
+                          <p className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
+                            Avg Screen Time
+                          </p>
+                          <p className="mt-0.5 text-xl font-black text-slate-900 dark:text-white">
+                            {ga4.last30d.activeUsers > 0
+                              ? `${(ga4.last30d.engagementSec / ga4.last30d.activeUsers / 60).toFixed(1)}m`
+                              : "0m"}
+                          </p>
+                          <p className="text-[10px] text-slate-500">
+                            Total: {Math.round(ga4.last30d.engagementSec / 60)} min (30d)
+                          </p>
+                        </div>
+                      </div>
+
+                      {ga4.dailyTrend.length > 0 && (
+                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                            Daily Active Users (Firebase Trend)
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {ga4.dailyTrend.map((d) => (
+                              <div
+                                key={d.date}
+                                className="rounded-md bg-orange-50 px-2.5 py-1.5 text-center dark:bg-orange-950/30"
+                              >
+                                <p className="text-[10px] font-bold text-slate-500">
+                                  {d.date.slice(5)}
+                                </p>
+                                <p className="text-xs font-black text-slate-900 dark:text-white">
+                                  {d.activeUsers} act · {d.newUsers} new
+                                </p>
+                                <p className="text-[9px] text-slate-400">{d.sessions} sess</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                            Top Screens (30d)
+                          </p>
+                          <div className="mt-2 space-y-1 text-xs">
+                            {ga4.byScreen.slice(0, 8).map((s) => (
+                              <div
+                                key={s.screen}
+                                className="flex items-center justify-between rounded bg-slate-50 px-2 py-1 dark:bg-slate-800/50"
+                              >
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                  {s.screen}
+                                </span>
+                                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                                  {s.views} views · {s.activeUsers}u ·{" "}
+                                  {(s.engagementSec / 60).toFixed(1)}m
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                            Top App Events (30d)
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {ga4.byEvent.slice(0, 14).map((e) => (
+                              <span
+                                key={e.event}
+                                className={`rounded-md px-2 py-1 text-[11px] font-bold ${
+                                  e.event === "app_remove"
+                                    ? "bg-rose-100 text-rose-700"
+                                    : e.event === "ad_reward"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                }`}
+                              >
+                                {e.event}: {e.count} ({e.activeUsers}u)
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                            Top Cities (30d)
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {ga4.byCity.map((c) => (
+                              <span
+                                key={`${c.city}-${c.region}`}
+                                className="rounded-md bg-sky-50 px-2 py-1 text-[11px] font-bold text-sky-800 dark:bg-sky-950/50 dark:text-sky-300"
+                              >
+                                {c.city}: {c.activeUsers}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                            Versions &amp; Devices (30d)
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {ga4.byVersion.map((v) => (
+                              <span
+                                key={v.version}
+                                className="rounded-md bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700"
+                              >
+                                v{v.version}: {v.activeUsers} ({v.newUsers} new)
+                              </span>
+                            ))}
+                            {ga4.byDevice.map((d) => (
+                              <span
+                                key={d.model}
+                                className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700"
+                              >
+                                {d.model}: {d.activeUsers}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="text-right text-[10px] text-slate-400">
+                        Synced from GA4 at {new Date(ga4.fetchedAt).toLocaleString()} (60s cache)
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Recent Question Error Reports */}

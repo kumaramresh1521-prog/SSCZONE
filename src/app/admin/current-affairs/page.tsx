@@ -21,15 +21,20 @@ import {
   Globe,
   ShieldCheck,
   Save,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import type {
   CaCategoryConfig,
   CaCategoryId,
+  CaNewsGroup,
+  CaNewsSource,
   CurrentAffairsCard,
   CurrentAffairsConfig,
 } from "@/lib/current-affairs-store";
 
-type AdminTab = "queue" | "editor" | "remote" | "categories";
+type AdminTab = "queue" | "editor" | "news" | "remote" | "categories";
 
 const getIstToday = () => {
   const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
@@ -103,6 +108,8 @@ export default function AdminCurrentAffairsPage() {
   const [catFilter, setCatFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<DraftForm>(() => emptyForm());
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -322,7 +329,7 @@ export default function AdminCurrentAffairsPage() {
     try {
       const payload = dateFilter
         ? { date: dateFilter, title: `Current Affairs Quiz (${dateFilter})` }
-        : { title: `Current Affairs Capsule Quiz (${getIstToday()})` };
+        : { title: `Current Affairs Quiz (${getIstToday()})` };
       const res = await fetch("/api/admin/current-affairs/export-quiz", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -347,6 +354,49 @@ export default function AdminCurrentAffairsPage() {
     const nextCats = [...config.categories];
     nextCats[idx] = { ...nextCats[idx], ...patch };
     setConfig({ ...config, categories: nextCats });
+  };
+
+  const patchNewsSource = (idx: number, patch: Partial<CaNewsSource>) => {
+    if (!config) return;
+    const next = [...(config.newsSources || [])];
+    next[idx] = { ...next[idx], ...patch };
+    setConfig({ ...config, newsSources: next });
+  };
+
+  const moveNewsSource = (fromIdx: number, toIdx: number) => {
+    if (!config) return;
+    const arr = [...(config.newsSources || [])];
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= arr.length || toIdx >= arr.length || fromIdx === toIdx) return;
+    const [picked] = arr.splice(fromIdx, 1);
+    arr.splice(toIdx, 0, picked);
+    setConfig({ ...config, newsSources: arr });
+  };
+
+  const addNewsSource = () => {
+    if (!config) return;
+    setConfig({
+      ...config,
+      newsSources: [
+        ...(config.newsSources || []),
+        {
+          id: `ns_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: "New Source",
+          shortCode: "NS",
+          subtitle: "External newspaper or official portal",
+          url: "https://",
+          group: "national",
+          color: "sky",
+          active: true,
+        },
+      ],
+    });
+  };
+
+  const removeNewsSource = (idx: number) => {
+    if (!config) return;
+    const next = [...(config.newsSources || [])];
+    next.splice(idx, 1);
+    setConfig({ ...config, newsSources: next });
   };
 
   if (loading && !config) {
@@ -428,6 +478,7 @@ export default function AdminCurrentAffairsPage() {
         {[
           { id: "queue" as AdminTab, label: "Queue & Archive", icon: Newspaper },
           { id: "editor" as AdminTab, label: form.id ? "Edit Card" : "Publish New Card", icon: PlusCircle },
+          { id: "news" as AdminTab, label: `News Sources (${config?.newsSources?.length || 0})`, icon: Globe },
           { id: "remote" as AdminTab, label: "Remote UI & Ads", icon: Sliders },
           { id: "categories" as AdminTab, label: "10 Categories", icon: Layers },
         ].map((t) => {
@@ -646,7 +697,7 @@ export default function AdminCurrentAffairsPage() {
         >
           <div className="flex items-center justify-between border-b border-slate-700 pb-3">
             <h2 className="text-base font-black text-white">
-              {form.id ? "Edit Current Affairs Capsule" : "Publish New Current Affairs Capsule"}
+              {form.id ? "Edit Current Affairs Update" : "Publish New Current Affairs Update"}
             </h2>
             <button
               type="button"
@@ -888,6 +939,179 @@ export default function AdminCurrentAffairsPage() {
         </form>
       )}
 
+      {/* TAB: News Sources (Drag & Drop Reordering + Zero-APK Control) */}
+      {tab === "news" && config && (
+        <div className="space-y-4 rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-3">
+            <div>
+              <h2 className="text-base font-black text-white">
+                News Tab Sources (Drag &amp; Drop Order)
+              </h2>
+              <p className="text-xs text-slate-400">
+                Drag the grip handle (or use ↑/↓) to reorder how newspapers appear inside the app&apos;s News tab. Links open safely in the external browser (0 copyright / 0 iframe issues).
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-2 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-xs font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.showNewsTab !== false}
+                  onChange={(e) => patchConfig({ showNewsTab: e.target.checked })}
+                  className="h-4 w-4 accent-emerald-500"
+                />
+                Show News Tab
+              </label>
+              <button
+                type="button"
+                onClick={addNewsSource}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-sky-500"
+              >
+                <PlusCircle className="h-3.5 w-3.5" /> Add Source
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSaveConfig()}
+                disabled={savingConfig}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-500 disabled:opacity-60"
+              >
+                <Save className="h-3.5 w-3.5" /> {savingConfig ? "Saving..." : "Save Order & List"}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {(config.newsSources || []).map((src, idx) => (
+              <div
+                key={src.id}
+                draggable
+                onDragStart={() => setDragIdx(idx)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragOverIdx !== idx) setDragOverIdx(idx);
+                }}
+                onDragLeave={() => setDragOverIdx((cur) => (cur === idx ? null : cur))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragIdx !== null && dragIdx !== idx) {
+                    moveNewsSource(dragIdx, idx);
+                  }
+                  setDragIdx(null);
+                  setDragOverIdx(null);
+                }}
+                onDragEnd={() => {
+                  setDragIdx(null);
+                  setDragOverIdx(null);
+                }}
+                className={`rounded-xl border p-3 transition ${
+                  dragOverIdx === idx && dragIdx !== idx
+                    ? "border-sky-400 bg-sky-950/40 ring-1 ring-sky-400"
+                    : dragIdx === idx
+                    ? "border-indigo-500 bg-slate-900 opacity-60"
+                    : "border-slate-700 bg-slate-900/70"
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div
+                    className="flex cursor-grab items-center text-slate-400 hover:text-white active:cursor-grabbing"
+                    title="Drag to reorder"
+                  >
+                    <GripVertical className="h-5 w-5" />
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={src.active !== false}
+                    onChange={(e) => patchNewsSource(idx, { active: e.target.checked })}
+                    className="h-4 w-4 accent-emerald-500"
+                    title="Show / Hide"
+                  />
+                  <input
+                    type="text"
+                    value={src.shortCode}
+                    maxLength={3}
+                    onChange={(e) =>
+                      patchNewsSource(idx, { shortCode: e.target.value.toUpperCase().slice(0, 3) })
+                    }
+                    placeholder="TH"
+                    className="w-12 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-center text-xs font-black text-white"
+                  />
+                  <input
+                    type="text"
+                    value={src.name}
+                    onChange={(e) => patchNewsSource(idx, { name: e.target.value })}
+                    placeholder="Publication Name"
+                    className="min-w-[140px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-white"
+                  />
+                  <select
+                    value={src.group}
+                    onChange={(e) => patchNewsSource(idx, { group: e.target.value as CaNewsGroup })}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-white"
+                  >
+                    <option value="official">Official Govt</option>
+                    <option value="editorial">Editorial</option>
+                    <option value="economy">Economy</option>
+                    <option value="national">National</option>
+                  </select>
+                  <select
+                    value={src.color}
+                    onChange={(e) => patchNewsSource(idx, { color: e.target.value as any })}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-white"
+                  >
+                    <option value="amber">Amber</option>
+                    <option value="indigo">Indigo</option>
+                    <option value="sky">Sky</option>
+                    <option value="rose">Rose</option>
+                    <option value="emerald">Emerald</option>
+                    <option value="teal">Teal</option>
+                    <option value="violet">Violet</option>
+                  </select>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveNewsSource(idx, idx - 1)}
+                      className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === (config.newsSources?.length || 0) - 1}
+                      onClick={() => moveNewsSource(idx, idx + 1)}
+                      className="rounded-lg bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeNewsSource(idx)}
+                      className="rounded-lg bg-rose-600/80 p-1.5 text-white hover:bg-rose-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-2 grid grid-cols-1 gap-2 pl-7 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={src.subtitle}
+                    onChange={(e) => patchNewsSource(idx, { subtitle: e.target.value })}
+                    placeholder="Short SSC hint (e.g. Best for editorials & RC)"
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] text-slate-200"
+                  />
+                  <input
+                    type="url"
+                    value={src.url}
+                    onChange={(e) => patchNewsSource(idx, { url: e.target.value })}
+                    placeholder="https://..."
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-sky-300"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* TAB 3: Remote UI & Ads */}
       {tab === "remote" && config && (
         <div className="space-y-5 rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5">
@@ -990,6 +1214,7 @@ export default function AdminCurrentAffairsPage() {
               { key: "showBullets" as const, label: "3-Bullet Format" },
               { key: "showHeroArt" as const, label: "Header Visual Strip" },
               { key: "showStaticGk" as const, label: "Show Static GK Box" },
+              { key: "showNewsTab" as const, label: "Show News Tab (Sources)" },
               { key: "showMcq" as const, label: "Show 1-Tap MCQ" },
               { key: "adEnabled" as const, label: "Native Inline Ad (300×250)" },
             ].map((item) => (

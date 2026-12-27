@@ -440,7 +440,7 @@ export default function DashboardPage() {
       } else if (avgSecondsPerQ <= 60) {
         paceBadge = { label: "⏱️ Balanced Pace", color: "text-blue-700 bg-blue-50 border border-blue-200" };
       } else {
-        paceBadge = { label: "⚠️ Needs Speed Drills", color: "text-amber-700 bg-amber-50 border border-amber-200" };
+        paceBadge = { label: "⚠️ Needs Speed Practice", color: "text-amber-700 bg-amber-50 border border-amber-200" };
       }
     }
 
@@ -569,8 +569,8 @@ export default function DashboardPage() {
       return {
         type: "diagnostic",
         title: `Take a 10 Qs Diagnostic in ${target.name}`,
-        desc: `You haven't attempted any questions in ${target.name} yet. Complete a quick drill to map your baseline readiness.`,
-        ctaText: `Start ${target.name.split(" ")[0]} Drill`,
+        desc: `You haven't attempted any questions in ${target.name} yet. Complete a quick practice set to map your baseline readiness.`,
+        ctaText: `Start ${target.name.split(" ")[0]} Practice`,
         ctaLink: `/speed-test?subject=${target.code}`,
         tag: "Diagnostic Gap",
       };
@@ -583,7 +583,7 @@ export default function DashboardPage() {
           type: "weakness",
           title: `Focus on ${weakest.name} (Current Accuracy: ${weakest.accuracy}%)`,
           desc: `Your lowest accuracy is in ${weakest.name}. Practicing targeted topic tests can prevent 8-12 marks loss in Tier-1.`,
-          ctaText: `Practice ${weakest.name.split(" ")[0]} Drills`,
+          ctaText: `Practice ${weakest.name.split(" ")[0]} Questions`,
           ctaLink: `/speed-test?subject=${weakest.code}`,
           tag: "High Priority Recovery",
         };
@@ -1144,7 +1144,7 @@ export default function DashboardPage() {
                           href={`/speed-test?subject=${sec.code}`}
                           className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform"
                         >
-                          <span>Practice Drills</span>
+                          <span>Topic Practice</span>
                           <ArrowRight className="h-3 w-3" />
                         </Link>
                       </div>

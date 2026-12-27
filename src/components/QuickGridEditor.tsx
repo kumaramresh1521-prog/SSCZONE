@@ -23,7 +23,7 @@ const ACTION_OPTIONS: Array<{ value: QuickGridActionType; label: string }> = [
   { value: "daily_quiz", label: "Daily Quiz Calendar Hub" },
   { value: "current_affairs", label: "Current Affairs (Feed)" },
   { value: "ca_quiz", label: "Current Affairs Quiz" },
-  { value: "vocab", label: "Daily Vocab Capsule" },
+  { value: "vocab", label: "Daily Vocabulary" },
   { value: "notes", label: "Important Notes" },
   { value: "papers", label: "PYQ Papers" },
   { value: "speed_test", label: "Speed Test" },

@@ -9,7 +9,7 @@ import { buildPageMetadata } from "@/lib/seo-store";
 export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata("/notes", {
     title: "SSC Notes PDF & Formula Sheets | English, Maths & GK - SSCZone",
-    description: "Download chapter-wise revision notes, formulas, and study capsules for SSC CGL 2026, CHSL, CPO, MTS & GD.",
+    description: "Download chapter-wise revision notes, formulas, and study guides for SSC CGL 2026, CHSL, CPO, MTS & GD.",
     keywords: [
       "SSC CGL English Notes PDF",
       "120 Rules of Grammar PDF SSC",
@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
       "Tenses Chart for SSC CGL",
       "SSC English Short Notes Download",
       "SSC Maths Formula Sheet",
-      "SSC GS Revision Capsule",
+      "SSC GS Revision Notes",
     ],
   });
 }

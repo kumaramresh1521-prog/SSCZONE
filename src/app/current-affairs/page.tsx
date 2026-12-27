@@ -5,7 +5,7 @@ import CurrentAffairsClient from "./CurrentAffairsClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Daily Current Affairs Capsules & Quiz | SSCZone",
+  title: "Daily Current Affairs & Quiz | SSCZone",
   description:
     "Exam-focused daily current affairs in 3 crisp bullets with Static GK, 1-tap MCQs, calendar archive, and SSC +2/-0.5 quiz.",
 };

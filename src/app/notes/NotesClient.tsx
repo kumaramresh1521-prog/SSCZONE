@@ -376,7 +376,7 @@ export default function NotesClient({
                 Subject Notes &amp; Formula PDFs
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 max-w-2xl mt-1.5 leading-relaxed">
-                Download verified chapter-wise revision notes, high-yield formula cheat sheets, and theory capsules curated strictly according to the SSC syllabus.
+                Download verified chapter-wise revision notes, high-yield formula sheets, and study guides curated strictly according to the SSC syllabus.
               </p>
             </div>
           </div>

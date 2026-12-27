@@ -100,7 +100,7 @@ export function PlatformBentoSection({
     },
     {
       title: "Daily Free Quiz & Speed Test",
-      stat: "25 Qs / 15 Min Drills",
+      stat: "25 Qs / 15 Min Tests",
       desc: "Build daily consistency with rapid-fire timed quizzes and instant explanations across every subject.",
       href: "/daily-quiz",
       icon: Zap,
@@ -117,7 +117,7 @@ export function PlatformBentoSection({
     {
       title: "Study Notes, Books & Guides",
       stat: `${totalBlogs} Master Guides`,
-      desc: "Golden grammar rules, Science & Static GK capsules, exam syllabus breakdowns, and recommended book lists.",
+      desc: "Golden grammar rules, Science & Static GK notes, exam syllabus breakdowns, and recommended book lists.",
       href: "/notes",
       icon: BookOpen,
       accent: "bg-cyan-50 text-cyan-800 border-cyan-200",

@@ -1,0 +1,192 @@
+import { getSiteSettingAsync, saveSiteSettingAsync } from "./site-settings";
+
+export const VOCAB_ITEMS_KEY = "vocab_capsules";
+export const VOCAB_CONFIG_KEY = "vocab_config";
+
+export type VocabType = "idiom" | "ows" | "syn_ant";
+
+export interface VocabItem {
+  id: string;
+  date?: string; // YYYY-MM-DD (IST)
+  type: VocabType;
+  pos?: string; // noun, verb, adj, adv, idiom, phrase, ows
+  term: string;
+  meaning_en: string;
+  meaning_hi: string;
+  trick?: string; // Short mnemonic / memory trick
+  example?: string;
+  extra?: string; // Synonyms / Antonyms / Related words
+  is_pinned?: boolean;
+  active?: boolean;
+  updated_at?: string;
+}
+
+export interface VocabConfig {
+  enabled: boolean;
+  renderMode: "native" | "webview";
+  headerTitle: string;
+  subtitle: string;
+  showHindi: boolean;
+  showExamples: boolean;
+  showDateStrip: boolean;
+  showTricks: boolean;
+  showQuizButton: boolean;
+  adEnabled: boolean; // Inline 300x250 AdMob ONLY in Native mode (NEVER in WebView!)
+  adEvery: number;
+  updatedAt?: string;
+}
+
+export const DEFAULT_VOCAB_CONFIG: VocabConfig = {
+  enabled: true,
+  renderMode: "native",
+  headerTitle: "Daily Vocabulary",
+  subtitle: "Idioms, One-Word Sub. & Syn/Ant",
+  showHindi: true,
+  showExamples: true,
+  showDateStrip: true,
+  showTricks: true,
+  showQuizButton: true,
+  adEnabled: false, // Safe OFF default until AdMob status is Ready
+  adEvery: 6,
+};
+
+function istDayOffset(offset: number): string {
+  return new Date(Date.now() + 5.5 * 60 * 60 * 1000 + offset * 86400 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+export function getSeedVocabItems(): VocabItem[] {
+  const today = istDayOffset(0);
+  const yesterday = istDayOffset(-1);
+  return [
+    {
+      id: "v_1",
+      date: today,
+      type: "idiom",
+      pos: "Idiom",
+      term: "Once in a blue moon",
+      meaning_en: "Very rarely; almost never.",
+      meaning_hi: "बहुत कभी-कभार / ईद का चाँद होना।",
+      trick: "Blue moon appears only once in 2–3 years → super rare event.",
+      example: "He visits his hometown once in a blue moon.",
+      active: true,
+      is_pinned: true,
+    },
+    {
+      id: "v_2",
+      date: today,
+      type: "idiom",
+      pos: "Idiom",
+      term: "Break the ice",
+      meaning_en: "Initiate conversation in a tense or awkward setting.",
+      meaning_hi: "चुप्पी तोड़ना / बातचीत शुरू करना।",
+      trick: "Breaking frozen silence at the start of a meeting.",
+      example: "A warm joke helped break the ice in the interview room.",
+      active: true,
+    },
+    {
+      id: "v_3",
+      date: today,
+      type: "ows",
+      pos: "Noun",
+      term: "Philanthropist",
+      meaning_en: "A person who loves humanity and helps others generously.",
+      meaning_hi: "परोपकारी / मानव-प्रेमी।",
+      trick: "Phil (love) + Anthrop (mankind) + ist (person).",
+      extra: "Antonym: Misanthrope (मानव-द्वेषी)",
+      active: true,
+    },
+    {
+      id: "v_4",
+      date: today,
+      type: "syn_ant",
+      pos: "Adj",
+      term: "Ephemeral",
+      meaning_en: "Lasting for a very short time.",
+      meaning_hi: "क्षणभंगुर / अल्पकालिक।",
+      trick: "Sound hint: 'Ek pal' / 'E-phemeral' = fades quickly.",
+      extra: "Syn: Transient, Fleeting · Ant: Permanent, Eternal",
+      active: true,
+    },
+    {
+      id: "v_5",
+      date: yesterday,
+      type: "idiom",
+      pos: "Idiom",
+      term: "Burn the midnight oil",
+      meaning_en: "Study or work late into the night.",
+      meaning_hi: "देर रात तक मेहनत / पढ़ाई करना।",
+      trick: "Old oil lamps kept burning late at night while studying.",
+      example: "Aspirants burn the midnight oil before SSC CGL.",
+      active: true,
+    },
+    {
+      id: "v_6",
+      date: yesterday,
+      type: "ows",
+      pos: "Adj",
+      term: "Omnipresent",
+      meaning_en: "Present everywhere at the same time.",
+      meaning_hi: "सर्वव्यापी।",
+      trick: "Omni (all) + Present = present everywhere.",
+      extra: "Related: Omniscient (सर्वज्ञ), Omnipotent (सर्वशक्तिमान)",
+      active: true,
+    },
+    {
+      id: "v_7",
+      date: yesterday,
+      type: "ows",
+      pos: "Adj / Noun",
+      term: "Stoic",
+      meaning_en: "One who endures pain or hardship without showing feelings.",
+      meaning_hi: "तटस्थ / सुख-दुःख में समान रहने वाला।",
+      trick: "Stands strong like a 'stone' through highs and lows.",
+      extra: "Syn: Unflappable, Indifferent · Ant: Emotional",
+      active: true,
+    },
+    {
+      id: "v_8",
+      date: yesterday,
+      type: "syn_ant",
+      pos: "Adj",
+      term: "Pragmatic",
+      meaning_en: "Practical and sensible rather than idealistic.",
+      meaning_hi: "व्यावहारिक।",
+      trick: "Pragmatic = Practical (both start with 'Pra').",
+      extra: "Syn: Practical, Realistic · Ant: Idealistic, Impractical",
+      active: true,
+    },
+  ];
+}
+
+export async function getVocabConfigAsync(): Promise<VocabConfig> {
+  const saved = await getSiteSettingAsync<Partial<VocabConfig> | null>(VOCAB_CONFIG_KEY, null);
+  if (!saved || typeof saved !== "object") return DEFAULT_VOCAB_CONFIG;
+  return {
+    ...DEFAULT_VOCAB_CONFIG,
+    ...saved,
+    renderMode: saved.renderMode === "webview" ? "webview" : "native",
+    showDateStrip: typeof saved.showDateStrip === "boolean" ? saved.showDateStrip : true,
+    showTricks: typeof saved.showTricks === "boolean" ? saved.showTricks : true,
+    showQuizButton: typeof saved.showQuizButton === "boolean" ? saved.showQuizButton : true,
+    adEvery: Math.min(20, Math.max(4, Number(saved.adEvery ?? DEFAULT_VOCAB_CONFIG.adEvery))),
+  };
+}
+
+export async function saveVocabConfigAsync(config: VocabConfig): Promise<boolean> {
+  return saveSiteSettingAsync(VOCAB_CONFIG_KEY, {
+    ...config,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function getVocabItemsAsync(): Promise<VocabItem[]> {
+  const saved = await getSiteSettingAsync<VocabItem[] | null>(VOCAB_ITEMS_KEY, null);
+  if (Array.isArray(saved) && saved.length > 0) return saved;
+  return getSeedVocabItems();
+}
+
+export async function saveVocabItemsAsync(items: VocabItem[]): Promise<boolean> {
+  return saveSiteSettingAsync(VOCAB_ITEMS_KEY, items);
+}

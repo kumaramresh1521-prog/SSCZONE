@@ -70,6 +70,7 @@ const menuItems: MenuItem[] = [
   { label: "Questions", href: "/admin/questions", icon: CircleHelp },
   { label: "Daily Free Quiz", href: "/admin/daily-quiz", icon: Zap },
   { label: "Current Affairs (CA)", href: "/admin/current-affairs", icon: Newspaper },
+  { label: "Daily Vocab Studio", href: "/admin/vocab", icon: Languages },
   { label: "English & Dictionary CMS", href: "/admin/english", icon: Languages },
   { label: "Flagged Reports", href: "/admin/reports", icon: Flag },
   { label: "Blogs", href: "/admin/blogs", icon: Newspaper },

@@ -196,6 +196,10 @@ export interface AdMobRemoteConfig {
   caInlineAdEnabled?: boolean;
   caInlineAdEvery?: number;
   noteOfflineRewardedEnabled?: boolean;
+  sessionInterstitialEnabled?: boolean;
+  sessionInterstitialMinutes?: number;
+  pdfExitInterstitialEnabled?: boolean;
+  pdfExitCountThreshold?: number;
 }
 
 export interface AdsControlConfig {
@@ -470,7 +474,7 @@ export const DEFAULT_TOP_QUICK_GRID: QuickGridConfig = {
     {
       id: "qg_speed_test",
       title: "Speed\nTest",
-      subtitle: "Timed drill",
+      subtitle: "Timed test",
       icon: "zap",
       colorPreset: "emerald",
       actionType: "speed_test",
@@ -645,6 +649,10 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       caInlineAdEnabled: false,
       caInlineAdEvery: 6,
       noteOfflineRewardedEnabled: false,
+      sessionInterstitialEnabled: true,
+      sessionInterstitialMinutes: 10,
+      pdfExitInterstitialEnabled: true,
+      pdfExitCountThreshold: 3,
     },
   },
   packagesControl: {
@@ -959,7 +967,12 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
             : [...DEFAULT_HOME_SECTIONS];
         for (const def of DEFAULT_HOME_SECTIONS) {
           if (!raw.some((s: any) => s?.id === def.id)) {
-            raw.push(def);
+            if (def.id === "top_quick_grid") {
+              const bannerIdx = raw.findIndex((s: any) => s?.id === "home_banners");
+              raw.splice(bannerIdx >= 0 ? bannerIdx + 1 : 0, 0, def);
+            } else {
+              raw.push(def);
+            }
           }
         }
         return raw;

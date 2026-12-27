@@ -546,7 +546,7 @@ export default function AdminAdsPage() {
                           },
                         })
                       }
-                      placeholder="e.g. 500+ Full-Length Tests, Chapter-Wise Drills & Bilingual Solutions"
+                      placeholder="e.g. 500+ Full-Length Tests, Chapter-Wise Practice & Bilingual Solutions"
                       className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
                     />
                   </div>

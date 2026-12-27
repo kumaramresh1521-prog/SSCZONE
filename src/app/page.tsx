@@ -481,7 +481,7 @@ export default async function Home() {
                   },
                   {
                     title: "Daily Quiz & Typing Practice",
-                    sub: "25-Q speed drill + 2000-key DEST test",
+                    sub: "25-Q speed test + 2000-key DEST test",
                     href: "/daily-quiz",
                     icon: Keyboard,
                     cls: "bg-amber-50 text-amber-800",

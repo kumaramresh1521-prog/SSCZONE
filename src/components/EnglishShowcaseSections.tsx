@@ -117,7 +117,7 @@ export function EnglishBentoGrid({ totalQuestions, topicCount, blogCount, onJump
             </div>
             <h3 className="text-base font-black">Timed Speed &amp; Daily Quiz</h3>
             <p className="text-xs text-indigo-200">
-              25-Q rapid drill &amp; instant explanations to eliminate silly exam mistakes.
+              25-Q speed test &amp; instant explanations to eliminate silly exam mistakes.
             </p>
           </div>
           <span className="text-xs font-black text-amber-300 inline-flex items-center gap-1">
@@ -172,7 +172,7 @@ export function ExamEnglishCards({ onJump }: { onJump: (id: string) => void }) {
             Prepare for Your Target Exam
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Jump straight into exam-aligned English drills, weightage guides, and real shift papers.
+            Jump straight into exam-aligned English practice, weightage guides, and real shift papers.
           </p>
         </div>
         <Link href="/exams" className="text-xs font-black text-indigo-600 hover:underline shrink-0">
@@ -416,7 +416,7 @@ export function DailyHabitTimeline({ onJump }: { onJump: (id: string) => void })
   const steps = [
     { time: "5 MIN", title: "Daily Words + Tricks", desc: "Read today's illustrated words, listen to audio pronunciation, and save tough words.", id: "today-words" },
     { time: "5 MIN", title: "Editorial & RC Passage", desc: "Tap highlighted words for Hindi meaning, read the passage, and answer 5 graded MCQs.", id: "editorial-rc" },
-    { time: "5 MIN", title: "5-Q Live PYQ Drill", desc: "Test mixed Synonyms, Antonyms, Idioms, OWS & Grammar traps with instant explanations.", id: "live-quiz" },
+    { time: "5 MIN", title: "5-Q Live PYQ Quiz", desc: "Test mixed Synonyms, Antonyms, Idioms, OWS & Grammar traps with instant explanations.", id: "live-quiz" },
   ];
 
   return (

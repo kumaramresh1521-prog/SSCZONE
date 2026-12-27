@@ -63,7 +63,7 @@ export default async function DownloadAppPage() {
       accent: "bg-indigo-50 text-indigo-700 border-indigo-200",
     },
     {
-      title: "Custom Speed Drills",
+      title: "Custom Speed Tests",
       desc: "Solve 10, 15, or 25 randomized PYQs under exam clock across any section.",
       icon: Zap,
       accent: "bg-blue-50 text-blue-700 border-blue-200",
@@ -167,7 +167,7 @@ export default async function DownloadAppPage() {
               </div>
 
               <p className="text-sm text-slate-200 leading-relaxed">
-                Practice 125+ real previous year shift papers, track every syllabus chapter with 3-pillar mastery, run custom speed drills, and check live exam readiness directly on your Android phone.
+                Practice 125+ real previous year shift papers, track every syllabus chapter with 3-pillar mastery, run custom speed tests, and check live exam readiness directly on your Android phone.
               </p>
 
               {/* Primary CTA Buttons */}

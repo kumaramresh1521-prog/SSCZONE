@@ -384,7 +384,7 @@ export default function ToolkitHubPage() {
                   Subject Notes &amp; Formulas
                 </h4>
                 <p className="text-xs text-slate-300 mt-1 line-clamp-2">
-                  High-yield formula cheat sheets, English grammar rules, and GS static revision capsules.
+                  High-yield formula sheets, English grammar rules, and GS static revision notes.
                 </p>
               </div>
               <span className="mt-3 text-[11px] font-bold text-amber-300 flex items-center gap-1">

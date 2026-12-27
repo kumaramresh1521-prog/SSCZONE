@@ -21,7 +21,7 @@ export const AD_PRESETS: AdPreset[] = [
       promoCard: {
         id: "promo_mock_pass",
         title: "SSC CGL 2026 Full CBT Mock Test Series",
-        subtitle: "500+ Full-Length Tests, Sectional Speed Drills & Bilingual Step-by-Step Solutions.",
+        subtitle: "500+ Full-Length Tests, Sectional Speed Tests & Bilingual Step-by-Step Solutions.",
         badge: "Special 50% Off",
         ctaText: "Attempt Free Test ➔",
         targetUrl: "/mocks",

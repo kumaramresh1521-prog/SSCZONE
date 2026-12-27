@@ -16,7 +16,7 @@ export const APP_SCREENSHOT_SLIDES: AppScreenshotSlide[] = [
     src: "/app-showcase/01-one-app-hub.jpg",
     tabLabel: "Home Hub",
     headline: "Everything for SSC CGL. One App.",
-    subheadline: "Resume where you left off with 125 PYQ Papers, 21 Notes PDFs, 20,480+ MCQs & Timed Speed Drills.",
+    subheadline: "Resume where you left off with 125 PYQ Papers, 21 Notes PDFs, 20,480+ MCQs & Timed Speed Tests.",
     badge: "All-in-One Prep",
     highlights: [
       "125+ Real Shift PYQ Papers with CBT & Study modes",
@@ -34,18 +34,18 @@ export const APP_SCREENSHOT_SLIDES: AppScreenshotSlide[] = [
     highlights: [
       "High-weightage chapters highlighted automatically",
       "Tag each chapter as Weak, Medium, or Strong",
-      "1-Tap jump from syllabus chapter straight to Practice Drills",
+      "1-Tap jump from syllabus chapter straight to Topic Practice",
     ],
   },
   {
     id: "speed",
     src: "/app-showcase/03-speed-test-drills.jpg",
     tabLabel: "Speed Tests",
-    headline: "Beat the Clock with Custom Speed Drills",
+    headline: "Beat the Clock with Custom Speed Tests",
     subheadline: "Pick your subject (Mixed, Quant, Reasoning, English, GK/GA) and question count (10 / 15 / 25 Qs).",
     badge: "Timed Sprints",
     highlights: [
-      "Custom 10 Qs, 15 Qs (12 min) & 25 Qs rapid drills",
+      "Custom 10 Qs, 15 Qs (12 min) & 25 Qs speed tests",
       "Fresh randomized PYQs on every attempt",
       "Instant accuracy % & score history tracking",
     ],
@@ -60,7 +60,7 @@ export const APP_SCREENSHOT_SLIDES: AppScreenshotSlide[] = [
     highlights: [
       "Overall Readiness % + Best Accuracy & Speed (s/Q)",
       "Identifies strongest section & weak subjects to boost",
-      "AI-suggested next drill based on your score gaps",
+      "Suggested next practice set based on your score gaps",
     ],
   },
   {

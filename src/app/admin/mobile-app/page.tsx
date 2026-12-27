@@ -1863,7 +1863,7 @@ export default function MobileAppAdminPage() {
                       {
                         label: "+ Rapid GA Quiz (15Q)",
                         preset: {
-                          title: "Rapid GA Drill",
+                          title: "Rapid GA Practice",
                           subtitle: "15 quick high-yield PYQ MCQs",
                           tag: "15 MCQS",
                           icon: "zap" as CustomStudyModuleIcon,
@@ -2441,7 +2441,7 @@ export default function MobileAppAdminPage() {
                     {
                       scope: "toolSwitches",
                       key: "speedTestEnabled",
-                      title: "Speed Test Drill",
+                      title: "Speed Test",
                       desc: "Allow timed 10/15/25 Q speed challenges",
                     },
                     {
@@ -3857,9 +3857,61 @@ export default function MobileAppAdminPage() {
                             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                           />
                         </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            Session Interstitial After (min)
+                          </label>
+                          <input
+                            type="number"
+                            min={3}
+                            max={60}
+                            value={admob.sessionInterstitialMinutes ?? 10}
+                            onChange={(e) =>
+                              patchAdMob({
+                                sessionInterstitialMinutes: Math.max(3, Math.min(60, Number(e.target.value) || 10)),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            PDF Exit Ad After (PDFs read)
+                          </label>
+                          <input
+                            type="number"
+                            min={2}
+                            max={10}
+                            value={admob.pdfExitCountThreshold ?? 3}
+                            onChange={(e) =>
+                              patchAdMob({
+                                pdfExitCountThreshold: Math.max(2, Math.min(10, Number(e.target.value) || 3)),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
                       </div>
 
-                      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                        <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
+                          <span>10m Session Interstitial</span>
+                          <input
+                            type="checkbox"
+                            checked={admob.sessionInterstitialEnabled !== false}
+                            onChange={(e) => patchAdMob({ sessionInterstitialEnabled: e.target.checked })}
+                            className="h-4 w-4 accent-indigo-600"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
+                          <span>PDF Exit Ad (Every 3 PDFs)</span>
+                          <input
+                            type="checkbox"
+                            checked={admob.pdfExitInterstitialEnabled !== false}
+                            onChange={(e) => patchAdMob({ pdfExitInterstitialEnabled: e.target.checked })}
+                            className="h-4 w-4 accent-indigo-600"
+                          />
+                        </label>
                         <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
                           <span>Note Page 300×250 Ad</span>
                           <input

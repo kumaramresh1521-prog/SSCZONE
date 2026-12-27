@@ -53,6 +53,19 @@ export interface CurrentAffairsCard {
   updated_at: string;
 }
 
+export type CaNewsGroup = "official" | "editorial" | "economy" | "national";
+
+export interface CaNewsSource {
+  id: string;
+  name: string;
+  shortCode: string;
+  subtitle: string;
+  url: string;
+  group: CaNewsGroup;
+  color: "indigo" | "sky" | "teal" | "amber" | "emerald" | "rose" | "violet";
+  active: boolean;
+}
+
 export interface CurrentAffairsConfig {
   enabled: boolean;
   renderMode: "native" | "webview";
@@ -62,13 +75,148 @@ export interface CurrentAffairsConfig {
   showHeroArt: boolean;
   showStaticGk: boolean;
   showMcq: boolean;
+  showNewsTab: boolean;
   dailyQuota: number;
   adEnabled: boolean; // Inline AdMob 300x250 in Native mode ONLY (never in WebView!)
   adEvery: number;
   autoApproveOfficialScore: number; // 0 = never auto-approve; e.g. 92 = auto-approve PIB/RBI >= 92
   categories: CaCategoryConfig[];
+  newsSources: CaNewsSource[];
   updatedAt?: string;
 }
+
+export const DEFAULT_CA_NEWS_SOURCES: CaNewsSource[] = [
+  {
+    id: "ns_pib",
+    name: "PIB India",
+    shortCode: "PIB",
+    subtitle: "Govt schemes, cabinet decisions & official releases",
+    url: "https://www.pib.gov.in/",
+    group: "official",
+    color: "amber",
+    active: true,
+  },
+  {
+    id: "ns_rbi",
+    name: "RBI Press Releases",
+    shortCode: "RBI",
+    subtitle: "Monetary policy, repo rate & banking updates",
+    url: "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx",
+    group: "official",
+    color: "indigo",
+    active: true,
+  },
+  {
+    id: "ns_hindu",
+    name: "The Hindu",
+    shortCode: "TH",
+    subtitle: "Top pick for editorials, polity & reading comp.",
+    url: "https://www.thehindu.com/opinion/editorial/",
+    group: "editorial",
+    color: "sky",
+    active: true,
+  },
+  {
+    id: "ns_ie",
+    name: "Indian Express",
+    shortCode: "IE",
+    subtitle: "Explained series & exam-oriented opinion pieces",
+    url: "https://indianexpress.com/section/explained/",
+    group: "editorial",
+    color: "rose",
+    active: true,
+  },
+  {
+    id: "ns_mint",
+    name: "Livemint",
+    shortCode: "LM",
+    subtitle: "Economy, policy & crisp business summaries",
+    url: "https://www.livemint.com/economy",
+    group: "economy",
+    color: "emerald",
+    active: true,
+  },
+  {
+    id: "ns_bs",
+    name: "Business Standard",
+    shortCode: "BS",
+    subtitle: "Macro economy, finance & government reforms",
+    url: "https://www.business-standard.com/economy",
+    group: "economy",
+    color: "teal",
+    active: true,
+  },
+  {
+    id: "ns_toi",
+    name: "Times of India",
+    shortCode: "TOI",
+    subtitle: "Daily national headlines & current affairs",
+    url: "https://timesofindia.indiatimes.com/india",
+    group: "national",
+    color: "violet",
+    active: true,
+  },
+  {
+    id: "ns_ht",
+    name: "Hindustan Times",
+    shortCode: "HT",
+    subtitle: "India news, governance & science briefs",
+    url: "https://www.hindustantimes.com/india-news",
+    group: "national",
+    color: "sky",
+    active: true,
+  },
+  {
+    id: "ns_et",
+    name: "Economic Times",
+    shortCode: "ET",
+    subtitle: "Budget, GDP, inflation & markets digest",
+    url: "https://economictimes.indiatimes.com/news/economy",
+    group: "economy",
+    color: "amber",
+    active: true,
+  },
+  {
+    id: "ns_fe",
+    name: "Financial Express",
+    shortCode: "FE",
+    subtitle: "Policy updates, banking & fiscal trends",
+    url: "https://www.financialexpress.com/policy/economy/",
+    group: "economy",
+    color: "indigo",
+    active: true,
+  },
+  {
+    id: "ns_hbl",
+    name: "Hindu BusinessLine",
+    shortCode: "BL",
+    subtitle: "Agriculture, trade & economic indicators",
+    url: "https://www.thehindubusinessline.com/economy/",
+    group: "economy",
+    color: "teal",
+    active: true,
+  },
+  {
+    id: "ns_tribune",
+    name: "The Tribune",
+    shortCode: "TR",
+    subtitle: "National affairs, defence & northern states",
+    url: "https://www.tribuneindia.com/news/nation",
+    group: "national",
+    color: "emerald",
+    active: true,
+  },
+  {
+    id: "ns_dc",
+    name: "Deccan Chronicle",
+    shortCode: "DC",
+    subtitle: "National & southern regional news coverage",
+    url: "https://www.deccanchronicle.com/nation",
+    group: "national",
+    color: "rose",
+    active: true,
+  },
+];
 
 export const DEFAULT_CA_CATEGORIES: CaCategoryConfig[] = [
   { id: "appointments", label: "Appointments", hindiLabel: "नियुक्तियाँ", icon: "landmark", active: true },
@@ -92,11 +240,13 @@ export const DEFAULT_CA_CONFIG: CurrentAffairsConfig = {
   showHeroArt: true,
   showStaticGk: true,
   showMcq: true,
+  showNewsTab: true,
   dailyQuota: 10,
   adEnabled: false, // Safe OFF by default until AdMob status is Ready
   adEvery: 6,
   autoApproveOfficialScore: 0, // Require Admin approval by default (strict quality!)
   categories: DEFAULT_CA_CATEGORIES,
+  newsSources: DEFAULT_CA_NEWS_SOURCES,
 };
 
 export function getIstTodayIso(): string {
@@ -132,7 +282,7 @@ export function getSeedCurrentAffairs(): CurrentAffairsCard[] {
       ],
       static_gk_en: "ISRO HQ: Bengaluru · Founded: 15 Aug 1969 · First Chairman: Dr. Vikram Sarabhai",
       static_gk_hi: "ISRO मुख्यालय: बेंगलुरु · स्थापना: 15 अगस्त 1969 · प्रथम अध्यक्ष: विक्रम साराभाई",
-      source_name: "ISRO Reference Capsule",
+      source_name: "ISRO Official",
       source_url: "https://www.isro.gov.in/",
       ssc_score: 96,
       status: "approved",
@@ -166,7 +316,7 @@ export function getSeedCurrentAffairs(): CurrentAffairsCard[] {
       ],
       static_gk_en: "RBI Est.: 1 Apr 1935 (Hilton Young Comm.) · Nationalized: 1949 · HQ: Mumbai",
       static_gk_hi: "RBI स्थापना: 1 अप्रैल 1935 · राष्ट्रीयकरण: 1949 · मुख्यालय: मुंबई",
-      source_name: "RBI Reference Capsule",
+      source_name: "RBI Official",
       source_url: "https://www.rbi.org.in/",
       ssc_score: 94,
       status: "approved",
@@ -200,7 +350,7 @@ export function getSeedCurrentAffairs(): CurrentAffairsCard[] {
       ],
       static_gk_en: "CAG: Art. 148 · Attorney General: Art. 76 · ECI: Art. 324 · Finance Comm.: Art. 280",
       static_gk_hi: "CAG: अनु. 148 · महान्यायवादी: अनु. 76 · निर्वाचन आयोग: अनु. 324 · वित्त आयोग: अनु. 280",
-      source_name: "Constitution Capsule",
+      source_name: "Indian Polity Reference",
       source_url: "https://www.pib.gov.in/",
       ssc_score: 92,
       status: "approved",
@@ -234,7 +384,7 @@ export function getSeedCurrentAffairs(): CurrentAffairsCard[] {
       ],
       static_gk_en: "Sahitya Akademi Est.: 1954 · HQ: New Delhi · 1st Jnanpith: G. Sankara Kurup",
       static_gk_hi: "साहित्य अकादमी स्थापना: 1954 · मुख्यालय: नई दिल्ली",
-      source_name: "Awards Capsule",
+      source_name: "SSCZone Editorial",
       ssc_score: 90,
       status: "approved",
       is_pinned: false,
@@ -267,7 +417,7 @@ export function getSeedCurrentAffairs(): CurrentAffairsCard[] {
       ],
       static_gk_en: "Malabar Exercise: Quad (India, USA, Japan, Australia)",
       static_gk_hi: "मालाबार अभ्यास: क्वाड (भारत, अमेरिका, जापान, ऑस्ट्रेलिया)",
-      source_name: "Defence Capsule",
+      source_name: "SSCZone Editorial",
       ssc_score: 91,
       status: "approved",
       is_pinned: false,
@@ -300,7 +450,7 @@ export function getSeedCurrentAffairs(): CurrentAffairsCard[] {
       ],
       static_gk_en: "Constitution Day: 26 Nov · National Voters Day: 25 Jan",
       static_gk_hi: "संविधान दिवस: 26 नवंबर · राष्ट्रीय मतदाता दिवस: 25 जनवरी",
-      source_name: "Important Days Capsule",
+      source_name: "SSCZone Editorial",
       ssc_score: 88,
       status: "approved",
       is_pinned: false,
@@ -327,10 +477,17 @@ export async function getCaConfigAsync(): Promise<CurrentAffairsConfig> {
       ? saved.categories
       : DEFAULT_CA_CATEGORIES;
 
+  const mergedNewsSources =
+    Array.isArray(saved.newsSources) && saved.newsSources.length > 0
+      ? saved.newsSources
+      : DEFAULT_CA_NEWS_SOURCES;
+
   return {
     ...DEFAULT_CA_CONFIG,
     ...saved,
+    showNewsTab: typeof saved.showNewsTab === "boolean" ? saved.showNewsTab : true,
     categories: mergedCats,
+    newsSources: mergedNewsSources,
     dailyQuota: Math.min(30, Math.max(1, Number(saved.dailyQuota ?? DEFAULT_CA_CONFIG.dailyQuota))),
     adEvery: Math.min(20, Math.max(3, Number(saved.adEvery ?? DEFAULT_CA_CONFIG.adEvery))),
     autoApproveOfficialScore: Math.min(

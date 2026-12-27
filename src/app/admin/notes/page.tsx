@@ -746,7 +746,7 @@ export default function AdminNotesPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Geometry 50 Golden Theorems & Formulas Capsule"
+                  placeholder="e.g. Geometry 50 Golden Theorems & Formulas Notes"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"

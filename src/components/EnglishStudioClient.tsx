@@ -938,7 +938,7 @@ export default function EnglishStudioClient({
                 <div>
                   <h3 className="text-xl font-black">Test Today&apos;s English Speed &amp; Accuracy</h3>
                   <p className="text-xs text-indigo-200 mt-1.5 leading-relaxed">
-                    Try our instant 5-question inline drill right below — or jump into the full timed daily quiz and topic-wise PYQ practice.
+                    Try our instant 5-question inline quiz right below — or jump into the full timed daily quiz and topic-wise PYQ practice.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5">
@@ -1308,7 +1308,7 @@ export default function EnglishStudioClient({
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-300 text-[10px] font-black uppercase">
-                <Award className="w-3.5 h-3.5" /> Instant Live Drill · SSCZone Quiz
+                <Award className="w-3.5 h-3.5" /> Instant Live Quiz · SSCZone Quiz
               </span>
               <h2 className="text-2xl sm:text-3xl font-black mt-2">
                 {uiConfig.headings.quizTitle}
@@ -1757,10 +1757,10 @@ export default function EnglishStudioClient({
                 >
                   <div className="space-y-2">
                     <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 inline-block">
-                      Mixed Drill
+                      Mixed Practice
                     </span>
                     <h3 className="text-base font-black">25-Q Rapid Speed Test</h3>
-                    <p className="text-xs text-indigo-100 font-medium">15-minute mixed exam drill across vocab &amp; grammar.</p>
+                    <p className="text-xs text-indigo-100 font-medium">15-minute mixed exam practice across vocab &amp; grammar.</p>
                   </div>
                   <div className="flex items-center justify-between pt-3 border-t border-white/15 text-xs font-black text-amber-300">
                     <span>Timed CBT Mode</span>

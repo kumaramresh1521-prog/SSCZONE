@@ -126,7 +126,7 @@ const CATEGORIZED_KEYWORDS: RecommendedKeyword[] = [
   { tag: "SSC General Studies Modern History & Polity MCQs", category: "subjects", volume: "High", intent: "Informational" },
   { tag: "SSC Geography & General Science MCQs", category: "subjects", volume: "High", intent: "Informational" },
   { tag: "Standard Reference Book MCQs for SSC", category: "subjects", volume: "High", intent: "Commercial" },
-  { tag: "SSC Current Affairs 2026 Capsule", category: "subjects", volume: "Very High", intent: "Informational" },
+  { tag: "SSC Current Affairs 2026 Daily", category: "subjects", volume: "Very High", intent: "Informational" },
 
   // Typing & CBT Tools
   { tag: "SSC Typing Test 15 Minutes", category: "tools", volume: "Very High", intent: "Transactional" },
@@ -222,9 +222,9 @@ const PRESET_PAGES = [
   {
     path: "/notes",
     name: "Subject Notes & PDFs (/notes)",
-    defaultTitle: "SSC Exam Chapter-Wise Notes & High-Yield Theory Capsules",
-    defaultDesc: "Master core subjects with concise theory capsules, comparison tables, examiner trap warnings, and practice MCQs.",
-    defaultKeywords: ["SSC Study Notes PDF", "SSC Maths Formula Capsule", "SSC English Grammar Rules", "SSC GS Revision Notes"]
+    defaultTitle: "SSC Exam Chapter-Wise Notes & Revision Guides",
+    defaultDesc: "Master core subjects with concise study guides, comparison tables, examiner trap warnings, and practice MCQs.",
+    defaultKeywords: ["SSC Study Notes PDF", "SSC Maths Formula Notes", "SSC English Grammar Rules", "SSC GS Revision Notes"]
   },
   {
     path: "/speed-test",

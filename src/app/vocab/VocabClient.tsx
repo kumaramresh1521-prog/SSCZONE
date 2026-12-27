@@ -67,7 +67,7 @@ export default function VocabClient({ items }: { items: VocabItem[] }) {
           <div className="mb-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-600 p-4 text-white shadow">
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5" />
-              <h1 className="text-lg font-black">Daily SSC Vocab Capsule</h1>
+              <h1 className="text-lg font-black">Daily SSC Vocabulary</h1>
             </div>
             <p className="mt-0.5 text-xs text-blue-100">
               High-frequency Idioms, One Word Substitutions &amp; Synonyms/Antonyms (Bilingual)

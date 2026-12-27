@@ -58,7 +58,7 @@ export const DEFAULT_SEO_CONFIG: SeoConfigData = {
     "SSC Maths Formula Sheet & Short Tricks",
     "SSC English Grammar Rules & Vocabulary",
     "SSC Reasoning Chapter Wise Practice",
-    "SSC General Studies Static GK Capsules",
+    "SSC General Studies Static GK Notes",
     "SSC Typing Speed Test CBT Interface",
     "SSC Speed Test 25 Questions 15 Mins",
     "Daily Free SSC Quiz & Mock Test Online",

@@ -135,6 +135,7 @@ export async function PUT(req: NextRequest) {
       showHeroArt: typeof body.showHeroArt === "boolean" ? body.showHeroArt : current.showHeroArt,
       showStaticGk: typeof body.showStaticGk === "boolean" ? body.showStaticGk : current.showStaticGk,
       showMcq: typeof body.showMcq === "boolean" ? body.showMcq : current.showMcq,
+      showNewsTab: typeof body.showNewsTab === "boolean" ? body.showNewsTab : current.showNewsTab,
       dailyQuota: Math.min(30, Math.max(1, Number(body.dailyQuota ?? current.dailyQuota))),
       adEnabled: typeof body.adEnabled === "boolean" ? body.adEnabled : current.adEnabled,
       adEvery: Math.min(20, Math.max(3, Number(body.adEvery ?? current.adEvery))),
@@ -146,6 +147,34 @@ export async function PUT(req: NextRequest) {
         Array.isArray(body.categories) && body.categories.length > 0
           ? body.categories
           : current.categories,
+      newsSources:
+        Array.isArray(body.newsSources)
+          ? body.newsSources
+              .filter((x: any) => x && String(x.name || "").trim() && String(x.url || "").trim())
+              .map((x: any, i: number) => ({
+                id: String(x.id || `ns_${Date.now()}_${i}`),
+                name: String(x.name).trim(),
+                shortCode: String(x.shortCode || String(x.name).slice(0, 2)).trim().toUpperCase().slice(0, 3),
+                subtitle: String(x.subtitle || "").trim(),
+                url: /^https?:\/\//i.test(String(x.url).trim())
+                  ? String(x.url).trim()
+                  : `https://${String(x.url).trim()}`,
+                group:
+                  x.group === "official" || x.group === "editorial" || x.group === "economy"
+                    ? x.group
+                    : "national",
+                color:
+                  x.color === "indigo" ||
+                  x.color === "sky" ||
+                  x.color === "teal" ||
+                  x.color === "amber" ||
+                  x.color === "emerald" ||
+                  x.color === "rose"
+                    ? x.color
+                    : "violet",
+                active: x.active !== false,
+              }))
+          : current.newsSources,
     };
 
     await saveCaConfigAsync(next);

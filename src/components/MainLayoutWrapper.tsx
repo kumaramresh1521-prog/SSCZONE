@@ -27,7 +27,7 @@ export default function MainLayoutWrapper({
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
-      setIsInAppWebView(sp.get("inapp") === "1");
+      setIsInAppWebView(sp.get("inapp") === "1" || sp.get("embed") === "app");
     } catch {}
   }, [pathname]);
 

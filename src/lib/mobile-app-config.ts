@@ -55,11 +55,56 @@ export interface NotificationsFeedConfig {
 
 export type HomeSectionId =
   | "home_banners"
+  | "top_quick_grid"
   | "continue"
   | "today"
   | "week"
   | "study_modules"
-  | "pyq_years";
+  | "pyq_years"
+  | "ncert_grid";
+
+export type QuickGridColorPreset =
+  | "amber"
+  | "sky"
+  | "teal"
+  | "indigo"
+  | "emerald"
+  | "rose"
+  | "violet";
+
+export type QuickGridActionType =
+  | "daily_quiz"
+  | "current_affairs"
+  | "ca_quiz"
+  | "vocab"
+  | "notes"
+  | "papers"
+  | "speed_test"
+  | "question_bank"
+  | "syllabus"
+  | "tools"
+  | "ncert_books"
+  | "ncert_mcqs"
+  | "url";
+
+export interface QuickGridTile {
+  id: string;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  icon: string;
+  colorPreset: QuickGridColorPreset;
+  actionType: QuickGridActionType;
+  actionTarget?: string;
+  visible: boolean;
+}
+
+export interface QuickGridConfig {
+  enabled: boolean;
+  title: string;
+  columns: 2 | 3;
+  items: QuickGridTile[];
+}
 
 export interface HomeSectionConfig {
   id: HomeSectionId;
@@ -144,6 +189,13 @@ export interface AdMobRemoteConfig {
   interstitialUnitId: string;
   rewardedUnitId: string;
   appOpenUnitId: string;
+  noteRectEnabled?: boolean;
+  resultReviewAdsEnabled?: boolean;
+  resultReviewInterval?: number;
+  resultReviewMaxAds?: number;
+  caInlineAdEnabled?: boolean;
+  caInlineAdEvery?: number;
+  noteOfflineRewardedEnabled?: boolean;
 }
 
 export interface AdsControlConfig {
@@ -345,6 +397,8 @@ export interface MobileAppConfig {
   countdown: CountdownConfig;
   notificationsFeed: NotificationsFeedConfig;
   homeLayout: HomeLayoutConfig;
+  topQuickGrid: QuickGridConfig;
+  ncertQuickGrid: QuickGridConfig;
   customStudyModules: CustomStudyModulesConfig;
   toolSwitches: ToolSwitchesConfig;
   syllabusSync: SyllabusSyncConfig;
@@ -361,13 +415,108 @@ export interface MobileAppConfig {
   updatedAt?: string;
 }
 
+export const DEFAULT_TOP_QUICK_GRID: QuickGridConfig = {
+  enabled: true,
+  title: "Quick Practice",
+  columns: 3,
+  items: [
+    {
+      id: "qg_daily_quiz",
+      title: "Daily\nQuiz",
+      subtitle: "Fresh tests",
+      icon: "calendar",
+      colorPreset: "amber",
+      actionType: "daily_quiz",
+      visible: true,
+    },
+    {
+      id: "qg_current_affairs",
+      title: "Current\nAffairs",
+      subtitle: "Inshorts style",
+      badge: "NEW",
+      icon: "newspaper",
+      colorPreset: "sky",
+      actionType: "current_affairs",
+      visible: true,
+    },
+    {
+      id: "qg_ca_quiz",
+      title: "CA\nQuiz",
+      subtitle: "Daily MCQ",
+      icon: "help-circle",
+      colorPreset: "teal",
+      actionType: "ca_quiz",
+      visible: true,
+    },
+    {
+      id: "qg_vocab",
+      title: "Daily\nVocab",
+      subtitle: "Idioms & OWS",
+      badge: "NEW",
+      icon: "languages",
+      colorPreset: "violet",
+      actionType: "vocab",
+      visible: true,
+    },
+    {
+      id: "qg_notes",
+      title: "Important\nNotes",
+      subtitle: "Formula & PDF",
+      icon: "book-open",
+      colorPreset: "indigo",
+      actionType: "notes",
+      visible: true,
+    },
+    {
+      id: "qg_speed_test",
+      title: "Speed\nTest",
+      subtitle: "Timed drill",
+      icon: "zap",
+      colorPreset: "emerald",
+      actionType: "speed_test",
+      visible: true,
+    },
+  ],
+};
+
+export const DEFAULT_NCERT_QUICK_GRID: QuickGridConfig = {
+  enabled: true,
+  title: "NCERT Corner",
+  columns: 2,
+  items: [
+    {
+      id: "nc_books",
+      title: "NCERT\nBooks",
+      subtitle: "Class 6–12 PDFs",
+      badge: "NEW",
+      icon: "book",
+      colorPreset: "sky",
+      actionType: "ncert_books",
+      actionTarget: "https://ssczone.com/ncert?embed=app&tab=books",
+      visible: true,
+    },
+    {
+      id: "nc_mcqs",
+      title: "NCERT\nMCQs",
+      subtitle: "Chapter practice",
+      icon: "check-square",
+      colorPreset: "emerald",
+      actionType: "ncert_mcqs",
+      actionTarget: "https://ssczone.com/ncert?embed=app&tab=mcqs",
+      visible: true,
+    },
+  ],
+};
+
 export const DEFAULT_HOME_SECTIONS: HomeSectionConfig[] = [
   { id: "home_banners", title: "Carousel Banners", visible: true },
-  { id: "continue", title: "Continue where you left off", visible: true },
-  { id: "today", title: "Today's Activity", visible: true },
+  { id: "top_quick_grid", title: "Top Quick Grid (Daily Quiz, CA, Vocab, Notes)", visible: true },
   { id: "week", title: "This week", visible: true },
   { id: "study_modules", title: "Study Modules", visible: true },
   { id: "pyq_years", title: "PYQ by Year", visible: true },
+  { id: "ncert_grid", title: "NCERT Corner Grid", visible: true },
+  { id: "continue", title: "Continue where you left off", visible: false },
+  { id: "today", title: "Today's Activity", visible: false },
 ];
 
 export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
@@ -428,6 +577,8 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     sections: DEFAULT_HOME_SECTIONS,
     moduleBadges: {},
   },
+  topQuickGrid: DEFAULT_TOP_QUICK_GRID,
+  ncertQuickGrid: DEFAULT_NCERT_QUICK_GRID,
   customStudyModules: {
     enabled: false,
     items: [],
@@ -487,6 +638,13 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       interstitialUnitId: "",
       rewardedUnitId: "",
       appOpenUnitId: "",
+      noteRectEnabled: true,
+      resultReviewAdsEnabled: true,
+      resultReviewInterval: 15,
+      resultReviewMaxAds: 3,
+      caInlineAdEnabled: false,
+      caInlineAdEvery: 6,
+      noteOfflineRewardedEnabled: false,
     },
   },
   packagesControl: {
@@ -794,16 +952,46 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
     homeLayout: {
       ...DEFAULT_MOBILE_APP_CONFIG.homeLayout,
       ...(src.homeLayout || {}),
-      sections:
-        Array.isArray(src.homeLayout?.sections) && src.homeLayout.sections.length > 0
-          ? src.homeLayout.sections.some((s: any) => s?.id === "home_banners")
-            ? src.homeLayout.sections
-            : [{ id: "home_banners", title: "Carousel Banners", visible: true }, ...src.homeLayout.sections]
-          : DEFAULT_HOME_SECTIONS,
+      sections: (() => {
+        const raw =
+          Array.isArray(src.homeLayout?.sections) && src.homeLayout.sections.length > 0
+            ? [...src.homeLayout.sections]
+            : [...DEFAULT_HOME_SECTIONS];
+        for (const def of DEFAULT_HOME_SECTIONS) {
+          if (!raw.some((s: any) => s?.id === def.id)) {
+            raw.push(def);
+          }
+        }
+        return raw;
+      })(),
       moduleBadges: {
         ...DEFAULT_MOBILE_APP_CONFIG.homeLayout.moduleBadges,
         ...(src.homeLayout?.moduleBadges || {}),
       },
+    },
+    topQuickGrid: {
+      enabled:
+        typeof src.topQuickGrid?.enabled === "boolean"
+          ? src.topQuickGrid.enabled
+          : DEFAULT_TOP_QUICK_GRID.enabled,
+      title: String(src.topQuickGrid?.title || DEFAULT_TOP_QUICK_GRID.title),
+      columns: src.topQuickGrid?.columns === 2 ? 2 : 3,
+      items:
+        Array.isArray(src.topQuickGrid?.items) && src.topQuickGrid.items.length > 0
+          ? src.topQuickGrid.items
+          : DEFAULT_TOP_QUICK_GRID.items,
+    },
+    ncertQuickGrid: {
+      enabled:
+        typeof src.ncertQuickGrid?.enabled === "boolean"
+          ? src.ncertQuickGrid.enabled
+          : DEFAULT_NCERT_QUICK_GRID.enabled,
+      title: String(src.ncertQuickGrid?.title || DEFAULT_NCERT_QUICK_GRID.title),
+      columns: src.ncertQuickGrid?.columns === 3 ? 3 : 2,
+      items:
+        Array.isArray(src.ncertQuickGrid?.items) && src.ncertQuickGrid.items.length > 0
+          ? src.ncertQuickGrid.items
+          : DEFAULT_NCERT_QUICK_GRID.items,
     },
     customStudyModules: {
       ...DEFAULT_MOBILE_APP_CONFIG.customStudyModules,

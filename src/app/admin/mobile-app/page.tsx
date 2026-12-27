@@ -32,6 +32,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import QuickGridEditor from "@/components/QuickGridEditor";
 import {
   MobileAppConfig,
   DEFAULT_MOBILE_APP_CONFIG,
@@ -1777,6 +1778,21 @@ export default function MobileAppAdminPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Dynamic Zero-APK Quick Grids (Top + NCERT below PYQ by Year) */}
+              <QuickGridEditor
+                heading="Top Homepage Quick Grid (Daily Quiz · CA · Vocab · Notes)"
+                description="Compact pastel tiles at top of Home. Reorder, rename, change colors or add WebView tiles anytime — 0 APK rebuild!"
+                grid={config.topQuickGrid}
+                onChange={(next) => setConfig({ ...config, topQuickGrid: next })}
+              />
+
+              <QuickGridEditor
+                heading="NCERT Corner Grid (Below PYQ by Year)"
+                description="Shows NCERT Books, NCERT MCQs and any future NCERT tiles right below PYQ by Year."
+                grid={config.ncertQuickGrid}
+                onChange={(next) => setConfig({ ...config, ncertQuickGrid: next })}
+              />
 
               {/* Custom Study Modules Builder (C) */}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -3790,6 +3806,96 @@ export default function MobileAppAdminPage() {
                             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                           />
                         </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            Result Review Inline Gap (Qs)
+                          </label>
+                          <input
+                            type="number"
+                            min={10}
+                            max={50}
+                            value={admob.resultReviewInterval ?? 15}
+                            onChange={(e) =>
+                              patchAdMob({
+                                resultReviewInterval: Math.max(10, Math.min(50, Number(e.target.value) || 15)),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            Result Review Max Inline Ads
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={5}
+                            value={admob.resultReviewMaxAds ?? 3}
+                            onChange={(e) =>
+                              patchAdMob({
+                                resultReviewMaxAds: Math.max(1, Math.min(5, Number(e.target.value) || 3)),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            CA Feed Inline Ad Every (cards)
+                          </label>
+                          <input
+                            type="number"
+                            min={4}
+                            max={15}
+                            value={admob.caInlineAdEvery ?? 6}
+                            onChange={(e) =>
+                              patchAdMob({
+                                caInlineAdEvery: Math.max(4, Math.min(15, Number(e.target.value) || 6)),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                        <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
+                          <span>Note Page 300×250 Ad</span>
+                          <input
+                            type="checkbox"
+                            checked={admob.noteRectEnabled !== false}
+                            onChange={(e) => patchAdMob({ noteRectEnabled: e.target.checked })}
+                            className="h-4 w-4 accent-indigo-600"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
+                          <span>Result Review Ads (15+ Qs)</span>
+                          <input
+                            type="checkbox"
+                            checked={admob.resultReviewAdsEnabled !== false}
+                            onChange={(e) => patchAdMob({ resultReviewAdsEnabled: e.target.checked })}
+                            className="h-4 w-4 accent-indigo-600"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
+                          <span>CA Inline Ad (Native Only)</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(admob.caInlineAdEnabled)}
+                            onChange={(e) => patchAdMob({ caInlineAdEnabled: e.target.checked })}
+                            className="h-4 w-4 accent-indigo-600"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
+                          <span>Note Offline Rewarded</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(admob.noteOfflineRewardedEnabled)}
+                            onChange={(e) => patchAdMob({ noteOfflineRewardedEnabled: e.target.checked })}
+                            className="h-4 w-4 accent-indigo-600"
+                          />
+                        </label>
                       </div>
 
                       {/* Real Ad Unit IDs (optional while in Test Mode) */}

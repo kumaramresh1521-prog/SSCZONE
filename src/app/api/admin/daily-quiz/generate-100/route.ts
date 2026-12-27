@@ -34,27 +34,71 @@ const SECTION_CONFIG = [
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const totalTarget = Math.max(parseInt(searchParams.get("count") || "100", 10), 5);
-    const subjectParam = searchParams.get("subject") || "mixed"; // mixed | quant | reasoning | ga | english
+
+    // Metadata endpoint for Admin Panel dynamic Topic dropdown
+    if (searchParams.get("meta") === "1") {
+      const { data: topicsData } = await supabaseAdmin
+        .from("topics")
+        .select("id, title, subject_id")
+        .order("title", { ascending: true });
+
+      const topics = (topicsData || []).map((t: any) => {
+        const sec = SECTION_CONFIG.find((s) => s.qbSubjectIds.includes(Number(t.subject_id)));
+        return {
+          id: Number(t.id),
+          title: String(t.title || "").trim(),
+          subject_id: Number(t.subject_id),
+          subject_key: sec?.key || "mixed",
+        };
+      });
+
+      return NextResponse.json({ success: true, topics });
+    }
+
+    const rawCount = parseInt(searchParams.get("count") || "100", 10);
+    const totalTarget = Math.min(200, Math.max(1, Number.isFinite(rawCount) ? rawCount : 100));
+    const subjectParam = (searchParams.get("subject") || "mixed").toLowerCase(); // mixed | quant | reasoning | ga | english
+    const sourceMode = (searchParams.get("source") || "both").toLowerCase(); // both | pyq | bank
+    const topicIdParam = searchParams.get("topicId");
+    const topicId = topicIdParam && /^\d+$/.test(topicIdParam) ? Number(topicIdParam) : null;
+    const examTag = (searchParams.get("examTag") || "").trim();
+    const difficulty = (searchParams.get("difficulty") || "all").toLowerCase(); // all | easy | medium | hard
+    const imagesOnly = searchParams.get("imagesOnly") === "1";
 
     const fullQuestionSet: any[] = [];
     const seenFingerprints = new Set<string>();
 
-    // Dynamically fetch all active papers from previous_papers (Zero hardcoded paper limits!)
-    const { data: validPapers } = await supabaseAdmin
-      .from("previous_papers")
-      .select("id, title")
-      .order("id", { ascending: true });
+    // When filtering by a specific topicId, imagesOnly, or difficulty, Question Bank has those columns
+    const effectiveSourceMode =
+      topicId || imagesOnly || (difficulty !== "all" && ["easy", "medium", "hard"].includes(difficulty))
+        ? sourceMode === "pyq"
+          ? "bank"
+          : "bank"
+        : sourceMode;
+
+    // Fetch active Shift PYQ papers (filtered by examTag if supplied)
+    let validPapers: Array<{ id: number; title: string }> = [];
+    if (effectiveSourceMode !== "bank") {
+      let paperQuery = supabaseAdmin
+        .from("previous_papers")
+        .select("id, title")
+        .order("id", { ascending: true });
+      if (examTag) {
+        paperQuery = paperQuery.ilike("title", `%${examTag}%`);
+      }
+      const { data: papersData } = await paperQuery;
+      validPapers = Array.isArray(papersData) ? papersData : [];
+    }
 
     const paperMap = new Map<number, string>();
     const validPaperIds: number[] = [];
-    (validPapers || []).forEach((p: any) => {
+    validPapers.forEach((p: any) => {
       validPaperIds.push(p.id);
       paperMap.set(p.id, p.title);
     });
 
-    // Fallback if previous_papers is empty: discover distinct paper_ids dynamically from paper_questions
-    if (validPaperIds.length === 0) {
+    // Fallback if previous_papers returned empty without an exam filter
+    if (effectiveSourceMode !== "bank" && validPaperIds.length === 0 && !examTag) {
       const { data: distinctPapers } = await supabaseAdmin
         .from("paper_questions")
         .select("paper_id")
@@ -64,9 +108,12 @@ export async function GET(req: NextRequest) {
     }
 
     // Determine target sections
-    const activeSections = subjectParam !== "mixed" && subjectParam !== "all"
-      ? SECTION_CONFIG.filter((s) => s.key === subjectParam)
-      : SECTION_CONFIG;
+    const activeSections =
+      topicId
+        ? SECTION_CONFIG.slice(0, 1) // Single pull by exact topicId
+        : subjectParam !== "mixed" && subjectParam !== "all"
+        ? SECTION_CONFIG.filter((s) => s.key === subjectParam)
+        : SECTION_CONFIG;
 
     const basePerSec = Math.floor(totalTarget / activeSections.length);
     const remainder = totalTarget % activeSections.length;
@@ -75,24 +122,32 @@ export async function GET(req: NextRequest) {
       const sec = activeSections[sIdx];
       const targetForSec = basePerSec + (sIdx < remainder ? 1 : 0);
 
-      // Target: 50% Shift PYQs + 50% Question Bank
-      const pyqQuota = Math.ceil(targetForSec * 0.5);
-      const qbQuota = targetForSec - pyqQuota;
+      let pyqQuota = 0;
+      let qbQuota = targetForSec;
+      if (effectiveSourceMode === "pyq") {
+        pyqQuota = targetForSec;
+        qbQuota = 0;
+      } else if (effectiveSourceMode === "both") {
+        pyqQuota = Math.ceil(targetForSec * 0.5);
+        qbQuota = targetForSec - pyqQuota;
+      }
 
       const secPyqs: any[] = [];
       const secQb: any[] = [];
 
-      // 1. Fetch from Shift PYQs across dynamically picked active papers
-      if (validPaperIds.length > 0) {
+      // 1. Shift PYQs pull
+      if (effectiveSourceMode !== "bank" && validPaperIds.length > 0) {
         try {
-          const randomPapers = shuffle(validPaperIds).slice(0, 10);
+          const randomPapers = shuffle(validPaperIds).slice(0, 14);
           const { data: pyqRows } = await supabaseAdmin
             .from("paper_questions")
-            .select("id, paper_id, question_number, question_text, option_a, option_b, option_c, option_d, correct_answer, explanation")
+            .select(
+              "id, paper_id, question_number, question_text, option_a, option_b, option_c, option_d, correct_answer, explanation"
+            )
             .in("paper_id", randomPapers)
             .gte("question_number", sec.min)
             .lte("question_number", sec.max)
-            .limit(targetForSec * 3);
+            .limit(Math.max(targetForSec * 3, 60));
 
           const shuffled = shuffle(pyqRows || []);
           for (const q of shuffled) {
@@ -108,7 +163,9 @@ export async function GET(req: NextRequest) {
                 option_c: (q.option_c || "").trim(),
                 option_d: (q.option_d || "").trim(),
                 correct_answer: normalizeAnswer(q.correct_answer),
-                explanation: q.explanation ? q.explanation.trim() : `SSC Shift Question Solution (${paperTitle}, Q.${q.question_number}).`,
+                explanation: q.explanation
+                  ? q.explanation.trim()
+                  : `SSC Shift Question Solution (${paperTitle}, Q.${q.question_number}).`,
                 source: paperTitle,
                 source_type: "pyq",
               };
@@ -123,56 +180,99 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      // 2. Fetch from Question Bank for this section
-      try {
-        const qbWindow = Math.max(targetForSec * 2, 50);
-        const qbPoolSize = await getQuestionBankPoolCount({ subjectIds: sec.qbSubjectIds });
-        const randomOffset = pickRandomWindowOffset(qbPoolSize, qbWindow);
-        const { data: qbRows } = await supabaseAdmin
-          .from("questions")
-          .select("id, question_text, question_text_hi, option_a, option_b, option_c, option_d, correct_answer, explanation, topics!inner(id, title, subject_id)")
-          .in("topics.subject_id", sec.qbSubjectIds)
-          .eq("is_active", true)
-          .order("id", { ascending: true })
-          .range(randomOffset, randomOffset + qbWindow - 1);
+      // 2. Question Bank pull (supports topicId, examTag, difficulty, imagesOnly)
+      if (effectiveSourceMode !== "pyq") {
+        try {
+          const qbSelect =
+            "id, question_text, question_text_hi, image_url, option_a, option_b, option_c, option_d, option_a_image_url, option_b_image_url, option_c_image_url, option_d_image_url, correct_answer, explanation, topics!inner(id, title, subject_id)";
+          const hasTightFilter = Boolean(topicId || examTag || imagesOnly || difficulty !== "all");
 
-        const rowsToUse = (qbRows && qbRows.length > 0)
-          ? qbRows
-          : (await supabaseAdmin
+          let rowsToUse: any[] = [];
+          if (hasTightFilter) {
+            let qbQuery = supabaseAdmin
               .from("questions")
-              .select("id, question_text, question_text_hi, option_a, option_b, option_c, option_d, correct_answer, explanation, topics!inner(id, title, subject_id)")
+              .select(qbSelect)
+              .eq("is_active", true);
+
+            if (topicId) {
+              qbQuery = qbQuery.eq("topic_id", topicId);
+            } else {
+              qbQuery = qbQuery.in("topics.subject_id", sec.qbSubjectIds);
+            }
+            if (examTag) {
+              qbQuery = qbQuery.ilike("exam_tag", `%${examTag}%`);
+            }
+            if (difficulty !== "all" && ["easy", "medium", "hard"].includes(difficulty)) {
+              qbQuery = qbQuery.eq("difficulty", difficulty);
+            }
+            if (imagesOnly) {
+              qbQuery = qbQuery.not("image_url", "is", null).neq("image_url", "");
+            }
+
+            const { data: filteredRows } = await qbQuery.limit(Math.max(targetForSec * 4, 250));
+            rowsToUse = filteredRows || [];
+          } else {
+            const qbWindow = Math.max(targetForSec * 2, 50);
+            const qbPoolSize = await getQuestionBankPoolCount({ subjectIds: sec.qbSubjectIds });
+            const randomOffset = pickRandomWindowOffset(qbPoolSize, qbWindow);
+            const { data: qbRows } = await supabaseAdmin
+              .from("questions")
+              .select(qbSelect)
               .in("topics.subject_id", sec.qbSubjectIds)
               .eq("is_active", true)
-              .limit(targetForSec * 2)
-            ).data || [];
+              .order("id", { ascending: true })
+              .range(randomOffset, randomOffset + qbWindow - 1);
 
-        const shuffled = shuffle(rowsToUse);
-        for (const q of shuffled) {
-          if (q.question_text && q.option_a && q.option_b) {
-            const topicObj: any = Array.isArray(q.topics) ? q.topics[0] : q.topics;
-            const item = {
-              id: `qb_${q.id}`,
-              section_key: sec.key,
-              section_name: sec.name,
-              question_text: q.question_text.trim(),
-              question_text_hi: q.question_text_hi ? q.question_text_hi.trim() : undefined,
-              option_a: q.option_a.trim(),
-              option_b: q.option_b.trim(),
-              option_c: (q.option_c || "").trim(),
-              option_d: (q.option_d || "").trim(),
-              correct_answer: normalizeAnswer(q.correct_answer),
-              explanation: q.explanation ? q.explanation.trim() : "Detailed SSCZONE question bank solution.",
-              source: `Question Bank: ${topicObj?.title || "Practice"}`,
-              source_type: "bank",
-            };
-            const fp = getQuestionFingerprint(item);
-            if (!seenFingerprints.has(fp)) {
-              secQb.push({ item, fp });
+            rowsToUse =
+              qbRows && qbRows.length > 0
+                ? qbRows
+                : (
+                    await supabaseAdmin
+                      .from("questions")
+                      .select(qbSelect)
+                      .in("topics.subject_id", sec.qbSubjectIds)
+                      .eq("is_active", true)
+                      .limit(targetForSec * 2)
+                  ).data || [];
+          }
+
+          const shuffled = shuffle(rowsToUse);
+          for (const q of shuffled) {
+            if (q.question_text && q.option_a && q.option_b) {
+              const topicObj: any = Array.isArray(q.topics) ? q.topics[0] : q.topics;
+              const resolvedSec =
+                SECTION_CONFIG.find((s) => s.qbSubjectIds.includes(Number(topicObj?.subject_id))) || sec;
+              const item = {
+                id: `qb_${q.id}`,
+                section_key: resolvedSec.key,
+                section_name: resolvedSec.name,
+                question_text: q.question_text.trim(),
+                question_text_hi: q.question_text_hi ? q.question_text_hi.trim() : undefined,
+                image_url: q.image_url || null,
+                option_a: q.option_a.trim(),
+                option_b: q.option_b.trim(),
+                option_c: (q.option_c || "").trim(),
+                option_d: (q.option_d || "").trim(),
+                option_a_image_url: q.option_a_image_url || null,
+                option_b_image_url: q.option_b_image_url || null,
+                option_c_image_url: q.option_c_image_url || null,
+                option_d_image_url: q.option_d_image_url || null,
+                correct_answer: normalizeAnswer(q.correct_answer),
+                explanation: q.explanation
+                  ? q.explanation.trim()
+                  : "Detailed SSCZONE question bank solution.",
+                source: `Question Bank: ${topicObj?.title || "Practice"}`,
+                source_type: "bank",
+              };
+              const fp = getQuestionFingerprint(item);
+              if (!seenFingerprints.has(fp)) {
+                secQb.push({ item, fp });
+              }
             }
           }
+        } catch (err) {
+          console.error(`Error fetching QB for ${sec.key}:`, err);
         }
-      } catch (err) {
-        console.error(`Error fetching QB for ${sec.key}:`, err);
       }
 
       // Add up to pyqQuota from PYQs
@@ -199,8 +299,8 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      // Reciprocal fallback: If QB didn't have enough (e.g. Quant/GA), top up from PYQs!
-      if (secAdded < targetForSec) {
+      // Reciprocal fallback when sourceMode is "both"
+      if (effectiveSourceMode === "both" && secAdded < targetForSec) {
         for (const { item, fp } of secPyqs) {
           if (secAdded >= targetForSec) break;
           if (!seenFingerprints.has(fp)) {
@@ -211,9 +311,7 @@ export async function GET(req: NextRequest) {
           }
         }
       }
-
-      // Reciprocal fallback: If PYQs didn't have enough, top up from Question Bank!
-      if (secAdded < targetForSec) {
+      if (effectiveSourceMode === "both" && secAdded < targetForSec) {
         for (const { item, fp } of secQb) {
           if (secAdded >= targetForSec) break;
           if (!seenFingerprints.has(fp)) {
@@ -226,11 +324,9 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Shuffle final set so PYQ and Question Bank questions are interspersed naturally
     const shuffledSet = shuffle(fullQuestionSet).slice(0, totalTarget);
 
-    // Assign clean sequential serial numbers
-    const final100 = shuffledSet.map((q, idx) => ({
+    const finalList = shuffledSet.map((q, idx) => ({
       ...q,
       serial_number: idx + 1,
       id: `q_${Date.now()}_${idx + 1}`,
@@ -238,29 +334,29 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      total_count: final100.length,
+      total_count: finalList.length,
       distribution: {
-        reasoning: final100.filter((q) => q.section_key === "reasoning").length,
-        ga: final100.filter((q) => q.section_key === "ga").length,
-        quant: final100.filter((q) => q.section_key === "quant").length,
-        english: final100.filter((q) => q.section_key === "english").length,
+        reasoning: finalList.filter((q) => q.section_key === "reasoning").length,
+        ga: finalList.filter((q) => q.section_key === "ga").length,
+        quant: finalList.filter((q) => q.section_key === "quant").length,
+        english: finalList.filter((q) => q.section_key === "english").length,
       },
       sources: {
-        pyq_count: final100.filter((q) => q.source_type === "pyq").length,
-        bank_count: final100.filter((q) => q.source_type === "bank").length,
+        pyq_count: finalList.filter((q) => q.source_type === "pyq").length,
+        bank_count: finalList.filter((q) => q.source_type === "bank").length,
       },
       answer_key_counts: {
-        A: final100.filter((q) => q.correct_answer === "A").length,
-        B: final100.filter((q) => q.correct_answer === "B").length,
-        C: final100.filter((q) => q.correct_answer === "C").length,
-        D: final100.filter((q) => q.correct_answer === "D").length,
+        A: finalList.filter((q) => q.correct_answer === "A").length,
+        B: finalList.filter((q) => q.correct_answer === "B").length,
+        C: finalList.filter((q) => q.correct_answer === "C").length,
+        D: finalList.filter((q) => q.correct_answer === "D").length,
       },
-      questions: final100,
+      questions: finalList,
     });
   } catch (error: any) {
-    console.error("100 Qs generator error:", error);
+    console.error("Flexible quiz generator error:", error);
     return NextResponse.json(
-      { error: "Failed to generate 100 questions", details: error.message },
+      { error: "Failed to generate questions", details: error.message },
       { status: 500 }
     );
   }

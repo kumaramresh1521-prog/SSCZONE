@@ -397,7 +397,7 @@ export async function GET(req: NextRequest) {
         const englishOffset = pickRandomWindowOffset(englishPoolSize, englishWindow);
         const { data: qbFill } = await supabaseAdmin
           .from("questions")
-          .select("id, question_text, question_text_hi, option_a, option_b, option_c, option_d, option_a_hi, option_b_hi, option_c_hi, option_d_hi, correct_answer, explanation, explanation_hi, image_url, topics!inner(id, subject_id)")
+          .select("id, question_text, question_text_hi, option_a, option_b, option_c, option_d, option_a_hi, option_b_hi, option_c_hi, option_d_hi, correct_answer, explanation, explanation_hi, image_url, option_a_image_url, option_b_image_url, option_c_image_url, option_d_image_url, topics!inner(id, subject_id)")
           .in("topics.subject_id", englishSubjectIds)
           .eq("is_active", true)
           .order("id", { ascending: true })
@@ -426,6 +426,10 @@ export async function GET(req: NextRequest) {
             explanation: q.explanation || null,
             explanation_hi: q.explanation_hi || null,
             image_url: q.image_url || null,
+            option_a_image_url: q.option_a_image_url || null,
+            option_b_image_url: q.option_b_image_url || null,
+            option_c_image_url: q.option_c_image_url || null,
+            option_d_image_url: q.option_d_image_url || null,
           });
         });
       }

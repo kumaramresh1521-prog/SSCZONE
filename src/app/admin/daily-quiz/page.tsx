@@ -39,10 +39,15 @@ interface DailyQuizQuestion {
   section_name?: string;
   question_text: string;
   question_text_hi?: string;
+  image_url?: string | null;
   option_a: string;
   option_b: string;
   option_c: string;
   option_d: string;
+  option_a_image_url?: string | null;
+  option_b_image_url?: string | null;
+  option_c_image_url?: string | null;
+  option_d_image_url?: string | null;
   correct_answer: "A" | "B" | "C" | "D";
   explanation?: string;
 }
@@ -90,10 +95,19 @@ export default function AdminDailyQuizPage() {
   const [rawJson, setRawJson] = useState("");
   const [questionsList, setQuestionsList] = useState<DailyQuizQuestion[]>([]);
 
-  // 100 Qs Generator State
+  // 100 Qs Generator State (Advanced Flexible Mode)
   const [generating100, setGenerating100] = useState(false);
-  const [generatorCount, setGeneratorCount] = useState<number>(100);
+  const [generatorCount, setGeneratorCount] = useState<number>(25);
   const [generatorSubject, setGeneratorSubject] = useState<string>("mixed");
+  const [generatorSource, setGeneratorSource] = useState<"both" | "pyq" | "bank">("both");
+  const [generatorTopicId, setGeneratorTopicId] = useState<string>("");
+  const [generatorExamTag, setGeneratorExamTag] = useState<string>("");
+  const [generatorDifficulty, setGeneratorDifficulty] = useState<"all" | "easy" | "medium" | "hard">("all");
+  const [generatorImagesOnly, setGeneratorImagesOnly] = useState(false);
+  const [generatorAppendMode, setGeneratorAppendMode] = useState(false);
+  const [availableTopics, setAvailableTopics] = useState<
+    Array<{ id: number; title: string; subject_id: number; subject_key: string }>
+  >([]);
 
   // Search & Filtering inside Question Review list
   const [questionSearch, setQuestionSearch] = useState("");
@@ -123,7 +137,18 @@ export default function AdminDailyQuizPage() {
 
   useEffect(() => {
     fetchQuizzes();
+    fetch("/api/admin/daily-quiz/generate-100?meta=1")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.topics)) setAvailableTopics(d.topics);
+      })
+      .catch(() => {});
   }, []);
+
+  const filteredTopicsForGen = useMemo(() => {
+    if (generatorSubject === "mixed") return availableTopics;
+    return availableTopics.filter((t) => t.subject_key === generatorSubject);
+  }, [availableTopics, generatorSubject]);
 
   // Filtered Quizzes
   const filteredQuizzes = useMemo(() => {
@@ -182,39 +207,90 @@ export default function AdminDailyQuizPage() {
     setModalOpen(true);
   };
 
-  // Generate Questions Randomly from Question Bank & Shift PYQs
+  // Flexible Question Generator (Custom count, Source, Topic, Exam/Year, Difficulty, Images-only, Append/Replace)
   const handleGenerate100 = async () => {
     setGenerating100(true);
     try {
-      const res = await fetch(`/api/admin/daily-quiz/generate-100?count=${generatorCount}&subject=${generatorSubject}`);
+      const params = new URLSearchParams({
+        count: String(Math.min(200, Math.max(1, Number(generatorCount) || 25))),
+        subject: generatorSubject,
+        source: generatorSource,
+      });
+      if (generatorTopicId) params.set("topicId", generatorTopicId);
+      if (generatorExamTag.trim()) params.set("examTag", generatorExamTag.trim());
+      if (generatorDifficulty !== "all") params.set("difficulty", generatorDifficulty);
+      if (generatorImagesOnly) params.set("imagesOnly", "1");
+
+      const res = await fetch(`/api/admin/daily-quiz/generate-100?${params.toString()}`);
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error || "Failed to generate questions");
 
       if (data.questions && data.questions.length > 0) {
-        setQuestionsList(data.questions);
-        setFormDuration(data.questions.length >= 50 ? 60 : data.questions.length >= 25 ? 15 : 10);
-        setFormSubjectKey(generatorSubject as any);
-        if (generatorSubject === "mixed") {
-          setFormTitle(`Daily Free Quiz: All India SSC CGL Tier-1 Shift Mock (${formDate})`);
-        } else if (generatorSubject === "quant") {
-          setFormTitle(`Daily Free Quiz: Quantitative Aptitude Practice Test (${formDate})`);
-        } else if (generatorSubject === "reasoning") {
-          setFormTitle(`Daily Free Quiz: Reasoning & Intelligence Practice Test (${formDate})`);
-        } else if (generatorSubject === "ga") {
-          setFormTitle(`Daily Free Quiz: General Awareness & Static GK Challenge (${formDate})`);
-        } else if (generatorSubject === "english") {
-          setFormTitle(`Daily Free Quiz: English Comprehension Practice Test (${formDate})`);
+        if (generatorAppendMode && questionsList.length > 0) {
+          const existingKeys = new Set(
+            questionsList.map(
+              (q) =>
+                `${(q.question_text || "").trim().toLowerCase().slice(0, 120)}|${q.image_url || ""}`
+            )
+          );
+          const fresh = data.questions.filter(
+            (q: DailyQuizQuestion) =>
+              !existingKeys.has(
+                `${(q.question_text || "").trim().toLowerCase().slice(0, 120)}|${q.image_url || ""}`
+              )
+          );
+          const merged = [...questionsList, ...fresh];
+          setQuestionsList(merged);
+          setFormDuration(Math.max(5, Math.min(240, Math.round(merged.length * 0.6))));
+          toast.success(`➕ Added ${fresh.length} new questions (total ${merged.length})!`);
+        } else {
+          setQuestionsList(data.questions);
+          setFormDuration(
+            data.questions.length >= 90
+              ? 60
+              : data.questions.length >= 45
+              ? 30
+              : Math.max(5, Math.round(data.questions.length * 0.6))
+          );
+          setFormSubjectKey(generatorSubject as any);
+          if (generatorSubject === "mixed") {
+            setFormTitle(`Daily Free Quiz: All India SSC CGL Tier-1 Mock (${formDate})`);
+          } else if (generatorSubject === "quant") {
+            setFormTitle(`Daily Free Quiz: Quantitative Aptitude Practice Test (${formDate})`);
+          } else if (generatorSubject === "reasoning") {
+            setFormTitle(`Daily Free Quiz: Reasoning & Intelligence Practice Test (${formDate})`);
+          } else if (generatorSubject === "ga") {
+            setFormTitle(`Daily Free Quiz: General Awareness & Static GK Challenge (${formDate})`);
+          } else if (generatorSubject === "english") {
+            setFormTitle(`Daily Free Quiz: English Comprehension Practice Test (${formDate})`);
+          }
+          const pyqNum = data.sources?.pyq_count ?? 0;
+          const bankNum = data.sources?.bank_count ?? 0;
+          toast.success(
+            `🎉 Generated ${data.questions.length} questions (${pyqNum} Shift PYQs + ${bankNum} Question Bank)!`
+          );
         }
-        setImportTab("manual"); // Switch to manual / analysis view
-        const pyqNum = data.sources?.pyq_count ?? "N/A";
-        const bankNum = data.sources?.bank_count ?? "N/A";
-        toast.success(`🎉 Generated ${data.questions.length} questions (${pyqNum} Shift PYQs + ${bankNum} Question Bank)!`);
+        setImportTab("manual");
+      } else {
+        toast.error("No matching questions found for these filters. Try widening Exam/Topic/Images filter.");
       }
     } catch (err: any) {
       toast.error("Generation failed: " + err.message);
     } finally {
       setGenerating100(false);
     }
+  };
+
+  const handleShuffleQuestions = () => {
+    setQuestionsList((prev) => {
+      const copy = [...prev];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    });
+    toast.success("Questions shuffled!");
   };
 
   // Toggle Active
@@ -871,8 +947,8 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                   <label className="text-xs font-bold text-slate-700">Duration (Minutes)</label>
                   <input
                     type="number"
-                    min={3}
-                    max={120}
+                    min={1}
+                    max={240}
                     value={formDuration}
                     onChange={(e) => setFormDuration(Number(e.target.value))}
                     className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-600 font-medium"
@@ -964,55 +1040,167 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                       </div>
                     </div>
 
-                    {/* Generator Controls */}
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <div className="flex items-center gap-2">
-                        <label className="text-xs font-bold text-slate-700">Section / Subject:</label>
+                    {/* Advanced Unrestricted Generator Controls */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700">Subject / Section</label>
                         <select
                           value={generatorSubject}
-                          onChange={(e) => setGeneratorSubject(e.target.value)}
-                          className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800"
+                          onChange={(e) => {
+                            setGeneratorSubject(e.target.value);
+                            setGeneratorTopicId("");
+                          }}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800"
                         >
-                          <option value="mixed">All 4 Sections (Mixed Mock - 25% each)</option>
+                          <option value="mixed">All 4 Sections (Mixed Mock)</option>
                           <option value="quant">Quantitative Aptitude</option>
-                          <option value="reasoning">General Intelligence & Reasoning</option>
-                          <option value="ga">General Awareness & Static GK</option>
+                          <option value="reasoning">Reasoning &amp; Intelligence</option>
+                          <option value="ga">General Awareness &amp; GK</option>
                           <option value="english">English Comprehension</option>
                         </select>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <label className="text-xs font-bold text-slate-700">Question Count:</label>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700">Source Mix</label>
                         <select
-                          value={generatorCount}
-                          onChange={(e) => setGeneratorCount(Number(e.target.value))}
-                          className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800"
+                          value={generatorSource}
+                          onChange={(e) => setGeneratorSource(e.target.value as any)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800"
                         >
-                          <option value={100}>100 Questions (Full Mock Test - 60 min)</option>
-                          <option value={50}>50 Questions (Mini Mock - 30 min)</option>
-                          <option value={25}>25 Questions (Speed Test - 15 min)</option>
-                          <option value={10}>10 Questions (Quick Quiz - 8 min)</option>
+                          <option value="both">Balanced (50% PYQ + 50% Bank)</option>
+                          <option value="pyq">Shift PYQs Only</option>
+                          <option value="bank">Question Bank Only</option>
                         </select>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={generating100}
-                        onClick={handleGenerate100}
-                        className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black shadow-md flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-                      >
-                        {generating100 ? (
-                          <>
-                            <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            <span>Pulling Dual-Source Questions...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="w-4 h-4 text-amber-300" />
-                            <span>⚡ Generate {generatorCount} Questions (PYQ + Bank)</span>
-                          </>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700">
+                          Question Count (Any 1–200)
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            max={200}
+                            value={generatorCount}
+                            onChange={(e) => setGeneratorCount(Math.min(200, Math.max(1, Number(e.target.value) || 1)))}
+                            className="w-20 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-black text-slate-900"
+                          />
+                          <div className="flex flex-wrap gap-1">
+                            {[10, 20, 25, 50, 100].map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() => setGeneratorCount(n)}
+                                className={`px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer ${
+                                  generatorCount === n
+                                    ? "bg-blue-600 text-white"
+                                    : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                                }`}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700">Topic / Chapter (Optional)</label>
+                        <select
+                          value={generatorTopicId}
+                          onChange={(e) => setGeneratorTopicId(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800"
+                        >
+                          <option value="">All Topics ({filteredTopicsForGen.length})</option>
+                          {filteredTopicsForGen.map((t) => (
+                            <option key={t.id} value={String(t.id)}>
+                              {t.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700">Exam / Year Filter (Optional)</label>
+                        <input
+                          type="text"
+                          value={generatorExamTag}
+                          onChange={(e) => setGeneratorExamTag(e.target.value)}
+                          placeholder="e.g. CGL, CHSL, 2024, 2025..."
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700">Difficulty</label>
+                        <select
+                          value={generatorDifficulty}
+                          onChange={(e) => setGeneratorDifficulty(e.target.value as any)}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800"
+                        >
+                          <option value="all">All Difficulties</option>
+                          <option value="easy">Easy</option>
+                          <option value="medium">Medium</option>
+                          <option value="hard">Hard</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-blue-100">
+                      <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-slate-700">
+                        <label className="inline-flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={generatorImagesOnly}
+                            onChange={(e) => setGeneratorImagesOnly(e.target.checked)}
+                            className="h-4 w-4 accent-indigo-600"
+                          />
+                          <span>Figures / Images Only</span>
+                        </label>
+
+                        <label className="inline-flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={generatorAppendMode}
+                            onChange={(e) => setGeneratorAppendMode(e.target.checked)}
+                            className="h-4 w-4 accent-emerald-600"
+                          />
+                          <span>Append to Existing List ({questionsList.length})</span>
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {questionsList.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={handleShuffleQuestions}
+                            className="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                          >
+                            🔀 Shuffle
+                          </button>
                         )}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={generating100}
+                          onClick={handleGenerate100}
+                          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black shadow-md flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          {generating100 ? (
+                            <>
+                              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                              <span>Pulling Questions...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="w-4 h-4 text-amber-300" />
+                              <span>
+                                {generatorAppendMode ? "➕ Append" : "⚡ Generate"} {generatorCount} Questions
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
 
                     {questionsList.length > 0 && (
@@ -1192,26 +1380,45 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                               <div className="space-y-3 pt-1">
                                 <div className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">
                                   <MathText text={q.question_text} />
+                                  {q.image_url && !q.question_text.includes(q.image_url) && (
+                                    <img
+                                      src={q.image_url}
+                                      alt="Question Figure"
+                                      loading="eager"
+                                      className="mt-2 max-w-full max-h-[300px] w-auto h-auto rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                                    />
+                                  )}
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                   {(["A", "B", "C", "D"] as const).map((opt) => {
                                     const optVal = q[`option_${opt.toLowerCase() as "a" | "b" | "c" | "d"}`];
+                                    const optImg = q[`option_${opt.toLowerCase() as "a" | "b" | "c" | "d"}_image_url`];
                                     const isCorrect = q.correct_answer === opt;
                                     return (
                                       <div
                                         key={opt}
-                                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+                                        className={`p-2.5 rounded-xl border flex items-start gap-2 ${
                                           isCorrect
                                             ? "border-emerald-500 bg-emerald-50 text-emerald-950 font-bold"
                                             : "border-slate-200 bg-slate-50/60 text-slate-800"
                                         }`}
                                       >
-                                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
+                                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
                                           isCorrect ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
                                         }`}>
                                           {opt}
                                         </span>
-                                        <MathText text={optVal} />
+                                        <div className="flex-1">
+                                          <MathText text={optVal} />
+                                          {optImg && !optVal.includes(optImg) && (
+                                            <img
+                                              src={optImg}
+                                              alt={`Option ${opt}`}
+                                              loading="eager"
+                                              className="mt-1 max-w-full max-h-[72px] w-auto h-auto rounded border border-slate-200 bg-white p-0.5 object-contain"
+                                            />
+                                          )}
+                                        </div>
                                       </div>
                                     );
                                   })}

@@ -23,6 +23,8 @@ import {
   Check,
   Languages,
   ChevronRight,
+  ChevronLeft,
+  Grid3X3,
   HelpCircle,
   Home,
   Award,
@@ -154,6 +156,18 @@ export default function DailyQuizClient() {
   const [selectedSubject, setSelectedSubject] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [dateFilter, setDateFilter] = useState<string>("all");
+  const [calendarExpanded, setCalendarExpanded] = useState<boolean>(true);
+  const todayIso = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate()
+    ).padStart(2, "0")}`;
+  }, []);
+  const [calYear, setCalYear] = useState<number>(() => new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState<number>(() => new Date().getMonth());
+  const [localDoneMap, setLocalDoneMap] = useState<
+    Record<string, { score: number; maxScore: number; accuracy: number }>
+  >({});
 
   // ── Active Quiz / CBT State ──
   const [activeQuiz, setActiveQuiz] = useState<DailyQuiz | null>(null);
@@ -188,9 +202,13 @@ export default function DailyQuizClient() {
   // ── Results Filter State ──
   const [reviewFilter, setReviewFilter] = useState<"all" | "correct" | "incorrect" | "unattempted">("all");
 
-  // ── Load Quizzes List on Mount ──
+  // ── Load Quizzes List & Local Attempt Badges on Mount ──
   useEffect(() => {
     fetchQuizzes();
+    try {
+      const raw = localStorage.getItem("ssczone_dq_best_scores_v1");
+      if (raw) setLocalDoneMap(JSON.parse(raw));
+    } catch {}
   }, []);
 
   async function fetchQuizzes() {
@@ -229,6 +247,78 @@ export default function DailyQuizClient() {
     const dates = Array.from(new Set(quizzes.map((q) => q.date))).sort().reverse();
     return dates;
   }, [quizzes]);
+
+  const quizzesByDate = useMemo(() => {
+    const map: Record<string, DailyQuiz[]> = {};
+    quizzes.forEach((q) => {
+      const k = String(q.date || "").slice(0, 10);
+      if (!k) return;
+      if (!map[k]) map[k] = [];
+      map[k].push(q);
+    });
+    return map;
+  }, [quizzes]);
+
+  const monthCells = useMemo(() => {
+    const firstDay = new Date(calYear, calMonth, 1).getDay();
+    const totalDays = new Date(calYear, calMonth + 1, 0).getDate();
+    const cells: Array<{ iso: string; dayNum: number } | null> = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let day = 1; day <= totalDays; day++) {
+      cells.push({
+        iso: `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+        dayNum: day,
+      });
+    }
+    return cells;
+  }, [calYear, calMonth]);
+
+  const weekStripDays = useMemo(() => {
+    const now = new Date();
+    const out: Array<{ iso: string; dayName: string; dayNum: number }> = [];
+    const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    for (let offset = -6; offset <= 0; offset++) {
+      const dt = new Date(now);
+      dt.setDate(now.getDate() + offset);
+      out.push({
+        iso: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(
+          dt.getDate()
+        ).padStart(2, "0")}`,
+        dayName: names[dt.getDay()],
+        dayNum: dt.getDate(),
+      });
+    }
+    return out;
+  }, []);
+
+  const MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  const monthQuizCount = useMemo(() => {
+    const prefix = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
+    return quizzes.filter((q) => String(q.date || "").startsWith(prefix)).length;
+  }, [quizzes, calYear, calMonth]);
+  const todayQuizCount = (quizzesByDate[todayIso] || []).length;
+  const completedCount = useMemo(
+    () => quizzes.filter((q) => Boolean(localDoneMap[q.id])).length,
+    [quizzes, localDoneMap]
+  );
+
+  const shiftMonth = (delta: number) => {
+    const dt = new Date(calYear, calMonth + delta, 1);
+    setCalYear(dt.getFullYear());
+    setCalMonth(dt.getMonth());
+  };
+
+  const getDotColor = (subjKey: string) => {
+    const k = (subjKey || "").toLowerCase();
+    if (k.includes("reason")) return "bg-violet-500";
+    if (k.includes("quant")) return "bg-blue-500";
+    if (k.includes("eng")) return "bg-pink-500";
+    if (k.includes("ga") || k.includes("gk")) return "bg-emerald-500";
+    return "bg-amber-500";
+  };
 
   // ── Start a Quiz ──
   async function handleStartQuiz(quizId: string) {
@@ -502,6 +592,16 @@ export default function DailyQuizClient() {
         accuracy,
         timeSpentSeconds: timeSpent,
       });
+
+      try {
+        setLocalDoneMap((prev) => {
+          const cur = prev[activeQuiz.id];
+          if (cur && cur.score > score) return prev;
+          const next = { ...prev, [activeQuiz.id]: { score, maxScore, accuracy } };
+          localStorage.setItem("ssczone_dq_best_scores_v1", JSON.stringify(next));
+          return next;
+        });
+      } catch {}
     }
   }
 
@@ -707,16 +807,27 @@ export default function DailyQuizClient() {
                 {/* Question Statement with KaTeX support */}
                 <div className="text-sm sm:text-base text-slate-900 leading-relaxed font-semibold">
                   <MathText text={displayQuestion.text} />
+                  {currentQuestion.image_url &&
+                    !displayQuestion.text.includes(currentQuestion.image_url) && (
+                      <div className="mt-2.5">
+                        <img
+                          src={currentQuestion.image_url}
+                          alt="Question Figure"
+                          loading="eager"
+                          className="max-w-full max-h-[360px] w-auto h-auto rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                        />
+                      </div>
+                    )}
                 </div>
 
                 {/* Options List (Compact cards with zero awkward spacing) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                   {(
                     [
-                      { key: "A", text: displayQuestion.optA },
-                      { key: "B", text: displayQuestion.optB },
-                      { key: "C", text: displayQuestion.optC },
-                      { key: "D", text: displayQuestion.optD },
+                      { key: "A", text: displayQuestion.optA, img: currentQuestion.option_a_image_url },
+                      { key: "B", text: displayQuestion.optB, img: currentQuestion.option_b_image_url },
+                      { key: "C", text: displayQuestion.optC, img: currentQuestion.option_c_image_url },
+                      { key: "D", text: displayQuestion.optD, img: currentQuestion.option_d_image_url },
                     ] as const
                   ).map((opt) => {
                     const isSelected = currentSelectedOption === opt.key;
@@ -742,6 +853,14 @@ export default function DailyQuizClient() {
                         </span>
                         <div className="flex-1 text-xs sm:text-sm pt-0.5 leading-snug">
                           <MathText text={opt.text} />
+                          {opt.img && !opt.text.includes(opt.img) && (
+                            <img
+                              src={opt.img}
+                              alt={`Option ${opt.key}`}
+                              loading="eager"
+                              className="mt-1.5 max-w-full max-h-[84px] w-auto h-auto rounded-md border border-slate-200 bg-white p-0.5 object-contain"
+                            />
+                          )}
                         </div>
                       </button>
                     );
@@ -1189,16 +1308,26 @@ export default function DailyQuizClient() {
                   {/* Question statement */}
                   <div className="text-base text-slate-900 font-medium mb-4 leading-relaxed">
                     <MathText text={q.question_text} />
+                    {q.image_url && !q.question_text.includes(q.image_url) && (
+                      <div className="mt-2.5">
+                        <img
+                          src={q.image_url}
+                          alt="Question Figure"
+                          loading="eager"
+                          className="max-w-full max-h-[360px] w-auto h-auto rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* 4 Options Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
                     {(
                       [
-                        { key: "A", text: q.option_a },
-                        { key: "B", text: q.option_b },
-                        { key: "C", text: q.option_c },
-                        { key: "D", text: q.option_d },
+                        { key: "A", text: q.option_a, img: q.option_a_image_url },
+                        { key: "B", text: q.option_b, img: q.option_b_image_url },
+                        { key: "C", text: q.option_c, img: q.option_c_image_url },
+                        { key: "D", text: q.option_d, img: q.option_d_image_url },
                       ] as const
                     ).map((opt) => {
                       const isOptionCorrect = q.correct_answer.toUpperCase() === opt.key;
@@ -1229,6 +1358,14 @@ export default function DailyQuizClient() {
                           </span>
                           <div className="flex-1 pt-0.5">
                             <MathText text={opt.text} />
+                            {opt.img && !opt.text.includes(opt.img) && (
+                              <img
+                                src={opt.img}
+                                alt={`Option ${opt.key}`}
+                                loading="eager"
+                                className="mt-1.5 max-w-full max-h-[84px] w-auto h-auto rounded-md border border-slate-200 bg-white p-0.5 object-contain"
+                              />
+                            )}
                           </div>
                         </div>
                       );
@@ -1286,34 +1423,52 @@ export default function DailyQuizClient() {
       </nav>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
-        {/* HEADER HERO BANNER */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 sm:p-10 mb-6 relative overflow-hidden">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold mb-4">
-              <Zap className="w-3.5 h-3.5 fill-blue-600 text-blue-600" />
-              <span>100% Free Daily Quizzes • Updated Every Single Day</span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-3">
-              Daily Free Quiz Challenge
-            </h1>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-6">
-              Subject-wise 10-15 minute speed booster quizzes for SSC CGL, CHSL, MTS, CPO & GD exams.
-              Sharpen your speed, accuracy, and negative-marking control with detailed KaTeX solutions.
-            </p>
+        {/* MODERN DARK-NAVY HERO BANNER */}
+        <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white shadow-xl p-6 sm:p-8 mb-6 relative overflow-hidden border border-indigo-800/40">
+          <div className="absolute -top-20 -right-16 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -left-16 w-64 h-64 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
 
-            {/* Quick Metrics */}
-            <div className="flex items-center gap-4 sm:gap-6 flex-wrap text-xs text-slate-600 font-semibold">
-              <div className="flex items-center gap-1.5">
-                <CheckSquare className="w-4 h-4 text-emerald-600" />
-                <span>+2 / -0.5 SSC Marking</span>
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-200 text-xs font-extrabold mb-3">
+                <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                <span>DAILY QUIZ CALENDAR • UPDATED EVERY DAY</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Languages className="w-4 h-4 text-blue-600" />
-                <span>Hindi & English Translation</span>
+              <h1 className="text-2xl sm:text-4xl font-black tracking-tight mb-2.5">
+                {todayQuizCount > 0
+                  ? `${todayQuizCount} Fresh ${todayQuizCount === 1 ? "Quiz" : "Quizzes"} Live Today`
+                  : "Daily Free Quiz Challenge"}
+              </h1>
+              <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed mb-4">
+                Pick any highlighted date on the calendar to practice fresh SSC CGL, CHSL, MTS, CPO &amp; GD tests —
+                bilingual EN/HI toggle, real negative marking &amp; complete step-by-step solutions with diagrams.
+              </p>
+
+              <div className="flex items-center gap-4 flex-wrap text-xs text-blue-100/90 font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckSquare className="w-4 h-4 text-emerald-400" /> +2 / -0.5 Marking
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Languages className="w-4 h-4 text-sky-400" /> Hindi &amp; English
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-amber-400" /> KaTeX + Visual Figures
+                </span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                <span>Step-by-Step KaTeX Math</span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3 shrink-0">
+              <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/10 px-4 py-3 text-center">
+                <div className="text-xl sm:text-2xl font-black text-white">{quizzes.length}</div>
+                <div className="text-[10px] sm:text-xs font-semibold text-blue-200">Total Live</div>
+              </div>
+              <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/10 px-4 py-3 text-center">
+                <div className="text-xl sm:text-2xl font-black text-emerald-300">{todayQuizCount}</div>
+                <div className="text-[10px] sm:text-xs font-semibold text-blue-200">Live Today</div>
+              </div>
+              <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/10 px-4 py-3 text-center">
+                <div className="text-xl sm:text-2xl font-black text-amber-300">{completedCount}</div>
+                <div className="text-[10px] sm:text-xs font-semibold text-blue-200">Completed</div>
               </div>
             </div>
           </div>
@@ -1322,9 +1477,197 @@ export default function DailyQuizClient() {
         {/* TOP AD BANNER */}
         <AdBanner slot="daily-quiz-browse-top" className="mb-6" />
 
-        {/* FILTER & SEARCH BAR */}
+        {/* INTERACTIVE QUIZ CALENDAR */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-4 sm:p-6 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 cursor-pointer transition-colors"
+                aria-label="Previous Month"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div>
+                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                  {MONTH_NAMES[calMonth]} {calYear}
+                </h2>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {monthQuizCount} {monthQuizCount === 1 ? "quiz" : "quizzes"} published this month
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 cursor-pointer transition-colors"
+                aria-label="Next Month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              {todayQuizCount > 0 && dateFilter !== todayIso && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date();
+                    setCalYear(now.getFullYear());
+                    setCalMonth(now.getMonth());
+                    setDateFilter(todayIso);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-extrabold cursor-pointer transition-colors"
+                >
+                  Today ({todayQuizCount})
+                </button>
+              )}
+              {dateFilter !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setDateFilter("all")}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
+                >
+                  Show All Dates
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setCalendarExpanded((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold cursor-pointer transition-colors"
+              >
+                <Grid3X3 className="w-3.5 h-3.5" />
+                <span>{calendarExpanded ? "Week View" : "Month View"}</span>
+              </button>
+            </div>
+          </div>
+
+          {calendarExpanded ? (
+            <>
+              <div className="grid grid-cols-7 gap-1 mb-1.5 text-center text-[11px] font-bold text-slate-400 uppercase">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+                  <div key={d} className="py-1">
+                    {d}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                {monthCells.map((cell, idx) => {
+                  if (!cell) return <div key={`blank-${idx}`} className="h-11 sm:h-12" />;
+                  const dayQs = quizzesByDate[cell.iso] || [];
+                  const hasQuiz = dayQs.length > 0;
+                  const allDone = hasQuiz && dayQs.every((q) => Boolean(localDoneMap[q.id]));
+                  const isToday = cell.iso === todayIso;
+                  const isSelected = dateFilter === cell.iso;
+
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      onClick={() => setDateFilter(isSelected ? "all" : cell.iso)}
+                      className={`h-11 sm:h-12 rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer border ${
+                        isSelected
+                          ? "bg-indigo-600 border-indigo-600 text-white shadow-sm scale-[1.02]"
+                          : hasQuiz
+                          ? isToday
+                            ? "bg-indigo-50 border-indigo-500 text-indigo-950 font-black hover:bg-indigo-100"
+                            : "bg-indigo-50/60 border-indigo-200/80 text-slate-900 font-bold hover:bg-indigo-100/70"
+                          : isToday
+                          ? "bg-white border-indigo-400 text-indigo-700 font-bold"
+                          : "bg-slate-50/50 border-transparent text-slate-400 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span className="text-xs sm:text-sm leading-none">{cell.dayNum}</span>
+                      <div className="flex items-center justify-center gap-1 h-1.5">
+                        {hasQuiz &&
+                          (allDone ? (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isSelected ? "bg-emerald-300" : "bg-emerald-500"
+                              }`}
+                            />
+                          ) : (
+                            dayQs.slice(0, 4).map((dq) => (
+                              <span
+                                key={dq.id}
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isSelected ? "bg-amber-300" : getDotColor(dq.subject_key)
+                                }`}
+                              />
+                            ))
+                          ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {weekStripDays.map((d) => {
+                const dayQs = quizzesByDate[d.iso] || [];
+                const isToday = d.iso === todayIso;
+                const isSelected = dateFilter === d.iso;
+                return (
+                  <button
+                    key={d.iso}
+                    type="button"
+                    onClick={() => setDateFilter(isSelected ? "all" : d.iso)}
+                    className={`rounded-2xl py-2.5 sm:py-3 px-1 flex flex-col items-center gap-1 border transition-all cursor-pointer ${
+                      isSelected
+                        ? "bg-indigo-600 border-indigo-600 text-white shadow-sm"
+                        : isToday
+                        ? "bg-indigo-50 border-indigo-400 text-indigo-900"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    <span className={`text-[10px] font-bold uppercase ${isSelected ? "text-indigo-200" : "text-slate-400"}`}>
+                      {d.dayName}
+                    </span>
+                    <span className="text-sm sm:text-base font-black leading-none">{d.dayNum}</span>
+                    <div className="flex items-center gap-1 h-1.5 mt-0.5">
+                      {dayQs.slice(0, 3).map((dq) => (
+                        <span
+                          key={dq.id}
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isSelected ? "bg-amber-300" : getDotColor(dq.subject_key)
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Legend */}
+          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-[11px] font-semibold text-slate-500">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-violet-500" /> Reasoning
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-blue-500" /> Quant
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-pink-500" /> English
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> GA / Done
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-500" /> Mixed
+              </span>
+            </div>
+            <span className="text-slate-400">
+              {dateFilter === "all" ? `Showing all dates (${filteredQuizzes.length})` : `Selected: ${dateFilter}`}
+            </span>
+          </div>
+        </div>
+
+        {/* SEARCH & SUBJECT PILLS */}
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 mb-6 space-y-3">
-          {/* Search & Date Filter */}
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1337,25 +1680,30 @@ export default function DailyQuizClient() {
               />
             </div>
 
-            {/* Date Filter Dropdown */}
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-slate-400" />
               <select
                 value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDateFilter(val);
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                    setCalYear(Number(val.slice(0, 4)));
+                    setCalMonth(Number(val.slice(5, 7)) - 1);
+                  }
+                }}
                 className="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 bg-white focus:outline-hidden focus:border-blue-500 cursor-pointer"
               >
                 <option value="all">All Dates ({quizzes.length})</option>
                 {availableDates.map((d) => (
                   <option key={d} value={d}>
-                    Date: {d}
+                    {d === todayIso ? `Today (${d})` : d}
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          {/* Subject Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
             {(
               [
@@ -1375,7 +1723,7 @@ export default function DailyQuizClient() {
                   onClick={() => setSelectedSubject(sub.key)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                     isSelected
-                      ? "bg-blue-600 text-white shadow-2xs font-bold"
+                      ? "bg-indigo-600 text-white shadow-2xs font-bold"
                       : "bg-slate-100 hover:bg-slate-200/80 text-slate-700"
                   }`}
                 >
@@ -1427,65 +1775,99 @@ export default function DailyQuizClient() {
             {filteredQuizzes.map((quiz) => {
               const cfg = SUBJECT_CONFIG[quiz.subject_key] || SUBJECT_CONFIG.mixed;
               const Icon = cfg.icon;
+              const isToday = quiz.date === todayIso;
+              const best = localDoneMap[quiz.id];
+              const pct =
+                best && best.maxScore > 0
+                  ? Math.max(0, Math.min(100, Math.round((best.score / best.maxScore) * 100)))
+                  : 0;
 
               return (
                 <div
                   key={quiz.id}
-                  className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between group"
+                  className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col justify-between group"
                 >
-                  <div>
-                    {/* Top tags */}
-                    <div className="flex items-center justify-between mb-3">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${cfg.bg} ${cfg.border} ${cfg.text}`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{quiz.subject}</span>
-                      </span>
+                  <div className={`h-1.5 w-full ${getDotColor(quiz.subject_key)}`} />
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${cfg.bg} ${cfg.border} ${cfg.text}`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{quiz.subject}</span>
+                        </span>
 
-                      <span className="text-xs font-medium text-slate-400 flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5" />
-                        {quiz.date}
-                      </span>
+                        <div className="flex items-center gap-1.5">
+                          {isToday && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              LIVE
+                            </span>
+                          )}
+                          <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            {isToday ? "Today" : quiz.date}
+                          </span>
+                        </div>
+                      </div>
+
+                      <h3 className="text-base font-extrabold text-slate-900 group-hover:text-indigo-600 transition-colors mb-2 line-clamp-2">
+                        {quiz.title}
+                      </h3>
+
+                      <p className="text-xs text-slate-500 font-medium mb-4 flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+                        <span>{quiz.target_exam}</span>
+                      </p>
+
+                      <div className="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-100 text-center mb-4">
+                        <div>
+                          <div className="text-xs font-black text-slate-800">{quiz.total_questions}</div>
+                          <div className="text-[10px] text-slate-500 font-medium">Questions</div>
+                        </div>
+                        <div className="border-x border-slate-200/80">
+                          <div className="text-xs font-black text-slate-800">{quiz.duration_minutes}m</div>
+                          <div className="text-[10px] text-slate-500 font-medium">Time Limit</div>
+                        </div>
+                        <div>
+                          <div className="text-xs font-black text-slate-800">{quiz.total_questions * 2}</div>
+                          <div className="text-[10px] text-slate-500 font-medium">Marks</div>
+                        </div>
+                      </div>
+
+                      {best && (
+                        <div className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
+                          <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800 mb-1.5">
+                            <span className="inline-flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              Best: {best.score}/{best.maxScore}
+                            </span>
+                            <span>{best.accuracy}% acc</span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-emerald-200/70 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Quiz Title */}
-                    <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors mb-2 line-clamp-2">
-                      {quiz.title}
-                    </h3>
-
-                    {/* Target Exam */}
-                    <p className="text-xs text-slate-500 font-medium mb-4 flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
-                      <span>{quiz.target_exam}</span>
-                    </p>
-
-                    {/* Quiz Spec Badges */}
-                    <div className="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-100 text-center mb-5">
-                      <div>
-                        <div className="text-xs font-bold text-slate-800">{quiz.total_questions}</div>
-                        <div className="text-[10px] text-slate-500 font-medium">Questions</div>
-                      </div>
-                      <div className="border-x border-slate-200/80">
-                        <div className="text-xs font-bold text-slate-800">{quiz.duration_minutes}m</div>
-                        <div className="text-[10px] text-slate-500 font-medium">Time Limit</div>
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-slate-800">{quiz.total_questions * 2}</div>
-                        <div className="text-[10px] text-slate-500 font-medium">Marks</div>
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleStartQuiz(quiz.id)}
+                      className={`w-full py-2.5 rounded-xl active:scale-98 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer ${
+                        best
+                          ? "bg-emerald-600 hover:bg-emerald-700"
+                          : "bg-indigo-600 hover:bg-indigo-700"
+                      }`}
+                    >
+                      <span>{best ? "Re-attempt Quiz" : "Start Daily Quiz"}</span>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                    </button>
                   </div>
-
-                  {/* Start Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleStartQuiz(quiz.id)}
-                    className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-98 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer group-hover:bg-blue-700"
-                  >
-                    <span>Start Daily Quiz</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                  </button>
                 </div>
               );
             })}

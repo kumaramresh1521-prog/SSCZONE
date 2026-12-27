@@ -1935,6 +1935,7 @@ export default function SpeedTestClient() {
                           const isTheCorrectAns = q.correct_answer === opt;
                           const wasUserChoice = userAns === opt;
                           const optRaw = q[`option_${opt.toLowerCase() as "a" | "b" | "c" | "d"}`];
+                          const optImg = q[`option_${opt.toLowerCase() as "a" | "b" | "c" | "d"}_image_url`];
                           const optSplit = splitBilingual(optRaw);
 
                           let optStyle = "bg-slate-50 border-slate-200 text-slate-700";
@@ -1958,6 +1959,13 @@ export default function SpeedTestClient() {
                                   <div className="text-slate-500 font-hindi text-[11px] mt-0.5">
                                     <MathText text={optSplit.hindi} />
                                   </div>
+                                )}
+                                {optImg && !optRaw.includes(optImg) && (
+                                  <img
+                                    src={optImg}
+                                    alt={`Option ${opt}`}
+                                    className="mt-1.5 max-h-20 rounded border border-slate-200 bg-white object-contain"
+                                  />
                                 )}
                               </div>
                               {isTheCorrectAns && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}

@@ -11,10 +11,15 @@ export interface DailyQuizQuestion {
   id: string;
   question_text: string;
   question_text_hi?: string;
+  image_url?: string | null;
   option_a: string;
   option_b: string;
   option_c: string;
   option_d: string;
+  option_a_image_url?: string | null;
+  option_b_image_url?: string | null;
+  option_c_image_url?: string | null;
+  option_d_image_url?: string | null;
   correct_answer: "A" | "B" | "C" | "D";
   explanation?: string;
   source?: string;

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDailyQuizById } from "@/lib/daily-quiz-store";
+import { getDailyQuizByIdAsync } from "@/lib/daily-quiz-store";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export async function GET(
 ) {
   try {
     const { quizId } = await params;
-    const quiz = getDailyQuizById(quizId);
+    const quiz = await getDailyQuizByIdAsync(quizId);
 
     if (!quiz || !quiz.is_active || quiz.status === "draft") {
       return NextResponse.json(

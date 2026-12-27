@@ -166,12 +166,21 @@ export async function POST(req: NextRequest) {
         id: q.id || `q_${Date.now()}_${idx + 1}`,
         question_text: q.question_text || "",
         question_text_hi: q.question_text_hi || undefined,
+        image_url: q.image_url || null,
         option_a: q.option_a || "",
         option_b: q.option_b || "",
         option_c: q.option_c || "",
         option_d: q.option_d || "",
+        option_a_image_url: q.option_a_image_url || null,
+        option_b_image_url: q.option_b_image_url || null,
+        option_c_image_url: q.option_c_image_url || null,
+        option_d_image_url: q.option_d_image_url || null,
         correct_answer: (String(q.correct_answer || "A").trim().toUpperCase()[0] as any) || "A",
         explanation: q.explanation || undefined,
+        source: q.source || undefined,
+        source_type: q.source_type || undefined,
+        section_key: q.section_key || undefined,
+        section_name: q.section_name || undefined,
       }));
     } else if (rawJson) {
       // 2. If raw JSON string is provided
@@ -181,12 +190,22 @@ export async function POST(req: NextRequest) {
           finalQuestions = parsedJson.map((q, idx) => ({
             id: q.id || `q_${Date.now()}_${idx + 1}`,
             question_text: q.question_text || "",
+            question_text_hi: q.question_text_hi || undefined,
+            image_url: q.image_url || null,
             option_a: q.option_a || "",
             option_b: q.option_b || "",
             option_c: q.option_c || "",
             option_d: q.option_d || "",
+            option_a_image_url: q.option_a_image_url || null,
+            option_b_image_url: q.option_b_image_url || null,
+            option_c_image_url: q.option_c_image_url || null,
+            option_d_image_url: q.option_d_image_url || null,
             correct_answer: (String(q.correct_answer || "A").trim().toUpperCase()[0] as any) || "A",
             explanation: q.explanation || undefined,
+            source: q.source || undefined,
+            source_type: q.source_type || undefined,
+            section_key: q.section_key || undefined,
+            section_name: q.section_name || undefined,
           }));
         }
       } catch (e: any) {

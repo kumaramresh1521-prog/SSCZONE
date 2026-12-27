@@ -39,11 +39,16 @@ export function getQuestionFingerprint(q: {
   question_text?: string | null;
   option_a?: string | null;
   option_b?: string | null;
+  image_url?: string | null;
+  option_a_image_url?: string | null;
 }): string {
   const cleanQ = cleanQuestionStem(q.question_text);
   const cleanA = cleanOptionText(q.option_a);
   const cleanB = cleanOptionText(q.option_b);
+  const imgTag = (q.image_url || q.option_a_image_url || "").trim().toLowerCase();
 
-  // Composite fingerprint: Question stem (first 140 chars) + Option A (first 30 chars) + Option B (first 20 chars)
-  return `${cleanQ.slice(0, 140)}|optA:${cleanA.slice(0, 30)}|optB:${cleanB.slice(0, 20)}`;
+  // Composite fingerprint: Question stem (first 140 chars) + Option A (first 30 chars) + Option B (first 20 chars) + optional image URL
+  // Including image URL prevents distinct visual/paper-folding questions sharing generic directions from colliding.
+  const base = `${cleanQ.slice(0, 140)}|optA:${cleanA.slice(0, 30)}|optB:${cleanB.slice(0, 20)}`;
+  return imgTag ? `${base}|img:${imgTag}` : base;
 }

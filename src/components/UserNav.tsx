@@ -28,40 +28,19 @@ import { syncUserBookmarksWithSupabase } from "@/lib/user-attempts-store";
 let memoryNavCache: MenuItemConfig[] | null = null;
 let memoryExamsCache: any[] | null = null;
 
-export default function UserNav() {
+export default function UserNav({ initialNavItems }: { initialNavItems?: MenuItemConfig[] } = {}) {
   const [user, setUser] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
-  // Dynamic Navigation Configuration
-  const [navItems, setNavItems] = useState<MenuItemConfig[]>(memoryNavCache || DEFAULT_NAVIGATION_CONFIG.items);
+  // Dynamic Navigation Configuration (hydrated from Server Layout — 0ms client wait!)
+  const [navItems, setNavItems] = useState<MenuItemConfig[]>(
+    memoryNavCache || (initialNavItems && initialNavItems.length > 0 ? initialNavItems : DEFAULT_NAVIGATION_CONFIG.items)
+  );
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
   const [mobileOpenDropdowns, setMobileOpenDropdowns] = useState<Record<string, boolean>>({});
 
   const [mounted, setMounted] = useState(false);
-  const [tickers, setTickers] = useState<any[]>([
-    {
-      id: 1,
-      title: "SSC CGL Tier 2 Exam Date Announced: 28 Days Remaining!",
-      badge: "⏳ COUNTDOWN",
-      link: "/exams/ssc-cgl",
-      is_active: true,
-    },
-    {
-      id: 2,
-      title: "SSC CHSL Tier 1 Answer Key & Response Sheet Updates",
-      badge: "🔴 LIVE",
-      link: "/papers",
-      is_active: true,
-    },
-    {
-      id: 3,
-      title: "SSC CPO 2026 Notification Out — 4,000+ Vacancies Announced",
-      badge: "🟢 NEW",
-      link: "/exams/ssc-cpo",
-      is_active: true,
-    },
-  ]);
   
   const [sscSubExams, setSscSubExams] = useState<any[]>(memoryExamsCache || []);
 
@@ -84,8 +63,10 @@ export default function UserNav() {
       } catch {}
     };
 
-    // Initial load
-    if (!memoryNavCache) {
+    // Seed module cache from SSR props so subsequent client navigations never refetch
+    if (!memoryNavCache && initialNavItems && initialNavItems.length > 0) {
+      memoryNavCache = initialNavItems;
+    } else if (!memoryNavCache) {
       loadDynamicNav();
     }
 
@@ -100,15 +81,6 @@ export default function UserNav() {
         handleNavChanged();
       }
     });
-
-    // Read cached tickers
-    const saved = localStorage.getItem("ssczone_live_tickers");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) setTickers(parsed);
-      } catch (e) {}
-    }
 
     // User auth & exams fetch
     (async () => {
@@ -325,6 +297,7 @@ export default function UserNav() {
                 key={menu.id}
                 href={menu.href || "#"}
                 target={menu.target || "_self"}
+                rel={menu.target === "_blank" ? "noopener noreferrer" : undefined}
                 className={`flex items-center gap-1 2xl:gap-1.5 rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] xl:text-xs 2xl:text-sm font-bold whitespace-nowrap transition-all relative cursor-pointer ${
                   isLinkActive
                     ? isPapersTab

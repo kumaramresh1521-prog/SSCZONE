@@ -6,10 +6,12 @@ import BrandLogo from "@/components/BrandLogo";
 import { DEFAULT_FOOTER_CONFIG, FooterConfig } from "@/lib/footer-types";
 import { Send, Youtube, MessageCircle, Twitter, Instagram, Mail } from "lucide-react";
 
-export default function Footer() {
-  const [config, setConfig] = useState<FooterConfig>(DEFAULT_FOOTER_CONFIG);
+export default function Footer({ initialConfig }: { initialConfig?: FooterConfig } = {}) {
+  const [config, setConfig] = useState<FooterConfig>(initialConfig || DEFAULT_FOOTER_CONFIG);
 
   useEffect(() => {
+    // Skip redundant client fetch when RootLayout already injected the live server config
+    if (initialConfig) return;
     fetch("/api/footer")
       .then((res) => res.json())
       .then((data) => {
@@ -18,7 +20,7 @@ export default function Footer() {
         }
       })
       .catch((err) => console.warn("Using default footer configuration:", err));
-  }, []);
+  }, [initialConfig]);
 
   const getSocialIcon = (platform: string) => {
     switch (platform) {

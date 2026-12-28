@@ -48,24 +48,32 @@ export function EnglishBentoGrid({ totalQuestions, topicCount, blogCount, onJump
 
       <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
         {/* Large Card 1 */}
-        <button
-          type="button"
-          onClick={() => onJump("today-words")}
-          className="md:col-span-3 text-left rounded-3xl bg-gradient-to-br from-[#3B28A8] to-[#5B4CE6] text-white p-6 shadow-lg hover:shadow-xl transition-all flex flex-col justify-between gap-5 cursor-pointer group"
-        >
+        <div className="md:col-span-3 text-left rounded-3xl bg-gradient-to-br from-[#3B28A8] to-[#5B4CE6] text-white p-6 shadow-lg hover:shadow-xl transition-all flex flex-col justify-between gap-5 group">
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[10px] font-black uppercase">
-              <Sparkles className="w-3 h-3 text-amber-300" /> Illustrated Flashcards
+              <Sparkles className="w-3 h-3 text-amber-300" /> Illustrated Flashcards &amp; Quiz
             </span>
             <h3 className="text-xl sm:text-2xl font-black">Daily Vocabulary with Hindi Meaning</h3>
             <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed max-w-md">
-              Custom illustrations, Devanagari pronunciation, audio Listen (1x / 0.6x), Hinglish memory tricks, and 3 bilingual sentences per word.
+              Illustrated word cards, Idioms, One-Word Substitution, Synonyms/Antonyms, 3D flashcards, audio Listen (1x / 0.6x), and saved revision.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-300">
-            Open Today&apos;s Words <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </span>
-        </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/vocab"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-colors"
+            >
+              Open Daily Vocab Hub <ArrowRight className="w-4 h-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => onJump("today-words")}
+              className="inline-flex items-center gap-1 text-xs font-black text-indigo-100 hover:text-white underline-offset-2 hover:underline cursor-pointer"
+            >
+              Today&apos;s Words ↓
+            </button>
+          </div>
+        </div>
 
         {/* Large Card 2 */}
         <button
@@ -239,7 +247,7 @@ export function FreeWordListsGrid({
 }) {
   const tiles = [
     { title: "English–Hindi Dictionary", count: `${vocabCount} A–Z word pages`, icon: BookOpen, color: "bg-indigo-50 text-indigo-700", href: "/english/dictionary" },
-    { title: "Daily Vocab Archive", count: "6 day batches + audio", icon: Sparkles, color: "bg-amber-50 text-amber-700", action: () => onOpenList("idioms", "today-words") },
+    { title: "Daily Vocabulary Hub", count: "Words, Idioms, Flashcards & Quiz", icon: Sparkles, color: "bg-amber-50 text-amber-700", href: "/vocab" },
     { title: "Idioms & Phrases", count: `${idiomCount} curated · 762 PYQs`, icon: Layers, color: "bg-emerald-50 text-emerald-700", action: () => onOpenList("idioms", "reference-lists") },
     { title: "One Word Substitution", count: `${owsCount} roots · 680 PYQs`, icon: Award, color: "bg-purple-50 text-purple-700", action: () => onOpenList("ows", "reference-lists") },
     { title: "Phrasal Verbs", count: `${phrasalCount} core verb families`, icon: Languages, color: "bg-blue-50 text-blue-700", action: () => onOpenList("phrasal", "reference-lists") },

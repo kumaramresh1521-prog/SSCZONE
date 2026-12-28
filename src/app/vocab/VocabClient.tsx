@@ -143,12 +143,24 @@ function buildQuiz(pool: VocabItem[]) {
 }
 
 export default function VocabClient({
-  items,
+  items: initialItems,
   config,
+  rotationMeta,
 }: {
   items: VocabItem[];
   config?: VocabConfig;
+  rotationMeta?: {
+    dateKey: string;
+    isRotated: boolean;
+    totalMaster: number;
+    countsByType: Record<VocabType, number>;
+  };
 }) {
+  const [items, setItems] = useState<VocabItem[]>(initialItems);
+  const [fullLoaded, setFullLoaded] = useState(
+    !rotationMeta || initialItems.length >= rotationMeta.totalMaster
+  );
+  const [loadingFull, setLoadingFull] = useState(false);
   const [embed, setEmbed] = useState(false);
   const [view, setView] = useState<ViewMode>("hub");
   const [listFilter, setListFilter] = useState<{ kind: "type" | "custom" | "saved" | "review"; value: string; title: string }>({
@@ -191,6 +203,28 @@ export default function VocabClient({
       }
     } catch {}
   }, []);
+
+  const loadFullMasterList = async () => {
+    if (fullLoaded || loadingFull) return;
+    setLoadingFull(true);
+    try {
+      const res = await fetch("/api/vocab?mode=full");
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.items)) {
+        setItems(data.items);
+        setFullLoaded(true);
+      }
+    } catch {} finally {
+      setLoadingFull(false);
+    }
+  };
+
+  // Auto-expand to full master list when user searches so nothing is hidden behind today's batch
+  useEffect(() => {
+    if (query.trim().length >= 2 && !fullLoaded && !loadingFull) {
+      void loadFullMasterList();
+    }
+  }, [query, fullLoaded, loadingFull]);
 
   const toggleSave = (id: string) => {
     setSaved((prev) => {
@@ -470,6 +504,11 @@ export default function VocabClient({
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
                   {config?.subtitle || "Bilingual words, idioms, one-word substitutions & flashcards"}
+                  {rotationMeta?.isRotated && !fullLoaded && (
+                    <span className="ml-2 inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                      Daily Fresh Set · {rotationMeta.dateKey}
+                    </span>
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -746,9 +785,25 @@ export default function VocabClient({
                   : "No entries available yet."}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {listItems.map((it, idx) => renderWordCard(it, idx))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {listItems.map((it, idx) => renderWordCard(it, idx))}
+                </div>
+                {!fullLoaded && rotationMeta && listFilter.kind === "type" && (rotationMeta.countsByType[listFilter.value as VocabType] || 0) > listItems.length && (
+                  <div className="pt-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => void loadFullMasterList()}
+                      disabled={loadingFull}
+                      className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-2.5 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 cursor-pointer"
+                    >
+                      {loadingFull
+                        ? "Loading full library..."
+                        : `Load Full List (${rotationMeta.countsByType[listFilter.value as VocabType]} total)`}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}

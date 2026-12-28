@@ -320,60 +320,58 @@ export default function CurrentAffairsClient({
             </div>
           )}
 
-          {/* Calendar Strip + Month Popover */}
+          {/* Compact Horizontal Date Bar + On-Demand Month Calendar */}
           {initialConfig.showCalendar && tab !== "saved" && tab !== "news" && (
-            <div className="mb-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="mb-2 flex items-center justify-between">
-                <button
-                  onClick={() => setSelectedDate("")}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold ${
-                    selectedDate === ""
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                  }`}
-                >
-                  All Dates ({cleanCards.length})
-                </button>
+            <div className="mb-3 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center gap-2">
+                <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <button
+                    onClick={() => setSelectedDate("")}
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold border whitespace-nowrap cursor-pointer ${
+                      selectedDate === ""
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    All
+                  </button>
+                  {weekDays.slice().reverse().map((iso) => {
+                    const cnt = initialCountsByDate[iso] || 0;
+                    const active = selectedDate === iso;
+                    const label = iso === today ? "Today" : formatShortDate(iso);
+                    return (
+                      <button
+                        key={iso}
+                        onClick={() => setSelectedDate(active ? "" : iso)}
+                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer ${
+                          active
+                            ? "border-blue-600 bg-blue-600 text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        }`}
+                      >
+                        <span>{label}</span>
+                        {cnt > 0 && (
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              active ? "bg-amber-300" : "bg-emerald-500"
+                            }`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   onClick={() => setShowMonth((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-extrabold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                  className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-extrabold cursor-pointer ${
+                    showMonth
+                      ? "border-blue-600 bg-blue-600 text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  }`}
                 >
                   <CalendarDays className="h-3.5 w-3.5" />
-                  {showMonth ? "Hide Month" : selectedDate ? formatShortDate(selectedDate) : "Month Calendar"}
+                  <span className="hidden sm:inline">{showMonth ? "Hide" : "Month"}</span>
                 </button>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1.5">
-                {weekDays.map((iso) => {
-                  const cnt = initialCountsByDate[iso] || 0;
-                  const active = selectedDate === iso;
-                  const dt = new Date(`${iso}T12:00:00Z`);
-                  return (
-                    <button
-                      key={iso}
-                      onClick={() => setSelectedDate(active ? "" : iso)}
-                      className={`flex flex-col items-center rounded-xl border py-2 text-center transition ${
-                        active
-                          ? "border-blue-600 bg-blue-600 text-white shadow"
-                          : "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      }`}
-                    >
-                      <span className="text-[10px] font-bold opacity-80">
-                        {dt.toLocaleDateString("en-IN", { weekday: "short" }).slice(0, 3)}
-                      </span>
-                      <span className="text-sm font-black">{iso.slice(8, 10)}</span>
-                      <span
-                        className={`mt-0.5 h-1.5 w-1.5 rounded-full ${
-                          cnt > 0
-                            ? active
-                              ? "bg-amber-300"
-                              : "bg-emerald-500"
-                            : "bg-transparent"
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
               </div>
 
               {showMonth && (

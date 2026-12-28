@@ -14,43 +14,47 @@ export default function AnnouncementModal() {
   useEffect(() => {
     let isMounted = true;
     let timer: NodeJS.Timeout | null = null;
+    // Defer non-critical popup fetch so initial page paint & hero interactions stay uncontested
+    const kickOffTimer = setTimeout(() => {
+      if (!isMounted) return;
+      fetch("/api/announcement")
+        .then((res) => res.json())
+        .then((data) => {
+          if (!isMounted || !data.success || !data.config) return;
+          const cfg: AnnouncementConfig = data.config;
+          if (!cfg.enabled) return;
 
-    fetch("/api/announcement")
-      .then((res) => res.json())
-      .then((data) => {
-        if (!isMounted || !data.success || !data.config) return;
-        const cfg: AnnouncementConfig = data.config;
-        if (!cfg.enabled) return;
-
-        // Check if user already dismissed this specific version persistently (localStorage)
-        const storageKey = `ssczone_announcement_seen_${cfg.version || "default"}`;
-        let alreadySeen = false;
-        if (typeof window !== "undefined") {
-          try {
-            alreadySeen = Boolean(
-              localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey)
-            );
-          } catch {
-            alreadySeen = false;
-          }
-        }
-
-        if (!alreadySeen) {
-          setConfig(cfg);
-          const delayMs = Math.max(500, (cfg.showDelaySec || 1.5) * 1000);
-          timer = setTimeout(() => {
-            if (isMounted) {
-              setIsOpen(true);
+          // Check if user already dismissed this specific version persistently (localStorage)
+          const storageKey = `ssczone_announcement_seen_${cfg.version || "default"}`;
+          let alreadySeen = false;
+          if (typeof window !== "undefined") {
+            try {
+              alreadySeen = Boolean(
+                localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey)
+              );
+            } catch {
+              alreadySeen = false;
             }
-          }, delayMs);
-        }
-      })
-      .catch(() => {
-        // Silently catch fetch failure
-      });
+          }
+
+          if (!alreadySeen) {
+            setConfig(cfg);
+            const delayMs = Math.max(300, (cfg.showDelaySec || 1.5) * 1000 - 1200);
+            timer = setTimeout(() => {
+              if (isMounted) {
+                setIsOpen(true);
+              }
+            }, delayMs);
+          }
+        })
+        .catch(() => {
+          // Silently catch fetch failure
+        });
+    }, 1200);
 
     return () => {
       isMounted = false;
+      clearTimeout(kickOffTimer);
       if (timer) clearTimeout(timer);
     };
   }, []);

@@ -56,6 +56,18 @@ export interface VocabPracticeSectionConfig {
   ctaLabel: string;
 }
 
+export type VocabRotationMode = "daily_random" | "newest" | "full";
+
+export interface VocabRotationConfig {
+  mode: VocabRotationMode;
+  dailyLimits: {
+    word: number; // 0 = show all
+    idiom: number;
+    ows: number;
+    syn_ant: number;
+  };
+}
+
 export interface VocabItem {
   id: string;
   date?: string; // YYYY-MM-DD (IST)
@@ -98,6 +110,7 @@ export interface VocabConfig {
   exploreTabs: VocabExploreTab[];
   flashcards: VocabFlashcardConfig;
   practiceSection: VocabPracticeSectionConfig;
+  rotation: VocabRotationConfig;
   updatedAt?: string;
 }
 
@@ -182,6 +195,16 @@ export const DEFAULT_PRACTICE_SECTION: VocabPracticeSectionConfig = {
   ctaLabel: "Open Topic Bank",
 };
 
+export const DEFAULT_VOCAB_ROTATION: VocabRotationConfig = {
+  mode: "daily_random",
+  dailyLimits: {
+    word: 10,
+    idiom: 15,
+    ows: 15,
+    syn_ant: 15,
+  },
+};
+
 export const DEFAULT_VOCAB_CONFIG: VocabConfig = {
   enabled: true,
   renderMode: "native",
@@ -200,6 +223,7 @@ export const DEFAULT_VOCAB_CONFIG: VocabConfig = {
   exploreTabs: DEFAULT_EXPLORE_TABS,
   flashcards: DEFAULT_FLASHCARD_CONFIG,
   practiceSection: DEFAULT_PRACTICE_SECTION,
+  rotation: DEFAULT_VOCAB_ROTATION,
 };
 
 function istDayOffset(offset: number): string {
@@ -349,6 +373,141 @@ export async function getVocabConfigAsync(): Promise<VocabConfig> {
         ? saved.practiceSection
         : {}),
     },
+    rotation: {
+      mode:
+        saved.rotation?.mode === "newest" || saved.rotation?.mode === "full"
+          ? saved.rotation.mode
+          : "daily_random",
+      dailyLimits: {
+        word: Math.min(200, Math.max(0, Number(saved.rotation?.dailyLimits?.word ?? DEFAULT_VOCAB_ROTATION.dailyLimits.word))),
+        idiom: Math.min(200, Math.max(0, Number(saved.rotation?.dailyLimits?.idiom ?? DEFAULT_VOCAB_ROTATION.dailyLimits.idiom))),
+        ows: Math.min(200, Math.max(0, Number(saved.rotation?.dailyLimits?.ows ?? DEFAULT_VOCAB_ROTATION.dailyLimits.ows))),
+        syn_ant: Math.min(200, Math.max(0, Number(saved.rotation?.dailyLimits?.syn_ant ?? DEFAULT_VOCAB_ROTATION.dailyLimits.syn_ant))),
+      },
+    },
+  };
+}
+
+export function getIstDateKey(now = Date.now()): string {
+  return new Date(now + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function hashSeed(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function seededShuffle<T>(arr: T[], seedStr: string): T[] {
+  const out = [...arr];
+  const rand = mulberry32(hashSeed(seedStr));
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+export function selectDailyRotatedItems(
+  allItems: VocabItem[],
+  config: VocabConfig,
+  opts?: {
+    dateKey?: string;
+    typeFilter?: string;
+    q?: string;
+    mode?: "auto" | "full";
+    offset?: number;
+    limit?: number;
+  }
+): {
+  items: VocabItem[];
+  totalMaster: number;
+  matchedTotal: number;
+  countsByType: Record<VocabType, number>;
+  isRotated: boolean;
+  dateKey: string;
+} {
+  const dateKey = opts?.dateKey || getIstDateKey();
+  const activeAll = allItems.filter((x) => x && x.active !== false);
+  const countsByType: Record<VocabType, number> = { word: 0, idiom: 0, ows: 0, syn_ant: 0 };
+  for (const it of activeAll) {
+    if (it.type in countsByType) countsByType[it.type]++;
+  }
+
+  const typeFilter = (opts?.typeFilter || "").trim().toLowerCase();
+  const q = (opts?.q || "").trim().toLowerCase();
+  const effectiveMode: VocabRotationMode =
+    opts?.mode === "full" || q ? "full" : config.rotation?.mode || "daily_random";
+
+  let working = activeAll;
+  if (typeFilter && typeFilter !== "all") {
+    working = working.filter((x) => x.type === typeFilter);
+  }
+  if (q) {
+    working = working.filter((it) => {
+      const hay = `${it.term} ${it.pronunciation_hi || ""} ${it.meaning_en} ${it.meaning_hi} ${(it.synonyms || []).join(" ")} ${(it.antonyms || []).join(" ")} ${it.extra || ""} ${it.trick || ""} ${it.category || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  let selected: VocabItem[] = [];
+  let isRotated = false;
+
+  if (effectiveMode === "full") {
+    const pinned = working.filter((x) => x.is_pinned);
+    const rest = working.filter((x) => !x.is_pinned);
+    selected = [...pinned, ...rest];
+  } else {
+    const limits = config.rotation?.dailyLimits || DEFAULT_VOCAB_ROTATION.dailyLimits;
+    const types: VocabType[] =
+      typeFilter && typeFilter !== "all"
+        ? [typeFilter as VocabType]
+        : ["word", "idiom", "ows", "syn_ant"];
+
+    for (const t of types) {
+      const bucket = working.filter((x) => x.type === t);
+      const pinned = bucket.filter((x) => x.is_pinned);
+      const rest = bucket.filter((x) => !x.is_pinned);
+      const orderedRest =
+        effectiveMode === "daily_random"
+          ? seededShuffle(rest, `${dateKey}_${t}`)
+          : rest.sort((a, b) => (b.date || b.updated_at || "").localeCompare(a.date || a.updated_at || ""));
+      const lim = Math.max(0, Number(limits[t] ?? 0));
+      const merged = [...pinned, ...orderedRest];
+      selected.push(...(lim > 0 ? merged.slice(0, lim) : merged));
+      if (effectiveMode === "daily_random" && orderedRest.length > 1) {
+        isRotated = true;
+      }
+    }
+  }
+
+  const matchedTotal = selected.length;
+  const offset = Math.max(0, Number(opts?.offset || 0));
+  const limit = Number(opts?.limit || 0);
+  if (offset > 0 || limit > 0) {
+    selected = limit > 0 ? selected.slice(offset, offset + limit) : selected.slice(offset);
+  }
+
+  return {
+    items: selected,
+    totalMaster: activeAll.length,
+    matchedTotal,
+    countsByType,
+    isRotated,
+    dateKey,
   };
 }
 

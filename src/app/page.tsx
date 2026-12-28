@@ -421,11 +421,12 @@ export default async function Home() {
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold pt-1">
               <span className="text-slate-300">Quick Jump:</span>
               {[
+                { label: "Current Affairs", href: "/current-affairs" },
+                { label: "Daily Vocab", href: "/vocab" },
                 { label: "English", href: "/english" },
+                { label: "Daily Quiz", href: "/daily-quiz" },
                 { label: "Photo Resizer", href: "/toolkit/resizer" },
                 { label: "Typing Test", href: "/typing" },
-                { label: "Daily Quiz", href: "/daily-quiz" },
-                { label: "Syllabus", href: "/syllabus" },
               ].map((q) => (
                 <Link
                   key={q.href}
@@ -456,20 +457,28 @@ export default async function Home() {
               <div className="space-y-2.5">
                 {[
                   {
+                    title: "Daily Current Affairs & Quiz",
+                    sub: "Bilingual news, Static GK & practice quiz",
+                    href: "/current-affairs",
+                    icon: Newspaper,
+                    cls: "bg-blue-50 text-blue-700",
+                    tag: "DAILY",
+                  },
+                  {
+                    title: "Daily Vocabulary & English",
+                    sub: "Illustrated words, Hindi, Flashcards & RC",
+                    href: "/vocab",
+                    icon: Languages,
+                    cls: "bg-indigo-50 text-indigo-700",
+                    tag: "NEW",
+                  },
+                  {
                     title: "SSC CGL 2026 Shift Papers",
                     sub: `${totalPapers} papers · Timed CBT mode`,
                     href: "/papers?exam=cgl",
                     icon: FileSpreadsheet,
-                    cls: "bg-blue-50 text-blue-700",
+                    cls: "bg-emerald-50 text-emerald-700",
                     tag: "PYQ",
-                  },
-                  {
-                    title: "SSCZone English",
-                    sub: "Illustrated vocab, Hindi & Editorial RC",
-                    href: "/english",
-                    icon: Languages,
-                    cls: "bg-indigo-50 text-indigo-700",
-                    tag: "NEW",
                   },
                   {
                     title: "All-Exam Photo & Sig Resizer",
@@ -485,7 +494,7 @@ export default async function Home() {
                     href: "/daily-quiz",
                     icon: Keyboard,
                     cls: "bg-amber-50 text-amber-800",
-                    tag: "DAILY",
+                    tag: "FREE",
                   },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -809,6 +818,12 @@ export default async function Home() {
               >
                 <span>{homeConfig.ctaBanner?.buttonText || "Start Free Practice"}</span>
                 <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/current-affairs"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 px-5 py-3 text-xs sm:text-sm font-black text-white transition-colors"
+              >
+                <span>Current Affairs</span>
               </Link>
               <Link
                 href="/english"

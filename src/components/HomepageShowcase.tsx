@@ -12,6 +12,7 @@ import {
   Keyboard,
   Languages,
   Layers,
+  Newspaper,
   Sparkles,
   Target,
   Trophy,
@@ -145,6 +146,68 @@ export function PlatformBentoSection({
           <span>All Tools</span>
           <ArrowRight className="w-4 h-4" />
         </Link>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded-2xl bg-gradient-to-br from-[#0B1224] via-[#13254B] to-[#1D4ED8] text-white p-5 sm:p-6 shadow-md flex flex-col justify-between gap-4">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">
+                <Newspaper className="w-3 h-3" /> Daily Updated
+              </span>
+              <span className="text-[11px] font-bold text-blue-100">SSC · Railways · State</span>
+            </div>
+            <h3 className="text-lg sm:text-xl font-black tracking-tight">Daily Current Affairs &amp; Quiz</h3>
+            <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
+              Exam-focused bilingual news summaries, Static GK facts, source story links &amp; daily practice quizzes with explanations.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/15">
+            <Link
+              href="/current-affairs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-colors"
+            >
+              <span>Read Daily Feed</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/current-affairs?tab=quiz"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition-colors"
+            >
+              <span>Attempt CA Quiz</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-gradient-to-br from-[#2E1A72] via-[#3B28A8] to-[#5B4CE6] text-white p-5 sm:p-6 shadow-md flex flex-col justify-between gap-4">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-amber-300 text-[10px] font-black uppercase tracking-wider">
+                <Sparkles className="w-3 h-3" /> New Workspace
+              </span>
+              <span className="text-[11px] font-bold text-indigo-100">Web &amp; Android App</span>
+            </div>
+            <h3 className="text-lg sm:text-xl font-black tracking-tight">Daily Vocabulary &amp; Flashcards</h3>
+            <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed">
+              Illustrated words, Idioms, One-Word Substitution, Synonyms/Antonyms, interactive 3D flashcards, quiz &amp; saved revision list.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/15">
+            <Link
+              href="/vocab"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-indigo-950 hover:bg-indigo-50 text-xs font-black transition-colors"
+            >
+              <span>Open Daily Vocab</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/english"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition-colors"
+            >
+              <span>English Studio</span>
+            </Link>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -397,6 +460,12 @@ export function DualSpotlightSection() {
             >
               <span>Open English</span>
               <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/vocab"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-indigo-950 hover:bg-indigo-50 text-xs font-black transition-colors"
+            >
+              <span>Daily Vocab</span>
             </Link>
             <Link
               href="/english/dictionary"

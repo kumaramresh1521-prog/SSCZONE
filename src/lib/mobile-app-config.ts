@@ -201,6 +201,9 @@ export interface AdMobRemoteConfig {
   sessionInterstitialMinutes?: number;
   pdfExitInterstitialEnabled?: boolean;
   pdfExitCountThreshold?: number;
+  pdfOpenInterstitialEnabled?: boolean;
+  pdfOpenCountThreshold?: number;
+  pdfInterstitialCooldownSeconds?: number;
 }
 
 export interface AdsControlConfig {
@@ -654,7 +657,10 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       sessionInterstitialEnabled: true,
       sessionInterstitialMinutes: 10,
       pdfExitInterstitialEnabled: true,
-      pdfExitCountThreshold: 3,
+      pdfExitCountThreshold: 1,
+      pdfOpenInterstitialEnabled: true,
+      pdfOpenCountThreshold: 5,
+      pdfInterstitialCooldownSeconds: 60,
     },
   },
   packagesControl: {

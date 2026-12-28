@@ -157,7 +157,7 @@ export default function DailyQuizClient() {
   const [selectedSubject, setSelectedSubject] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [dateFilter, setDateFilter] = useState<string>("all");
-  const [calendarExpanded, setCalendarExpanded] = useState<boolean>(true);
+  const [calendarExpanded, setCalendarExpanded] = useState<boolean>(false);
   const todayIso = useMemo(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
@@ -1486,73 +1486,96 @@ export default function DailyQuizClient() {
         {/* TOP AD BANNER */}
         <AdBanner slot="daily-quiz-browse-top" className="mb-6" />
 
-        {/* INTERACTIVE QUIZ CALENDAR */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-4 sm:p-6 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2.5">
+        {/* COMPACT HORIZONTAL DATE BAR (Month calendar opens only on demand) */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs px-3 py-2.5 mb-5">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button
                 type="button"
-                onClick={() => shiftMonth(-1)}
-                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 cursor-pointer transition-colors"
-                aria-label="Previous Month"
+                onClick={() => setDateFilter("all")}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold border transition-colors cursor-pointer whitespace-nowrap ${
+                  dateFilter === "all"
+                    ? "bg-indigo-600 border-indigo-600 text-white"
+                    : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                }`}
               >
-                <ChevronLeft className="w-4 h-4" />
+                All
               </button>
-              <div>
-                <h2 className="text-sm sm:text-base font-black text-slate-900">
-                  {MONTH_NAMES[calMonth]} {calYear}
-                </h2>
-                <p className="text-[11px] font-semibold text-slate-500">
-                  {monthQuizCount} {monthQuizCount === 1 ? "quiz" : "quizzes"} published this month
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => shiftMonth(1)}
-                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 cursor-pointer transition-colors"
-                aria-label="Next Month"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              {weekStripDays.slice().reverse().map((d) => {
+                const dayQs = quizzesByDate[d.iso] || [];
+                const isToday = d.iso === todayIso;
+                const isSelected = dateFilter === d.iso;
+                const shortLabel = isToday
+                  ? "Today"
+                  : `${d.dayNum} ${MONTH_NAMES[Number(d.iso.slice(5, 7)) - 1].slice(0, 3)}`;
+                return (
+                  <button
+                    key={d.iso}
+                    type="button"
+                    onClick={() => setDateFilter(isSelected ? "all" : d.iso)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                      isSelected
+                        ? "bg-indigo-600 border-indigo-600 text-white"
+                        : isToday
+                        ? "bg-indigo-50 border-indigo-300 text-indigo-800 hover:bg-indigo-100"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    <span>{shortLabel}</span>
+                    {dayQs.length > 0 && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isSelected ? "bg-amber-300" : getDotColor(dayQs[0].subject_key)
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {todayQuizCount > 0 && dateFilter !== todayIso && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const now = new Date();
-                    setCalYear(now.getFullYear());
-                    setCalMonth(now.getMonth());
-                    setDateFilter(todayIso);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-extrabold cursor-pointer transition-colors"
-                >
-                  Today ({todayQuizCount})
-                </button>
-              )}
-              {dateFilter !== "all" && (
-                <button
-                  type="button"
-                  onClick={() => setDateFilter("all")}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
-                >
-                  Show All Dates
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setCalendarExpanded((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold cursor-pointer transition-colors"
-              >
-                <Grid3X3 className="w-3.5 h-3.5" />
-                <span>{calendarExpanded ? "Week View" : "Month View"}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setCalendarExpanded((v) => !v)}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-extrabold cursor-pointer transition-colors ${
+                calendarExpanded
+                  ? "bg-indigo-600 border-indigo-600 text-white"
+                  : "bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100"
+              }`}
+              title="Toggle month calendar"
+            >
+              <Grid3X3 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{calendarExpanded ? "Hide" : "Month"}</span>
+            </button>
           </div>
 
-          {calendarExpanded ? (
-            <>
+          {calendarExpanded && (
+            <div className="mt-3 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(-1)}
+                  className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 cursor-pointer"
+                  aria-label="Previous Month"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="text-center">
+                  <h2 className="text-sm font-black text-slate-900">
+                    {MONTH_NAMES[calMonth]} {calYear}
+                  </h2>
+                  <p className="text-[10px] font-semibold text-slate-500">
+                    {monthQuizCount} {monthQuizCount === 1 ? "quiz" : "quizzes"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(1)}
+                  className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 cursor-pointer"
+                  aria-label="Next Month"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
               <div className="grid grid-cols-7 gap-1 mb-1.5 text-center text-[11px] font-bold text-slate-400 uppercase">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
                   <div key={d} className="py-1">
@@ -1562,7 +1585,7 @@ export default function DailyQuizClient() {
               </div>
               <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {monthCells.map((cell, idx) => {
-                  if (!cell) return <div key={`blank-${idx}`} className="h-11 sm:h-12" />;
+                  if (!cell) return <div key={`blank-${idx}`} className="h-10 sm:h-11" />;
                   const dayQs = quizzesByDate[cell.iso] || [];
                   const hasQuiz = dayQs.length > 0;
                   const allDone = hasQuiz && dayQs.every((q) => Boolean(localDoneMap[q.id]));
@@ -1573,21 +1596,22 @@ export default function DailyQuizClient() {
                     <button
                       key={cell.iso}
                       type="button"
-                      onClick={() => setDateFilter(isSelected ? "all" : cell.iso)}
-                      className={`h-11 sm:h-12 rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer border ${
+                      onClick={() => {
+                        setDateFilter(isSelected ? "all" : cell.iso);
+                        setCalendarExpanded(false);
+                      }}
+                      className={`h-10 sm:h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer border ${
                         isSelected
-                          ? "bg-indigo-600 border-indigo-600 text-white shadow-sm scale-[1.02]"
+                          ? "bg-indigo-600 border-indigo-600 text-white shadow-sm"
                           : hasQuiz
-                          ? isToday
-                            ? "bg-indigo-50 border-indigo-500 text-indigo-950 font-black hover:bg-indigo-100"
-                            : "bg-indigo-50/60 border-indigo-200/80 text-slate-900 font-bold hover:bg-indigo-100/70"
+                          ? "bg-indigo-50/70 border-indigo-200/80 text-slate-900 font-bold hover:bg-indigo-100/70"
                           : isToday
                           ? "bg-white border-indigo-400 text-indigo-700 font-bold"
                           : "bg-slate-50/50 border-transparent text-slate-400 hover:bg-slate-100"
                       }`}
                     >
-                      <span className="text-xs sm:text-sm leading-none">{cell.dayNum}</span>
-                      <div className="flex items-center justify-center gap-1 h-1.5">
+                      <span className="text-xs leading-none">{cell.dayNum}</span>
+                      <div className="flex items-center justify-center gap-0.5 h-1.5">
                         {hasQuiz &&
                           (allDone ? (
                             <span
@@ -1596,7 +1620,7 @@ export default function DailyQuizClient() {
                               }`}
                             />
                           ) : (
-                            dayQs.slice(0, 4).map((dq) => (
+                            dayQs.slice(0, 3).map((dq) => (
                               <span
                                 key={dq.id}
                                 className={`w-1.5 h-1.5 rounded-full ${
@@ -1610,69 +1634,25 @@ export default function DailyQuizClient() {
                   );
                 })}
               </div>
-            </>
-          ) : (
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-              {weekStripDays.map((d) => {
-                const dayQs = quizzesByDate[d.iso] || [];
-                const isToday = d.iso === todayIso;
-                const isSelected = dateFilter === d.iso;
-                return (
+              <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-violet-500" /> Reasoning</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500" /> Quant</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-pink-500" /> English</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> GA / Done</span>
+                </div>
+                {dateFilter !== "all" && (
                   <button
-                    key={d.iso}
                     type="button"
-                    onClick={() => setDateFilter(isSelected ? "all" : d.iso)}
-                    className={`rounded-2xl py-2.5 sm:py-3 px-1 flex flex-col items-center gap-1 border transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-indigo-600 border-indigo-600 text-white shadow-sm"
-                        : isToday
-                        ? "bg-indigo-50 border-indigo-400 text-indigo-900"
-                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                    }`}
+                    onClick={() => { setDateFilter("all"); setCalendarExpanded(false); }}
+                    className="text-indigo-600 font-bold hover:underline cursor-pointer"
                   >
-                    <span className={`text-[10px] font-bold uppercase ${isSelected ? "text-indigo-200" : "text-slate-400"}`}>
-                      {d.dayName}
-                    </span>
-                    <span className="text-sm sm:text-base font-black leading-none">{d.dayNum}</span>
-                    <div className="flex items-center gap-1 h-1.5 mt-0.5">
-                      {dayQs.slice(0, 3).map((dq) => (
-                        <span
-                          key={dq.id}
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isSelected ? "bg-amber-300" : getDotColor(dq.subject_key)
-                          }`}
-                        />
-                      ))}
-                    </div>
+                    Clear date
                   </button>
-                );
-              })}
+                )}
+              </div>
             </div>
           )}
-
-          {/* Legend */}
-          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-[11px] font-semibold text-slate-500">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-violet-500" /> Reasoning
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-blue-500" /> Quant
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-pink-500" /> English
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" /> GA / Done
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-500" /> Mixed
-              </span>
-            </div>
-            <span className="text-slate-400">
-              {dateFilter === "all" ? `Showing all dates (${filteredQuizzes.length})` : `Selected: ${dateFilter}`}
-            </span>
-          </div>
         </div>
 
         {/* SEARCH & SUBJECT PILLS */}

@@ -8,9 +8,11 @@ import {
   DEFAULT_EXPLORE_TABS,
   DEFAULT_FLASHCARD_CONFIG,
   DEFAULT_PRACTICE_SECTION,
+  DEFAULT_VOCAB_ROTATION,
   type VocabConfig,
   type VocabExploreTab,
   type VocabItem,
+  type VocabRotationMode,
   type VocabTabAction,
   type VocabTabIcon,
   type VocabType,
@@ -81,6 +83,86 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const toList = (val: unknown): string[] | undefined => {
+      if (Array.isArray(val)) {
+        const clean = val.map((x) => String(x || "").trim()).filter(Boolean);
+        return clean.length > 0 ? clean : undefined;
+      }
+      if (typeof val === "string" && val.trim()) {
+        const clean = val.split(",").map((x) => x.trim()).filter(Boolean);
+        return clean.length > 0 ? clean : undefined;
+      }
+      return undefined;
+    };
+    const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    // Bulk import path (500-5000+ OWS / Idioms / Syn-Ant / Words in one save!)
+    if (Array.isArray(body?.items)) {
+      const existing = await getVocabItemsAsync();
+      const seenKeys = new Set(
+        existing.map((x) => `${x.type}::${x.term.trim().toLowerCase()}`)
+      );
+      const defaultType: VocabType =
+        body?.defaultType === "word" || body?.defaultType === "ows" || body?.defaultType === "syn_ant"
+          ? body.defaultType
+          : "idiom";
+
+      const toAdd: VocabItem[] = [];
+      let skipped = 0;
+      const nowIso = new Date().toISOString();
+
+      for (let i = 0; i < body.items.length; i++) {
+        const raw = body.items[i];
+        const term = String(raw?.term || "").trim();
+        const meaningEn = String(raw?.meaning_en || "").trim();
+        if (!term || !meaningEn) {
+          skipped++;
+          continue;
+        }
+        const t: VocabType =
+          raw?.type === "word" || raw?.type === "idiom" || raw?.type === "ows" || raw?.type === "syn_ant"
+            ? raw.type
+            : defaultType;
+        const dedupeKey = `${t}::${term.toLowerCase()}`;
+        if (seenKeys.has(dedupeKey)) {
+          skipped++;
+          continue;
+        }
+        seenKeys.add(dedupeKey);
+        const rawImg = raw?.image_url ? String(raw.image_url).trim() : "";
+        toAdd.push({
+          id: `v_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw?.date || "")) ? String(raw.date) : todayIst,
+          type: t,
+          category: raw?.category ? String(raw.category).trim().slice(0, 40) : undefined,
+          pos: raw?.pos ? String(raw.pos).trim() : t === "idiom" ? "Idiom" : t === "ows" ? "OWS" : undefined,
+          term,
+          pronunciation_hi: raw?.pronunciation_hi ? String(raw.pronunciation_hi).trim() : undefined,
+          ipa: raw?.ipa ? String(raw.ipa).trim() : undefined,
+          image_url: /^https?:\/\//i.test(rawImg) ? rawImg : undefined,
+          meaning_en: meaningEn,
+          meaning_hi: String(raw?.meaning_hi || "").trim(),
+          synonyms: toList(raw?.synonyms),
+          antonyms: toList(raw?.antonyms),
+          trick: raw?.trick ? String(raw.trick).trim() : undefined,
+          example: raw?.example ? String(raw.example).trim() : undefined,
+          exam_tag: raw?.exam_tag ? String(raw.exam_tag).trim() : undefined,
+          is_pinned: Boolean(raw?.is_pinned),
+          active: raw?.active !== false,
+          updated_at: nowIso,
+        });
+      }
+
+      const nextList = [...toAdd, ...existing];
+      await saveVocabItemsAsync(nextList);
+      return NextResponse.json({
+        success: true,
+        added: toAdd.length,
+        skipped,
+        total: nextList.length,
+      });
+    }
+
     const term = String(body?.term || "").trim();
     const meaningEn = String(body?.meaning_en || "").trim();
     if (!term || !meaningEn) {
@@ -95,25 +177,12 @@ export async function POST(req: NextRequest) {
         ? body.type
         : "idiom";
 
-    const toList = (val: unknown): string[] | undefined => {
-      if (Array.isArray(val)) {
-        const clean = val.map((x) => String(x || "").trim()).filter(Boolean);
-        return clean.length > 0 ? clean : undefined;
-      }
-      if (typeof val === "string" && val.trim()) {
-        const clean = val.split(",").map((x) => x.trim()).filter(Boolean);
-        return clean.length > 0 ? clean : undefined;
-      }
-      return undefined;
-    };
-
     const items = await getVocabItemsAsync();
     const id = body?.id
       ? String(body.id)
       : `v_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const idx = items.findIndex((x) => x.id === id);
 
-    const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const rawImg = body?.image_url ? String(body.image_url).trim() : "";
     const safeImg = /^https?:\/\//i.test(rawImg) ? rawImg : undefined;
     const entry: VocabItem = {
@@ -250,6 +319,17 @@ export async function PUT(req: NextRequest) {
                   .slice(0, 28) || "Open Topic Bank",
             }
           : {}),
+      },
+      rotation: {
+        mode: (body.rotation?.mode === "newest" || body.rotation?.mode === "full" || body.rotation?.mode === "daily_random"
+          ? body.rotation.mode
+          : current.rotation?.mode || DEFAULT_VOCAB_ROTATION.mode) as VocabRotationMode,
+        dailyLimits: {
+          word: Math.min(200, Math.max(0, Number(body.rotation?.dailyLimits?.word ?? current.rotation?.dailyLimits?.word ?? 10))),
+          idiom: Math.min(200, Math.max(0, Number(body.rotation?.dailyLimits?.idiom ?? current.rotation?.dailyLimits?.idiom ?? 15))),
+          ows: Math.min(200, Math.max(0, Number(body.rotation?.dailyLimits?.ows ?? current.rotation?.dailyLimits?.ows ?? 15))),
+          syn_ant: Math.min(200, Math.max(0, Number(body.rotation?.dailyLimits?.syn_ant ?? current.rotation?.dailyLimits?.syn_ant ?? 15))),
+        },
       },
     };
     await saveVocabConfigAsync(next);

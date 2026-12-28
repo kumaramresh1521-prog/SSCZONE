@@ -103,6 +103,32 @@
           "icon": "BookMarked",
           "is_active": true,
           "sort_order": 3
+        },
+        {
+          "id": "sub-current-affairs",
+          "name": "Daily Current Affairs",
+          "href": "/current-affairs",
+          "icon": "Newspaper",
+          "badge": "Daily",
+          "is_active": true,
+          "sort_order": 4
+        },
+        {
+          "id": "sub-english-studio",
+          "name": "SSCZone English Studio",
+          "href": "/english",
+          "icon": "Sparkles",
+          "is_active": true,
+          "sort_order": 5
+        },
+        {
+          "id": "sub-daily-vocab",
+          "name": "Daily Vocabulary",
+          "href": "/vocab",
+          "icon": "BookOpen",
+          "badge": "New",
+          "is_active": true,
+          "sort_order": 6
         }
       ]
     },
@@ -146,6 +172,24 @@
           "icon": "Zap",
           "is_active": true,
           "sort_order": 4
+        },
+        {
+          "id": "sub-prac-ca-quiz",
+          "name": "Current Affairs Quiz",
+          "href": "/current-affairs?tab=quiz",
+          "icon": "Newspaper",
+          "badge": "Daily",
+          "is_active": true,
+          "sort_order": 5
+        },
+        {
+          "id": "sub-prac-vocab",
+          "name": "Daily Vocab & Flashcards",
+          "href": "/vocab",
+          "icon": "Layers",
+          "badge": "New",
+          "is_active": true,
+          "sort_order": 6
         }
       ]
     },
@@ -205,8 +249,9 @@
         {
           "id": "sub-tool-photo",
           "name": "Photo & Signature Resizer",
-          "href": "/toolkit/photo-resizer",
+          "href": "/toolkit/resizer",
           "icon": "Image",
+          "badge": "11 EXAMS",
           "is_active": true,
           "sort_order": 4
         }

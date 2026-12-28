@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
 import Script from "next/script";
@@ -9,6 +10,16 @@ import {
   extractVerificationToken,
 } from "@/lib/seo-store";
 import { getStaticPagesConfigAsync } from "@/lib/static-pages-store";
+import { getNavigationConfigAsync } from "@/lib/navigation-server";
+import { getFooterConfigAsync } from "@/lib/footer-store";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+  variable: "--font-plus-jakarta-sans",
+  preload: true,
+});
 
 export const viewport: Viewport = {
   themeColor: "#1e40af",
@@ -92,9 +103,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [seo, staticPagesConfig] = await Promise.all([
+  const [seo, staticPagesConfig, navConfig, footerConfig] = await Promise.all([
     getPublishedSeoConfigAsync(),
     getStaticPagesConfigAsync(),
+    getNavigationConfigAsync(),
+    getFooterConfigAsync(),
   ]);
   const adsenseId = extractAdsenseClientId(
     seo.verification?.adsenseId || process.env.NEXT_PUBLIC_ADSENSE_ID
@@ -133,14 +146,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   };
 
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className={`scroll-smooth ${plusJakartaSans.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
+        <link rel="preconnect" href="https://doc.ssczone.com" crossOrigin="anonymous" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -167,7 +175,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 text-slate-900 antialiased font-sans selection:bg-blue-600 selection:text-white">
         <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
-        <MainLayoutWrapper topDisclaimer={staticPagesConfig?.topDisclaimer}>{children}</MainLayoutWrapper>
+        <MainLayoutWrapper
+          topDisclaimer={staticPagesConfig?.topDisclaimer}
+          initialNavItems={navConfig?.items}
+          initialFooterConfig={footerConfig}
+        >
+          {children}
+        </MainLayoutWrapper>
       </body>
     </html>
   );

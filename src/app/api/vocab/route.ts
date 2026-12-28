@@ -1,27 +1,49 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getVocabConfigAsync, getVocabItemsAsync } from "@/lib/vocab-store";
+import {
+  getVocabConfigAsync,
+  getVocabItemsAsync,
+  selectDailyRotatedItems,
+} from "@/lib/vocab-store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const typeFilter = (req.nextUrl.searchParams.get("type") || "").trim().toLowerCase();
+    const sp = req.nextUrl.searchParams;
+    const typeFilter = (sp.get("type") || "").trim().toLowerCase();
+    const q = (sp.get("q") || "").trim();
+    const mode = sp.get("mode") === "full" ? "full" : "auto";
+    const offset = Math.max(0, Number(sp.get("offset") || 0) || 0);
+    const limit = Math.max(0, Math.min(500, Number(sp.get("limit") || 0) || 0));
+
     const [config, allItems] = await Promise.all([getVocabConfigAsync(), getVocabItemsAsync()]);
-
-    let items = allItems
-      .filter((x) => x.active !== false)
-      .sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
-
-    if (typeFilter && typeFilter !== "all") {
-      items = items.filter((x) => x.type === typeFilter);
-    }
+    const result = selectDailyRotatedItems(allItems, config, {
+      typeFilter,
+      q,
+      mode,
+      offset,
+      limit,
+    });
 
     return NextResponse.json(
-      { success: true, config, total: items.length, items },
+      {
+        success: true,
+        config,
+        total: result.items.length,
+        items: result.items,
+        meta: {
+          dateKey: result.dateKey,
+          rotationMode: config.rotation?.mode || "daily_random",
+          isRotated: result.isRotated,
+          totalMaster: result.totalMaster,
+          matchedTotal: result.matchedTotal,
+          countsByType: result.countsByType,
+        },
+      },
       {
         headers: {
           "Access-Control-Allow-Origin": "*",
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
         },
       }
     );

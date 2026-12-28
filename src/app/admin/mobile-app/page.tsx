@@ -3881,12 +3881,46 @@ export default function MobileAppAdminPage() {
                           </label>
                           <input
                             type="number"
-                            min={2}
+                            min={1}
                             max={10}
-                            value={admob.pdfExitCountThreshold ?? 3}
+                            value={admob.pdfExitCountThreshold ?? 1}
                             onChange={(e) =>
                               patchAdMob({
-                                pdfExitCountThreshold: Math.max(2, Math.min(10, Number(e.target.value) || 3)),
+                                pdfExitCountThreshold: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            PDF Open Ad Every (PDFs)
+                          </label>
+                          <input
+                            type="number"
+                            min={2}
+                            max={20}
+                            value={admob.pdfOpenCountThreshold ?? 5}
+                            onChange={(e) =>
+                              patchAdMob({
+                                pdfOpenCountThreshold: Math.max(2, Math.min(20, Number(e.target.value) || 5)),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                            PDF Ad Min Gap (sec, ≥60s safe)
+                          </label>
+                          <input
+                            type="number"
+                            min={60}
+                            max={600}
+                            value={admob.pdfInterstitialCooldownSeconds ?? 60}
+                            onChange={(e) =>
+                              patchAdMob({
+                                pdfInterstitialCooldownSeconds: Math.max(60, Math.min(600, Number(e.target.value) || 60)),
                               })
                             }
                             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -3905,11 +3939,20 @@ export default function MobileAppAdminPage() {
                           />
                         </label>
                         <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
-                          <span>PDF Exit Ad (Every 3 PDFs)</span>
+                          <span>PDF Exit Ad (On Close)</span>
                           <input
                             type="checkbox"
                             checked={admob.pdfExitInterstitialEnabled !== false}
                             onChange={(e) => patchAdMob({ pdfExitInterstitialEnabled: e.target.checked })}
+                            className="h-4 w-4 accent-indigo-600"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-800/50">
+                          <span>PDF Open Ad (Every Nth PDF)</span>
+                          <input
+                            type="checkbox"
+                            checked={admob.pdfOpenInterstitialEnabled !== false}
+                            onChange={(e) => patchAdMob({ pdfOpenInterstitialEnabled: e.target.checked })}
                             className="h-4 w-4 accent-indigo-600"
                           />
                         </label>

@@ -61,12 +61,11 @@ export async function GET() {
     };
   });
 
-  // Return with zero-cache headers for instant real-time synchronization
   return NextResponse.json(
     { ...config, items: syncedItems },
     {
       headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
       },
     }
   );

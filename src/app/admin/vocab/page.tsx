@@ -20,11 +20,13 @@ import {
   Layers,
   BookOpen,
   LayoutGrid,
+  Upload,
 } from "lucide-react";
 import type {
   VocabConfig,
   VocabExploreTab,
   VocabItem,
+  VocabRotationMode,
   VocabTabAction,
   VocabTabIcon,
   VocabType,
@@ -64,7 +66,7 @@ const COLOR_PRESETS = [
   "#EA580C",
 ];
 
-type TabId = "list" | "editor" | "remote";
+type TabId = "list" | "editor" | "bulk" | "remote";
 
 interface FormState {
   id?: string;
@@ -118,6 +120,62 @@ export default function AdminVocabPage() {
   const [tab, setTab] = useState<TabId>("list");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkType, setBulkType] = useState<VocabType>("ows");
+
+  const parsedBulk = useMemo(() => {
+    const raw = bulkText.trim();
+    if (!raw) return [] as Array<Partial<VocabItem>>;
+    if (raw.startsWith("[")) {
+      try {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      } catch {
+        return [];
+      }
+    }
+    return raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && line.includes("|"))
+      .map((line) => {
+        const cols = line.split("|").map((c) => c.trim());
+        return {
+          type: bulkType,
+          term: cols[0] || "",
+          meaning_en: cols[1] || "",
+          meaning_hi: cols[2] || "",
+          trick: cols[3] || "",
+          example: cols[4] || "",
+        };
+      })
+      .filter((x) => x.term && x.meaning_en);
+  }, [bulkText, bulkType]);
+
+  const submitBulkImport = async () => {
+    if (parsedBulk.length === 0) {
+      toast.error("Paste valid JSON array or 'Term | English | Hindi | Trick | Example' lines.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/vocab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ defaultType: bulkType, items: parsedBulk }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Import failed");
+      toast.success(`Imported ${data.added} entries (${data.skipped} duplicates/invalid skipped)`);
+      setBulkText("");
+      await loadAll();
+      setTab("list");
+    } catch (err: any) {
+      toast.error(err?.message || "Bulk import failed");
+    } finally {
+      setSaving(false);
+    }
+  };
   const [config, setConfig] = useState<VocabConfig | null>(null);
   const [items, setItems] = useState<VocabItem[]>([]);
   const [typeFilter, setTypeFilter] = useState<"all" | VocabType>("all");
@@ -276,6 +334,7 @@ export default function AdminVocabPage() {
         {[
           { id: "list" as TabId, label: `Vocab List (${items.length})`, icon: Languages },
           { id: "editor" as TabId, label: form.id ? "Edit Entry" : "Add New Entry", icon: PlusCircle },
+          { id: "bulk" as TabId, label: "Bulk Import", icon: Upload },
           { id: "remote" as TabId, label: "Remote UI & Ads", icon: Sliders },
         ].map((t) => {
           const Icon = t.icon;
@@ -673,6 +732,50 @@ export default function AdminVocabPage() {
         </form>
       )}
 
+      {tab === "bulk" && (
+        <div className="space-y-4 rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5">
+          <div>
+            <h2 className="text-base font-black text-white">Bulk Import (OWS, Idioms, Syn/Ant, Words)</h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Paste 500–5,000+ entries as either a <strong>JSON array</strong> OR one line per entry:{" "}
+              <code className="text-violet-300">Term | English Meaning | Hindi Meaning | Trick | Example</code>. Duplicates auto-skip!
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs font-bold text-slate-300">Default Category:</label>
+            <select
+              value={bulkType}
+              onChange={(e) => setBulkType(e.target.value as VocabType)}
+              className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-1.5 text-xs text-white"
+            >
+              <option value="ows">One-Word Substitution</option>
+              <option value="idiom">Idioms &amp; Phrases</option>
+              <option value="syn_ant">Synonyms &amp; Antonyms</option>
+              <option value="word">Daily Words</option>
+            </select>
+            <span className="ml-auto rounded-full bg-violet-500/20 px-3 py-1 text-xs font-bold text-violet-300">
+              {parsedBulk.length} ready to import
+            </span>
+          </div>
+          <textarea
+            value={bulkText}
+            onChange={(e) => setBulkText(e.target.value)}
+            rows={12}
+            placeholder={"Altruist | A selfless person who helps others | परोपकारी | Altru = All true help | She is an altruist.\nBreak the ice | Start a conversation in a tense setting | चुप्पी तोड़ना | Breaking frozen silence | A joke helped break the ice."}
+            className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3 font-mono text-xs text-slate-100 placeholder-slate-500"
+          />
+          <button
+            type="button"
+            onClick={submitBulkImport}
+            disabled={saving || parsedBulk.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-violet-500 disabled:opacity-50"
+          >
+            <Upload className="h-4 w-4" />
+            {saving ? "Importing..." : `Import ${parsedBulk.length} Entries`}
+          </button>
+        </div>
+      )}
+
       {tab === "remote" && config && (() => {
         const tabs: VocabExploreTab[] = (config.exploreTabs || [])
           .slice()
@@ -1043,7 +1146,70 @@ export default function AdminVocabPage() {
               </div>
             </div>
 
-            {/* 5. Bottom Practice Questions Section */}
+            {/* 5. Daily Auto-Rotate & Per-Category Limits (Works immediately in App & Web!) */}
+            <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
+              <div>
+                <p className="text-sm font-extrabold text-white">Daily Auto-Rotate &amp; Batch Limits (Zero-APK Live!)</p>
+                <p className="text-[11px] text-slate-400">
+                  Large OWS / Idiom / Syn-Ant lists rotate automatically every day at 12:00 AM IST. Pinned items always stay on top.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+                <div className="sm:col-span-1">
+                  <label className="text-[11px] font-bold text-slate-400">Rotation Mode</label>
+                  <select
+                    value={config.rotation?.mode || "daily_random"}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        rotation: {
+                          mode: e.target.value as VocabRotationMode,
+                          dailyLimits: config.rotation?.dailyLimits || { word: 10, idiom: 15, ows: 15, syn_ant: 15 },
+                        },
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                  >
+                    <option value="daily_random">Daily Random (IST)</option>
+                    <option value="newest">Newest First</option>
+                    <option value="full">Full List (All)</option>
+                  </select>
+                </div>
+                {(
+                  [
+                    { key: "word", label: "Words / Day (0=All)" },
+                    { key: "idiom", label: "Idioms / Day" },
+                    { key: "ows", label: "OWS / Day" },
+                    { key: "syn_ant", label: "Syn-Ant / Day" },
+                  ] as const
+                ).map((lim) => (
+                  <div key={lim.key}>
+                    <label className="text-[11px] font-bold text-slate-400">{lim.label}</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={200}
+                      value={config.rotation?.dailyLimits?.[lim.key] ?? (lim.key === "word" ? 10 : 15)}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          rotation: {
+                            mode: config.rotation?.mode || "daily_random",
+                            dailyLimits: {
+                              ...(config.rotation?.dailyLimits || { word: 10, idiom: 15, ows: 15, syn_ant: 15 }),
+                              [lim.key]: Math.max(0, Math.min(200, Number(e.target.value) || 0)),
+                            },
+                          },
+                        })
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 6. Bottom Practice Questions Section */}
             <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

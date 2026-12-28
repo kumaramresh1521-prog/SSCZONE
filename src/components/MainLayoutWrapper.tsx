@@ -11,13 +11,19 @@ import TopGovernmentDisclaimer from "@/components/TopGovernmentDisclaimer";
 import AdBannerSlot from "@/components/AdBannerSlot";
 import WebPushPrompt from "@/components/WebPushPrompt";
 import { TopDisclaimerConfig } from "@/lib/static-pages-store";
+import type { MenuItemConfig } from "@/lib/navigation-types";
+import type { FooterConfig } from "@/lib/footer-types";
 
 export default function MainLayoutWrapper({
   children,
   topDisclaimer,
+  initialNavItems,
+  initialFooterConfig,
 }: {
   children: React.ReactNode;
   topDisclaimer?: TopDisclaimerConfig;
+  initialNavItems?: MenuItemConfig[];
+  initialFooterConfig?: FooterConfig;
 }) {
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith("/admin");
@@ -49,11 +55,11 @@ export default function MainLayoutWrapper({
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 text-slate-900 antialiased font-sans flex flex-col justify-between">
       <TopGovernmentDisclaimer config={topDisclaimer} />
       <AdBannerSlot slotKey="global_top_bar" />
-      <UserNav />
+      <UserNav initialNavItems={initialNavItems} />
       <GuestSessionGateModal />
       <AnnouncementModal />
       <main className="flex-1 w-full max-w-full">{children}</main>
-      <Footer />
+      <Footer initialConfig={initialFooterConfig} />
       <MobileBottomNav />
       <WebPushPrompt />
       <div className="fixed bottom-14 sm:bottom-4 inset-x-0 z-40 px-3 pointer-events-none">

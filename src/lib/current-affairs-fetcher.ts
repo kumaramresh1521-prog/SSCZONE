@@ -68,7 +68,7 @@ const DROP_PATTERNS = [
   /\b(horoscope|zodiac|fashion|recipe|beauty tips|lifestyle|dating|travel vlog)\b/i,
   /\b(rally speech|slams|hits out|takes jibe|accuses|bjp vs congress|poll campaign|attacks opposition)\b/i,
   /\b(opinion|editorial|letters to the editor|commentary|live updates|live blog|watch:|photos:|quiz:|explained:.*why)\b/i,
-  /\b(weekly statistical supplement|auction of state government securities|conversion\/switch of state government securities|money market operations|treasury bill(?:s)?\s+auction|underwriting auction|result of .* auction|liquidity adjustment facility|g-sec auction|sdl auction|overseas direct investment|open market operations|imposes monetary penalty on|rbi bulletin\s*[–-]\s*\w+\s+\d{4}|budget expectation)\b/i,
+  /\b(weekly statistical supplement|auction of (?:state government|government of india dated) securities|dated securities|conversion\/switch of state government securities|money market operations|treasury bill(?:s)?\s+auction|underwriting auction|result of .* auction|liquidity adjustment facility|g-sec auction|sdl auction|overseas direct investment|open market operations|imposes monetary penalty on|rbi bulletin\s*[–-]\s*\w+\s+\d{4}|budget expectation)\b/i,
 ];
 
 const STOPWORDS = new Set([
@@ -413,6 +413,7 @@ async function maybeRewriteAndVerifyWithGemini(
   const rewritePrompt = `You are a strict SSC CGL/CHSL Current Affairs editor.
 Rewrite ONLY facts explicitly present in the source headline and context below into an original, copyright-safe bilingual study update.
 Include 3 concise factual bullets for short news, or 4 to 6 key factual bullets for rich reports, schemes, awards, or summits (no filler).
+ssc_score MUST be an integer from 0 to 100 (for example 85, NEVER 8.5).
 DO NOT invent any number, date, rank, ministry, or name not present in the source text.
 Category: ${category}
 Source: ${sourceName}
@@ -710,10 +711,14 @@ export async function fetchOfficialCurrentAffairsDrafts(
         continue;
       }
 
-      const finalScore = Math.min(
-        100,
-        Math.max(0, Number(aiBundle?.rewrite.ssc_score ?? cand.boostedScore))
-      );
+      const rawAiScore = Number(aiBundle?.rewrite.ssc_score);
+      const normalizedAiScore =
+        Number.isFinite(rawAiScore) && rawAiScore > 0
+          ? rawAiScore <= 10
+            ? Math.round(rawAiScore * 10)
+            : Math.round(rawAiScore)
+          : cand.boostedScore;
+      const finalScore = Math.min(100, Math.max(0, normalizedAiScore));
 
       const isCrossVerified = cand.corroboratedBy.length > 0;
       const officialPasses = cand.source.official && finalScore >= minOfficialScore;

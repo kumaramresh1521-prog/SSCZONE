@@ -68,7 +68,7 @@ const DROP_PATTERNS = [
   /\b(horoscope|zodiac|fashion|recipe|beauty tips|lifestyle|dating|travel vlog)\b/i,
   /\b(rally speech|slams|hits out|takes jibe|accuses|bjp vs congress|poll campaign|attacks opposition)\b/i,
   /\b(opinion|editorial|letters to the editor|commentary|live updates|live blog|watch:|photos:|quiz:|explained:.*why)\b/i,
-  /\b(weekly statistical supplement|auction of state government securities|money market operations|treasury bill(?:s)?\s+auction|underwriting auction|result of .* auction|liquidity adjustment facility|g-sec auction|sdl auction|overseas direct investment|open market operations|rbi bulletin\s*[–-]\s*\w+\s+\d{4})\b/i,
+  /\b(weekly statistical supplement|auction of state government securities|conversion\/switch of state government securities|money market operations|treasury bill(?:s)?\s+auction|underwriting auction|result of .* auction|liquidity adjustment facility|g-sec auction|sdl auction|overseas direct investment|open market operations|imposes monetary penalty on|rbi bulletin\s*[–-]\s*\w+\s+\d{4}|budget expectation)\b/i,
 ];
 
 const STOPWORDS = new Set([
@@ -336,17 +336,41 @@ async function callGeminiInteractionsJson<T>(
       return null;
     }
     const data: any = await res.json();
-    const rawText =
-      typeof data?.output_text === "string"
-        ? data.output_text
-        : Array.isArray(data?.outputs) && data.outputs.length > 0
-        ? String(data.outputs[data.outputs.length - 1]?.text || "")
-        : "";
+    let rawText = "";
+    // Official REST v1beta Interactions response: data.steps[].content[].text (type="model_output", content.type="text")
+    if (Array.isArray(data?.steps)) {
+      for (let i = data.steps.length - 1; i >= 0; i--) {
+        const step = data.steps[i];
+        if (!step || (step.type && step.type !== "model_output")) continue;
+        if (Array.isArray(step.content)) {
+          const textParts = step.content
+            .filter((p: any) => p && (!p.type || p.type === "text") && typeof p.text === "string")
+            .map((p: any) => p.text)
+            .join("");
+          if (textParts.trim()) {
+            rawText = textParts.trim();
+            break;
+          }
+        } else if (typeof step.text === "string" && step.text.trim()) {
+          rawText = step.text.trim();
+          break;
+        }
+      }
+    }
+    // Compatibility fallback if gateway exposes output_text / outputs
+    if (!rawText && typeof data?.output_text === "string" && data.output_text.trim()) {
+      rawText = data.output_text.trim();
+    }
+    if (!rawText && Array.isArray(data?.outputs) && data.outputs.length > 0) {
+      const last = data.outputs[data.outputs.length - 1];
+      if (typeof last?.text === "string") rawText = last.text.trim();
+    }
     if (!rawText) {
-      onError?.("Empty output_text from Gemini Interactions API");
+      onError?.(`Empty text (keys: ${Object.keys(data || {}).slice(0, 6).join(",")})`);
       return null;
     }
-    return JSON.parse(rawText) as T;
+    const cleanedJson = rawText.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
+    return JSON.parse(cleanedJson) as T;
   } catch (err: any) {
     onError?.(String(err?.name === "AbortError" ? "Timeout (>10s)" : err?.message || "Fetch error").slice(0, 140));
     return null;

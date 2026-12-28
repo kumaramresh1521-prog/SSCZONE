@@ -40,6 +40,7 @@ import {
   CheckSquare,
 } from "lucide-react";
 import MathText from "@/components/MathText";
+import QuestionText from "@/components/QuestionText";
 import AdBanner from "@/components/AdBanner";
 import ReportButton from "@/components/ReportButton";
 import CollectQuestionButton from "@/components/CollectQuestionButton";
@@ -804,9 +805,13 @@ export default function DailyQuizClient() {
 
               {/* Question Body: Snug fit with max height cap (Scrolls ONLY if question is very long) */}
               <div className="px-4 py-3 sm:px-6 sm:py-4 space-y-3.5 max-h-[calc(100dvh-13rem)] overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full select-text">
-                {/* Question Statement with KaTeX support */}
+                {/* Question Statement with structured Passage/Directive + KaTeX support */}
                 <div className="text-sm sm:text-base text-slate-900 leading-relaxed font-semibold">
-                  <MathText text={displayQuestion.text} />
+                  <QuestionText
+                    text={displayQuestion.text}
+                    isEnglishSection={/eng/i.test(activeQuiz.subject_key || activeQuiz.subject || "")}
+                    mainTextClassName="text-sm sm:text-base text-slate-900 leading-relaxed font-semibold"
+                  />
                   {currentQuestion.image_url &&
                     !displayQuestion.text.includes(currentQuestion.image_url) && (
                       <div className="mt-2.5">
@@ -1307,7 +1312,11 @@ export default function DailyQuizClient() {
 
                   {/* Question statement */}
                   <div className="text-base text-slate-900 font-medium mb-4 leading-relaxed">
-                    <MathText text={q.question_text} />
+                    <QuestionText
+                      text={q.question_text}
+                      isEnglishSection={/eng/i.test(activeQuiz.subject_key || activeQuiz.subject || "")}
+                      mainTextClassName="text-base text-slate-900 font-medium leading-relaxed"
+                    />
                     {q.image_url && !q.question_text.includes(q.image_url) && (
                       <div className="mt-2.5">
                         <img

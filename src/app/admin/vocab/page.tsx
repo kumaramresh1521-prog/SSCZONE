@@ -13,12 +13,56 @@ import {
   Edit3,
   Trash2,
   Save,
-  Smartphone,
-  Globe,
   ShieldCheck,
   ExternalLink,
+  ArrowUp,
+  ArrowDown,
+  Layers,
+  BookOpen,
+  LayoutGrid,
 } from "lucide-react";
-import type { VocabConfig, VocabItem, VocabType } from "@/lib/vocab-store";
+import type {
+  VocabConfig,
+  VocabExploreTab,
+  VocabItem,
+  VocabTabAction,
+  VocabTabIcon,
+  VocabType,
+} from "@/lib/vocab-store";
+
+const ACTION_OPTIONS: Array<{ value: VocabTabAction; label: string }> = [
+  { value: "word", label: "Today's Words (Scroll)" },
+  { value: "idiom", label: "Idioms & Phrases" },
+  { value: "ows", label: "One-Word Sub." },
+  { value: "syn_ant", label: "Syn & Antonyms" },
+  { value: "flashcards", label: "Flashcards Deck" },
+  { value: "quiz", label: "Vocab Quiz" },
+  { value: "custom", label: "Custom Category" },
+];
+
+const ICON_OPTIONS: VocabTabIcon[] = [
+  "book",
+  "message",
+  "sparkles",
+  "repeat",
+  "layers",
+  "quiz",
+  "star",
+  "zap",
+  "bookmark",
+  "target",
+];
+
+const COLOR_PRESETS = [
+  "#4F46E5",
+  "#D97706",
+  "#0284C7",
+  "#059669",
+  "#7C3AED",
+  "#E11D48",
+  "#0D9488",
+  "#EA580C",
+];
 
 type TabId = "list" | "editor" | "remote";
 
@@ -26,13 +70,21 @@ interface FormState {
   id?: string;
   date: string;
   type: VocabType;
+  category: string;
   pos: string;
   term: string;
+  pronunciation_hi: string;
+  ipa: string;
+  image_url: string;
   meaning_en: string;
   meaning_hi: string;
+  synonyms_text: string;
+  antonyms_text: string;
   trick: string;
   extra: string;
   example: string;
+  example_hi: string;
+  exam_tag: string;
   is_pinned: boolean;
   active: boolean;
 }
@@ -42,14 +94,22 @@ const istToday = () =>
 
 const emptyForm = (): FormState => ({
   date: istToday(),
-  type: "idiom",
-  pos: "Idiom",
+  type: "word",
+  category: "",
+  pos: "Adj",
   term: "",
+  pronunciation_hi: "",
+  ipa: "",
+  image_url: "",
   meaning_en: "",
   meaning_hi: "",
+  synonyms_text: "",
+  antonyms_text: "",
   trick: "",
   extra: "",
   example: "",
+  example_hi: "",
+  exam_tag: "SSC CGL / CHSL",
   is_pinned: false,
   active: true,
 });
@@ -126,7 +186,17 @@ export default function AdminVocabPage() {
       const res = await fetch("/api/admin/vocab", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          synonyms: form.synonyms_text
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          antonyms: form.antonyms_text
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data?.success) throw new Error(data?.error || "Save failed");
@@ -231,7 +301,8 @@ export default function AdminVocabPage() {
               onChange={(e) => setTypeFilter(e.target.value as any)}
               className="rounded-lg border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
             >
-              <option value="all">All Types</option>
+              <option value="all">All Sections</option>
+              <option value="word">Today&apos;s Words</option>
               <option value="idiom">Idioms &amp; Phrases</option>
               <option value="ows">One-Word Sub.</option>
               <option value="syn_ant">Synonyms / Antonyms</option>
@@ -251,26 +322,59 @@ export default function AdminVocabPage() {
                 key={item.id}
                 className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-700/70 bg-slate-800/70 p-4"
               >
-                <div className="flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold uppercase">
-                    <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-violet-200">
-                      {item.type === "idiom" ? "Idiom" : item.type === "ows" ? "OWS" : "Syn / Ant"}
-                    </span>
-                    {item.is_pinned && (
-                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-amber-300">
-                        PINNED
+                <div className="flex items-start gap-3 flex-1 min-w-[240px]">
+                  {item.image_url && /^https?:\/\//i.test(item.image_url) && (
+                    <img
+                      src={item.image_url}
+                      alt={item.term}
+                      className="h-14 w-14 shrink-0 rounded-xl object-cover border border-slate-600"
+                    />
+                  )}
+                  <div className="flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold uppercase">
+                      <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-violet-200">
+                        {item.type === "word"
+                          ? "Word"
+                          : item.type === "idiom"
+                          ? "Idiom"
+                          : item.type === "ows"
+                          ? "OWS"
+                          : "Syn / Ant"}
                       </span>
-                    )}
-                    {item.active === false && (
-                      <span className="rounded-full bg-slate-600 px-2 py-0.5 text-slate-300">
-                        HIDDEN
-                      </span>
+                      {item.pos && (
+                        <span className="rounded-full bg-slate-700 px-2 py-0.5 text-slate-300">
+                          {item.pos}
+                        </span>
+                      )}
+                      {item.is_pinned && (
+                        <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-amber-300">
+                          PINNED
+                        </span>
+                      )}
+                      {item.active === false && (
+                        <span className="rounded-full bg-slate-600 px-2 py-0.5 text-slate-300">
+                          HIDDEN
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-sm font-extrabold text-white">
+                      {item.term}{" "}
+                      {item.pronunciation_hi && (
+                        <span className="text-xs font-medium text-sky-300">
+                          {item.pronunciation_hi}
+                        </span>
+                      )}
+                    </h3>
+                    <p className="text-xs text-slate-200">{item.meaning_en}</p>
+                    {item.meaning_hi && <p className="text-xs text-slate-400">{item.meaning_hi}</p>}
+                    {(item.synonyms?.length || item.antonyms?.length || item.extra) && (
+                      <p className="text-[11px] text-emerald-300">
+                        {item.synonyms?.length ? `Syn: ${item.synonyms.join(", ")} ` : ""}
+                        {item.antonyms?.length ? `· Ant: ${item.antonyms.join(", ")}` : ""}
+                        {!item.synonyms?.length && !item.antonyms?.length ? item.extra : ""}
+                      </p>
                     )}
                   </div>
-                  <h3 className="text-sm font-extrabold text-white">{item.term}</h3>
-                  <p className="text-xs text-slate-200">{item.meaning_en}</p>
-                  {item.meaning_hi && <p className="text-xs text-slate-400">{item.meaning_hi}</p>}
-                  {item.extra && <p className="text-[11px] text-emerald-300">{item.extra}</p>}
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -295,13 +399,21 @@ export default function AdminVocabPage() {
                         id: item.id,
                         date: item.date || istToday(),
                         type: item.type,
+                        category: item.category || "",
                         pos: item.pos || "",
                         term: item.term,
+                        pronunciation_hi: item.pronunciation_hi || "",
+                        ipa: item.ipa || "",
+                        image_url: item.image_url || "",
                         meaning_en: item.meaning_en,
                         meaning_hi: item.meaning_hi || "",
+                        synonyms_text: Array.isArray(item.synonyms) ? item.synonyms.join(", ") : "",
+                        antonyms_text: Array.isArray(item.antonyms) ? item.antonyms.join(", ") : "",
                         trick: item.trick || "",
                         extra: item.extra || "",
                         example: item.example || "",
+                        example_hi: item.example_hi || "",
+                        exam_tag: item.exam_tag || "",
                         is_pinned: Boolean(item.is_pinned),
                         active: item.active !== false,
                       });
@@ -346,6 +458,7 @@ export default function AdminVocabPage() {
                 onChange={(e) => setForm({ ...form, type: e.target.value as VocabType })}
                 className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
               >
+                <option value="word">Today&apos;s Word</option>
                 <option value="idiom">Idiom &amp; Phrase</option>
                 <option value="ows">One-Word Substitution</option>
                 <option value="syn_ant">Synonym / Antonym</option>
@@ -373,13 +486,114 @@ export default function AdminVocabPage() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">Hindi Pronunciation</label>
+              <input
+                type="text"
+                value={form.pronunciation_hi}
+                onChange={(e) => setForm({ ...form, pronunciation_hi: e.target.value })}
+                placeholder="e.g. (बेनेवोलेंट)"
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-sky-200"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">IPA Phonetics</label>
+              <input
+                type="text"
+                value={form.ipa}
+                onChange={(e) => setForm({ ...form, ipa: e.target.value })}
+                placeholder="e.g. /bəˈnevələnt/"
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">Exam Tag</label>
+              <input
+                type="text"
+                value={form.exam_tag}
+                onChange={(e) => setForm({ ...form, exam_tag: e.target.value })}
+                placeholder="SSC CGL / CHSL"
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">
+                Custom Category Tag (optional, matches Custom Explore Tab)
+              </label>
+              <input
+                type="text"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                placeholder="e.g. roots, spelling, editorial"
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-violet-200"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">Example Hindi (optional)</label>
+              <input
+                type="text"
+                value={form.example_hi}
+                onChange={(e) => setForm({ ...form, example_hi: e.target.value })}
+                placeholder="उदाहरण वाक्य का हिंदी अनुवाद"
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-[220px]">
+              <label className="text-[11px] font-bold text-slate-400">Cover Illustration URL (optional)</label>
+              <input
+                type="url"
+                value={form.image_url}
+                onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                placeholder="https://doc.ssczone.com/vocab/..."
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
+              />
+            </div>
+            {form.image_url && /^https?:\/\//i.test(form.image_url) && (
+              <img
+                src={form.image_url}
+                alt="Preview"
+                className="mt-4 h-12 w-12 rounded-lg object-cover border border-slate-600"
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">Synonyms (comma-separated)</label>
+              <input
+                type="text"
+                value={form.synonyms_text}
+                onChange={(e) => setForm({ ...form, synonyms_text: e.target.value })}
+                placeholder="Kind, Generous, Charitable"
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-emerald-200"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">Antonyms (comma-separated)</label>
+              <input
+                type="text"
+                value={form.antonyms_text}
+                onChange={(e) => setForm({ ...form, antonyms_text: e.target.value })}
+                placeholder="Cruel, Selfish, Malevolent"
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-rose-200"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="text-[11px] font-bold text-slate-400">Memory Trick / Mnemonic</label>
             <input
               type="text"
               value={form.trick}
               onChange={(e) => setForm({ ...form, trick: e.target.value })}
-              placeholder="e.g. Pragmatic = Practical (both start with Pra)"
+              placeholder="e.g. Bene (good) + Vol (wish) = wishing good for others"
               className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-amber-200"
             />
           </div>
@@ -459,115 +673,452 @@ export default function AdminVocabPage() {
         </form>
       )}
 
-      {tab === "remote" && config && (
-        <div className="space-y-5 rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5">
-          <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs text-emerald-200">
-            <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" />
-            <span>
-              <strong>AdMob Policy Safeguard:</strong> Inline 300×250 ads only run in{" "}
-              <strong>Native Mode</strong>. Switching to <strong>WebView Mode</strong> turns OFF ads automatically inside the Vocab screen.
-            </span>
-          </div>
+      {tab === "remote" && config && (() => {
+        const tabs: VocabExploreTab[] = (config.exploreTabs || [])
+          .slice()
+          .sort((a, b) => a.order - b.order);
+        const fc = config.flashcards || {
+          enabled: true,
+          defaultDeck: "all" as const,
+          showHindiHint: false,
+          showImage: true,
+          showTrickOnBack: true,
+          allowShuffle: true,
+          cardLimit: 0,
+        };
+        const ps = config.practiceSection || {
+          enabled: true,
+          title: "Practice Questions",
+          subtitle: "Solve topic-wise SSC English MCQs from Question Bank",
+          subjectKey: "english",
+          ctaLabel: "Open Topic Bank",
+        };
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-2">
-              <p className="text-xs font-extrabold text-slate-300">App Render Mode</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfig({ ...config, renderMode: "native" })}
-                  className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-extrabold ${
-                    config.renderMode === "native"
-                      ? "border-violet-500 bg-violet-600/25 text-white"
-                      : "border-slate-700 bg-slate-800 text-slate-400"
-                  }`}
-                >
-                  <Smartphone className="h-4 w-4" /> Native (Ads OK)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfig({ ...config, renderMode: "webview" })}
-                  className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-extrabold ${
-                    config.renderMode === "webview"
-                      ? "border-sky-500 bg-sky-600/25 text-white"
-                      : "border-slate-700 bg-slate-800 text-slate-400"
-                  }`}
-                >
-                  <Globe className="h-4 w-4" /> WebView (0 Ads)
-                </button>
+        const updateTab = (idx: number, patch: Partial<VocabExploreTab>) => {
+          const next = tabs.map((t, i) => (i === idx ? { ...t, ...patch } : t));
+          setConfig({ ...config, exploreTabs: next });
+        };
+
+        const moveTab = (idx: number, dir: -1 | 1) => {
+          const target = idx + dir;
+          if (target < 0 || target >= tabs.length) return;
+          const next = [...tabs];
+          const [moved] = next.splice(idx, 1);
+          next.splice(target, 0, moved);
+          setConfig({
+            ...config,
+            exploreTabs: next.map((t, i) => ({ ...t, order: i })),
+          });
+        };
+
+        return (
+          <div className="space-y-5 rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5">
+            <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs text-emerald-200">
+              <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" />
+              <span>
+                <strong>100% Native &amp; Policy-Safe:</strong> Explore 6-grid, Today&apos;s Words scrollable feed, Flashcards, and Quiz all run natively inside the app (no WebView). Inline &amp; banner AdMob placements are safe and controlled right here.
+              </span>
+            </div>
+
+            {/* 1. Header & Display Toggles */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
+                <p className="text-xs font-extrabold text-slate-200">Header &amp; Content Options</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400">Header Title</label>
+                    <input
+                      type="text"
+                      value={config.headerTitle}
+                      onChange={(e) => setConfig({ ...config, headerTitle: e.target.value })}
+                      className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400">Subtitle</label>
+                    <input
+                      type="text"
+                      value={config.subtitle}
+                      onChange={(e) => setConfig({ ...config, subtitle: e.target.value })}
+                      className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs font-bold pt-1">
+                  {[
+                    { key: "enabled" as const, label: "Module Enabled" },
+                    { key: "showHindi" as const, label: "Show Hindi" },
+                    { key: "showExamples" as const, label: "Show Examples" },
+                    { key: "showTricks" as const, label: "Memory Tricks" },
+                    { key: "showQuizButton" as const, label: "Quiz Shortcut" },
+                  ].map((item) => (
+                    <label
+                      key={item.key}
+                      className="flex items-center justify-between rounded-lg border border-slate-700 bg-slate-950/60 px-2.5 py-2 cursor-pointer"
+                    >
+                      <span>{item.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(config[item.key])}
+                        onChange={(e) => setConfig({ ...config, [item.key]: e.target.checked })}
+                        className="h-4 w-4 accent-violet-500"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2. Ads Control */}
+              <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
+                <p className="text-xs font-extrabold text-amber-300">Vocab Ads Control (Native Only)</p>
+                <div className="grid grid-cols-1 gap-2 text-xs font-bold">
+                  {[
+                    { key: "adEnabled" as const, label: "Master Vocab Ads Switch" },
+                    { key: "adBannerEnabled" as const, label: "Bottom Banner (Hub & Feeds)" },
+                    { key: "adQuizResultEnabled" as const, label: "Native Ad on Quiz Result" },
+                  ].map((item) => (
+                    <label
+                      key={item.key}
+                      className="flex items-center justify-between rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 cursor-pointer"
+                    >
+                      <span>{item.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(config[item.key])}
+                        onChange={(e) => setConfig({ ...config, [item.key]: e.target.checked })}
+                        className="h-4 w-4 accent-amber-500"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400">Inline Ad Every (N cards)</label>
+                    <input
+                      type="number"
+                      min={4}
+                      max={20}
+                      value={config.adEvery}
+                      onChange={(e) =>
+                        setConfig({ ...config, adEvery: Math.min(20, Math.max(4, Number(e.target.value) || 6)) })
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-400">Flashcard Ad Every (0=OFF)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={30}
+                      value={config.adFlashcardEvery ?? 0}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          adFlashcardEvery: Math.min(30, Math.max(0, Number(e.target.value) || 0)),
+                        })
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
+            {/* 3. Explore 6-Grid Builder */}
             <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <LayoutGrid className="h-4 w-4 text-violet-400" />
+                  <p className="text-sm font-extrabold text-white">Explore Section — 6 Grid Tabs</p>
+                </div>
+                <span className="text-[11px] text-slate-400">Edit, reorder, pick colors &amp; icons — updates live in app</span>
+              </div>
+
+              {/* Miniature Live 2x3 Preview */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-xl border border-slate-700/70 bg-slate-950/70 p-2.5">
+                {tabs.map((t) => (
+                  <div
+                    key={t.id}
+                    className={`rounded-xl border px-3 py-2 flex items-center gap-2.5 ${
+                      t.enabled ? "border-slate-700 bg-slate-800/80" : "border-slate-800 bg-slate-900/40 opacity-45"
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: t.accentColor }}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-white truncate">{t.title}</div>
+                      <div className="text-[10px] text-slate-400 truncate">{t.subtitle}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2.5">
+                {tabs.map((t, idx) => (
+                  <div
+                    key={t.id}
+                    className="rounded-xl border border-slate-700 bg-slate-950/60 p-3 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-black text-white"
+                          style={{ backgroundColor: t.accentColor }}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="text-xs font-extrabold text-white">{t.title}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveTab(idx, -1)}
+                          className="rounded-md bg-slate-800 p-1 text-slate-300 hover:bg-slate-700 disabled:opacity-35"
+                          title="Move up"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === tabs.length - 1}
+                          onClick={() => moveTab(idx, 1)}
+                          className="rounded-md bg-slate-800 p-1 text-slate-300 hover:bg-slate-700 disabled:opacity-35"
+                          title="Move down"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <label className="inline-flex items-center gap-1.5 ml-1 text-[11px] font-bold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={t.enabled}
+                            onChange={(e) => updateTab(idx, { enabled: e.target.checked })}
+                            className="h-3.5 w-3.5 accent-emerald-500"
+                          />
+                          On
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                      <input
+                        type="text"
+                        value={t.title}
+                        onChange={(e) => updateTab(idx, { title: e.target.value })}
+                        placeholder="Tab Title"
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={t.subtitle}
+                        onChange={(e) => updateTab(idx, { subtitle: e.target.value })}
+                        placeholder="Short Subtitle"
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <select
+                        value={t.action}
+                        onChange={(e) => updateTab(idx, { action: e.target.value as VocabTabAction })}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      >
+                        {ACTION_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={t.icon}
+                        onChange={(e) => updateTab(idx, { icon: e.target.value as VocabTabIcon })}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                      >
+                        {ICON_OPTIONS.map((ic) => (
+                          <option key={ic} value={ic}>
+                            Icon: {ic}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        {COLOR_PRESETS.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => updateTab(idx, { accentColor: hex })}
+                            className={`h-5 w-5 rounded-full border-2 ${
+                              t.accentColor.toLowerCase() === hex.toLowerCase()
+                                ? "border-white scale-110"
+                                : "border-transparent"
+                            }`}
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                      {t.action === "custom" && (
+                        <input
+                          type="text"
+                          value={t.categoryKey || ""}
+                          onChange={(e) => updateTab(idx, { categoryKey: e.target.value })}
+                          placeholder="Category tag (e.g. roots)"
+                          className="ml-auto rounded-lg border border-violet-500/50 bg-slate-900 px-2.5 py-1 text-xs text-violet-200"
+                        />
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 4. Advanced Flashcards Control */}
+            <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-violet-400" />
+                <p className="text-sm font-extrabold text-white">Flashcards Deck Controls</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-400">Header Title</label>
-                  <input
-                    type="text"
-                    value={config.headerTitle}
-                    onChange={(e) => setConfig({ ...config, headerTitle: e.target.value })}
+                  <label className="text-[11px] font-bold text-slate-400">Default Starting Deck</label>
+                  <select
+                    value={fc.defaultDeck}
+                    onChange={(e) =>
+                      setConfig({ ...config, flashcards: { ...fc, defaultDeck: e.target.value as any } })
+                    }
                     className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                  />
+                  >
+                    <option value="all">All Vocabulary</option>
+                    <option value="word">Today&apos;s Words</option>
+                    <option value="idiom">Idioms &amp; Phrases</option>
+                    <option value="ows">One-Word Sub.</option>
+                    <option value="syn_ant">Syn &amp; Antonyms</option>
+                    <option value="saved">Saved Bookmarks</option>
+                  </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-400">Ad Every (N cards)</label>
+                  <label className="text-[11px] font-bold text-slate-400">Card Limit (0 = All)</label>
                   <input
                     type="number"
-                    min={4}
-                    max={20}
-                    value={config.adEvery}
-                    onChange={(e) => setConfig({ ...config, adEvery: Math.max(4, Number(e.target.value) || 6) })}
+                    min={0}
+                    max={200}
+                    value={fc.cardLimit}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        flashcards: { ...fc, cardLimit: Math.max(0, Number(e.target.value) || 0) },
+                      })
+                    }
                     className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
                   />
                 </div>
               </div>
-              <div>
-                <label className="text-[11px] font-bold text-slate-400">Subtitle</label>
-                <input
-                  type="text"
-                  value={config.subtitle}
-                  onChange={(e) => setConfig({ ...config, subtitle: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                />
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-bold">
+                {[
+                  { key: "enabled" as const, label: "Deck Enabled" },
+                  { key: "showImage" as const, label: "Show Image" },
+                  { key: "showHindiHint" as const, label: "Front Hindi Hint" },
+                  { key: "showTrickOnBack" as const, label: "Trick on Back" },
+                  { key: "allowShuffle" as const, label: "Allow Shuffle" },
+                ].map((opt) => (
+                  <label
+                    key={opt.key}
+                    className="flex items-center justify-between rounded-lg border border-slate-700 bg-slate-950/60 px-2.5 py-2 cursor-pointer"
+                  >
+                    <span>{opt.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(fc[opt.key])}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          flashcards: { ...fc, [opt.key]: e.target.checked },
+                        })
+                      }
+                      className="h-4 w-4 accent-violet-500"
+                    />
+                  </label>
+                ))}
               </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs font-bold">
-            {[
-              { key: "enabled" as const, label: "Module Enabled" },
-              { key: "showDateStrip" as const, label: "Date Archive Strip" },
-              { key: "showTricks" as const, label: "Memory Tricks" },
-              { key: "showQuizButton" as const, label: "Quick Quiz Button" },
-              { key: "showHindi" as const, label: "Show Hindi Meaning" },
-              { key: "showExamples" as const, label: "Show Examples" },
-              { key: "adEnabled" as const, label: "Native Inline Ad (300×250)" },
-            ].map((item) => (
-              <label
-                key={item.key}
-                className="flex items-center justify-between rounded-xl border border-slate-700 bg-slate-900/60 px-3 py-2.5 cursor-pointer"
-              >
-                <span>{item.label}</span>
+            {/* 5. Bottom Practice Questions Section */}
+            <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-sky-400" />
+                  <p className="text-sm font-extrabold text-white">Below-Grid Practice Questions (Question Bank)</p>
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={ps.enabled}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        practiceSection: { ...ps, enabled: e.target.checked },
+                      })
+                    }
+                    className="h-4 w-4 accent-sky-500"
+                  />
+                  Enabled
+                </label>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
                 <input
-                  type="checkbox"
-                  checked={Boolean(config[item.key])}
-                  onChange={(e) => setConfig({ ...config, [item.key]: e.target.checked })}
-                  className="h-4 w-4 accent-violet-500"
+                  type="text"
+                  value={ps.title}
+                  onChange={(e) =>
+                    setConfig({ ...config, practiceSection: { ...ps, title: e.target.value } })
+                  }
+                  placeholder="Section Title"
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
                 />
-              </label>
-            ))}
-          </div>
+                <input
+                  type="text"
+                  value={ps.subtitle}
+                  onChange={(e) =>
+                    setConfig({ ...config, practiceSection: { ...ps, subtitle: e.target.value } })
+                  }
+                  placeholder="Subtitle"
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white sm:col-span-2"
+                />
+                <select
+                  value={ps.subjectKey}
+                  onChange={(e) =>
+                    setConfig({ ...config, practiceSection: { ...ps, subjectKey: e.target.value } })
+                  }
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                >
+                  <option value="english">English</option>
+                  <option value="quant">Quant</option>
+                  <option value="reasoning">Reasoning</option>
+                  <option value="ga">GA / GK</option>
+                </select>
+              </div>
+              <input
+                type="text"
+                value={ps.ctaLabel}
+                onChange={(e) =>
+                  setConfig({ ...config, practiceSection: { ...ps, ctaLabel: e.target.value } })
+                }
+                placeholder="CTA Button Label"
+                className="w-full sm:w-64 rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+              />
+            </div>
 
-          <button
-            onClick={saveConfig}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-violet-500 disabled:opacity-60"
-          >
-            <Save className="h-4 w-4" />
-            {saving ? "Saving..." : "Save Remote UI & Ad Config"}
-          </button>
-        </div>
-      )}
+            <button
+              onClick={saveConfig}
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-violet-500 disabled:opacity-60"
+            >
+              <Save className="h-4 w-4" />
+              {saving ? "Saving..." : "Save All Remote Controls & Ads"}
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }

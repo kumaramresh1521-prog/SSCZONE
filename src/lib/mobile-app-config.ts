@@ -185,6 +185,7 @@ export interface AdMobRemoteConfig {
   appOpenMaxPerDay: number;
   bannerUnitId: string;
   nativeUnitId: string;
+  nativeAdvancedUnitId?: string;
   rectUnitId: string;
   interstitialUnitId: string;
   rewardedUnitId: string;
@@ -638,6 +639,7 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       appOpenMaxPerDay: 2,
       bannerUnitId: "",
       nativeUnitId: "",
+      nativeAdvancedUnitId: "",
       rectUnitId: "",
       interstitialUnitId: "",
       rewardedUnitId: "",

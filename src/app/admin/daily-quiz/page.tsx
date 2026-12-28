@@ -89,8 +89,34 @@ export default function AdminDailyQuizPage() {
   const [formIsActive, setFormIsActive] = useState(true);
   const [formStatus, setFormStatus] = useState<"draft" | "approved">("approved");
 
-  // Question Import Method: "generator100" | "manual" | "txt" | "json" | "pdf"
-  const [importTab, setImportTab] = useState<"generator100" | "manual" | "txt" | "json" | "pdf">("generator100");
+  // Question Import Method: "generator100" | "englishMix" | "manual" | "txt" | "json" | "pdf"
+  const [importTab, setImportTab] = useState<"generator100" | "englishMix" | "manual" | "txt" | "json" | "pdf">("generator100");
+  const [engMixTopics, setEngMixTopics] = useState<
+    Array<{ key: string; label: string; count: number; isPassage?: boolean; alwaysRecommended?: boolean }>
+  >([
+    { key: "rc", label: "Reading Comprehension", count: 318, isPassage: true, alwaysRecommended: true },
+    { key: "cloze", label: "Cloze Test", count: 860, isPassage: true },
+    { key: "syn_ant", label: "Synonyms & Antonyms", count: 1503 },
+    { key: "ows", label: "One Word Substitution", count: 680 },
+    { key: "spelling", label: "Spelling Error", count: 630 },
+    { key: "filler", label: "Filler", count: 612 },
+    { key: "common_error", label: "Common Error", count: 688 },
+    { key: "sentence_imp", label: "Sentence Improvement", count: 785 },
+    { key: "idioms", label: "Idioms & Phrases", count: 762 },
+    { key: "voice_narr", label: "Voice & Narration", count: 485 },
+    { key: "para_jumble", label: "Para Jumble", count: 68 },
+  ]);
+  const [engSelectedKeys, setEngSelectedKeys] = useState<string[]>([
+    "rc",
+    "cloze",
+    "syn_ant",
+    "ows",
+    "common_error",
+    "sentence_imp",
+  ]);
+  const [engPerTopic, setEngPerTopic] = useState<number>(5);
+  const [engKeepRc, setEngKeepRc] = useState<boolean>(true);
+  const [engGenerating, setEngGenerating] = useState<boolean>(false);
   const [rawText, setRawText] = useState("");
   const [rawJson, setRawJson] = useState("");
   const [questionsList, setQuestionsList] = useState<DailyQuizQuestion[]>([]);
@@ -143,7 +169,65 @@ export default function AdminDailyQuizPage() {
         if (Array.isArray(d?.topics)) setAvailableTopics(d.topics);
       })
       .catch(() => {});
+    fetch("/api/admin/daily-quiz/generate-english-mix")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.topics) && d.topics.length > 0) setEngMixTopics(d.topics);
+      })
+      .catch(() => {});
   }, []);
+
+  const toggleEngTopic = (key: string) => {
+    if (engKeepRc && key === "rc") {
+      toast("Reading Comprehension is locked as Common (uncheck toggle to remove).");
+      return;
+    }
+    setEngSelectedKeys((prev) => {
+      if (prev.includes(key)) return prev.filter((k) => k !== key);
+      if (prev.length >= 6) {
+        toast.error("Maximum 6 topics allowed per quiz date.");
+        return prev;
+      }
+      return [...prev, key];
+    });
+  };
+
+  const handleGenerateEnglishMix = async (useRandom = false) => {
+    setEngGenerating(true);
+    try {
+      const res = await fetch("/api/admin/daily-quiz/generate-english-mix", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topics: engSelectedKeys,
+          questionsPerTopic: Math.min(10, Math.max(1, Number(engPerTopic) || 5)),
+          randomPick: useRandom,
+          keepRc: engKeepRc,
+          excludeUsed: true,
+          save: false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Generation failed");
+      const list = Array.isArray(data.questions) ? data.questions : [];
+      if (list.length === 0) throw new Error("No unused English questions matched.");
+      setQuestionsList(list);
+      setFormSubjectKey("english");
+      setFormDuration(Math.max(10, Math.round(list.length * 0.83)));
+      const topicNames = (data.topics || []).map((t: any) => t.label);
+      if (Array.isArray(data.topics) && useRandom) {
+        setEngSelectedKeys(data.topics.map((t: any) => t.key));
+      }
+      setFormTitle(`Daily English Practice (${formDate}): ${topicNames.slice(0, 3).join(", ")}${topicNames.length > 3 ? ` +${topicNames.length - 3}` : ""}`);
+      setFormTargetExam("SSC CGL / CHSL / CPO / MTS 2026");
+      toast.success(`Generated ${list.length} cross-checked English Qs across ${topicNames.length} topics!`);
+      setImportTab("manual");
+    } catch (err: any) {
+      toast.error(err?.message || "English quiz generation failed");
+    } finally {
+      setEngGenerating(false);
+    }
+  };
 
   const filteredTopicsForGen = useMemo(() => {
     if (generatorSubject === "mixed") return availableTopics;
@@ -979,6 +1063,17 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                     </button>
                     <button
                       type="button"
+                      onClick={() => setImportTab("englishMix")}
+                      className={`px-3 py-1.5 rounded-lg font-black transition-all cursor-pointer ${
+                        importTab === "englishMix"
+                          ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs"
+                          : "text-slate-700 hover:text-slate-900"
+                      }`}
+                    >
+                      📚 English Mix (Max 6)
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setImportTab("manual")}
                       className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                         importTab === "manual" ? "bg-blue-600 text-white shadow-xs" : "text-slate-700 hover:text-slate-900"
@@ -1015,6 +1110,112 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                     </button>
                   </div>
                 </div>
+
+                {/* TAB: ENGLISH TOPIC-MIX BUILDER (Max 6 Topics, 5 Qs each, RC Common) */}
+                {importTab === "englishMix" && (
+                  <div className="space-y-4 p-4 rounded-2xl bg-gradient-to-br from-emerald-50/70 via-teal-50/40 to-sky-50/40 border border-emerald-200/80">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold mb-1">
+                          📚 English Practice Set Builder
+                        </div>
+                        <h3 className="text-base font-black text-slate-900">
+                          Pick Up to 6 Topics × {engPerTopic} Qs (RC Common)
+                        </h3>
+                        <p className="text-xs text-slate-600 mt-1 max-w-xl">
+                          Automatically pulls linked 5-question passage blocks for Reading Comprehension &amp; Cloze Test, avoids questions already used in previous Daily Quizzes, and checks all 4 options + explanations.
+                        </p>
+                      </div>
+                      <div className="bg-white border border-emerald-200 px-3.5 py-2 rounded-xl text-right shadow-xs">
+                        <div className="text-[10px] font-bold uppercase text-emerald-700">Selected</div>
+                        <div className="text-lg font-black text-slate-900">
+                          {engSelectedKeys.length} / 6 <span className="text-xs font-bold text-slate-500">({engSelectedKeys.length * engPerTopic} Qs)</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {engMixTopics.map((t) => {
+                        const checked = engSelectedKeys.includes(t.key);
+                        const locked = engKeepRc && t.key === "rc";
+                        return (
+                          <button
+                            key={t.key}
+                            type="button"
+                            onClick={() => toggleEngTopic(t.key)}
+                            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition cursor-pointer ${
+                              checked
+                                ? "border-emerald-500 bg-white text-emerald-900 font-extrabold shadow-xs"
+                                : "border-slate-200 bg-white/70 text-slate-700 font-semibold hover:border-emerald-300"
+                            }`}
+                          >
+                            <span className="truncate">
+                              {checked ? "✓ " : ""}{t.label}
+                              {t.alwaysRecommended && (
+                                <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-700">
+                                  {locked ? "Common" : "RC"}
+                                </span>
+                              )}
+                            </span>
+                            <span className="shrink-0 text-[10px] font-bold text-slate-400">
+                              {t.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+                          Qs / Topic:
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={engPerTopic}
+                            onChange={(e) => setEngPerTopic(Math.min(10, Math.max(1, Number(e.target.value) || 5)))}
+                            className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-black"
+                          />
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={engKeepRc}
+                            onChange={(e) => {
+                              const next = e.target.checked;
+                              setEngKeepRc(next);
+                              if (next && !engSelectedKeys.includes("rc")) {
+                                setEngSelectedKeys((p) => ["rc", ...p.slice(0, 5)]);
+                              }
+                            }}
+                            className="h-4 w-4 accent-emerald-600"
+                          />
+                          Keep Reading Comprehension Common
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={engGenerating}
+                          onClick={() => handleGenerateEnglishMix(true)}
+                          className="rounded-xl border border-emerald-600 bg-white px-3.5 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+                        >
+                          {engGenerating ? "Generating..." : "🎲 Random 5 + RC"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={engGenerating || engSelectedKeys.length === 0}
+                          onClick={() => handleGenerateEnglishMix(false)}
+                          className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                        >
+                          {engGenerating ? "Generating..." : `Generate ${engSelectedKeys.length * engPerTopic} Qs Set`}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* TAB 1: 100 Qs RANDOM GENERATOR */}
                 {importTab === "generator100" && (

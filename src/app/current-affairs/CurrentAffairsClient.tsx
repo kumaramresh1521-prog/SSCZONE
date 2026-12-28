@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import AdBanner from "@/components/AdBanner";
 import {
   Bookmark,
   CalendarDays,
@@ -80,6 +82,8 @@ export default function CurrentAffairsClient({
   });
   const [catFilter, setCatFilter] = useState<string>("all");
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [embed, setEmbed] = useState(false);
+  const [quizOnlySaved, setQuizOnlySaved] = useState(false);
   const [inlineAnswers, setInlineAnswers] = useState<Record<string, number>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
@@ -87,6 +91,7 @@ export default function CurrentAffairsClient({
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
+      if (sp.get("embed") === "app") setEmbed(true);
       if (sp.get("theme") === "dark") setDark(true);
       const t = sp.get("tab");
       if (t === "saved" || t === "quiz" || t === "feed") setTab(t);
@@ -131,20 +136,30 @@ export default function CurrentAffairsClient({
     return m;
   }, [initialConfig.categories]);
 
+  const cleanCards = useMemo(
+    () => (initialCards || []).filter((c) => c && !String(c.id || "").startsWith("ca_seed_")),
+    [initialCards]
+  );
+
   const visibleCards = useMemo(() => {
-    return initialCards.filter((c) => {
+    return cleanCards.filter((c) => {
       if (tab === "saved" && !savedIds.includes(c.id)) return false;
       if (tab === "feed" && selectedDate && c.date !== selectedDate) return false;
       if (catFilter !== "all" && c.category !== catFilter) return false;
       return true;
     });
-  }, [initialCards, tab, savedIds, selectedDate, catFilter]);
+  }, [cleanCards, tab, savedIds, selectedDate, catFilter]);
+
+  useEffect(() => {
+    setQuizAnswers({});
+    setQuizSubmitted(false);
+  }, [selectedDate]);
 
   const quizPool = useMemo(() => {
-    const base = initialCards.filter((c) => c.mcq && c.mcq.options?.length === 4);
+    const base = cleanCards.filter((c) => c.mcq && c.mcq.options?.length === 4);
     const byDate = selectedDate ? base.filter((c) => c.date === selectedDate) : base;
     return byDate.length > 0 ? byDate : base;
-  }, [initialCards, selectedDate]);
+  }, [cleanCards, selectedDate]);
 
   const quizStats = useMemo(() => {
     let correct = 0;
@@ -168,34 +183,91 @@ export default function CurrentAffairsClient({
 
   return (
     <div className={dark ? "dark" : ""}>
-      <div className="min-h-screen bg-[#f4f7fb] text-slate-900 transition-colors dark:bg-[#0b1220] dark:text-slate-100">
-        <div className="mx-auto max-w-2xl px-3.5 pb-20 pt-4">
-          {/* Header */}
-          <div className="flex items-center justify-between gap-2 pb-3">
-            <div>
-              <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                {initialConfig.headerTitle || "Current Affairs"}
-              </h1>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Daily Exam Updates · SSC CGL, CHSL, CPO &amp; MTS
-              </p>
+      <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#0b1220] dark:text-slate-100 pb-16">
+        {/* Website-Matching Clean Header */}
+        {!embed && (
+          <section className="bg-white border-b border-slate-200/80 py-5 px-4 dark:bg-slate-900 dark:border-slate-800">
+            <div className="mx-auto max-w-5xl">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-2">
+                <Link href="/" className="hover:text-blue-600 transition-colors">Home</Link>
+                <span>/</span>
+                <span className="text-slate-800 font-semibold dark:text-slate-200">Current Affairs</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                    {initialConfig.headerTitle || "Daily Current Affairs"}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                    3-bullet exam updates, Static GK &amp; SSC-pattern practice quiz
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTab((cur) => (cur === "quiz" ? "feed" : "quiz"))}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold border transition cursor-pointer ${
+                      tab === "quiz"
+                        ? "bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                        : "bg-blue-600 border-blue-600 text-white hover:bg-blue-700"
+                    }`}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    {tab === "quiz" ? "Back to Feed" : `CA Quiz (${quizPool.length})`}
+                  </button>
+                  <button
+                    onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-extrabold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                  >
+                    <Languages className="h-3.5 w-3.5" /> {lang === "en" ? "EN / हि" : "हि / EN"}
+                  </button>
+                  <button
+                    onClick={() => setDark((d) => !d)}
+                    aria-label="Toggle theme"
+                    className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 cursor-pointer"
+                  >
+                    {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-extrabold text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <Languages className="h-3.5 w-3.5" /> {lang === "en" ? "EN / हि" : "हि / EN"}
-              </button>
-              <button
-                onClick={() => setDark((d) => !d)}
-                aria-label="Toggle theme"
-                className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300"
-              >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
-            </div>
+          </section>
+        )}
+
+        {!embed && (
+          <div className="mx-auto max-w-5xl px-4">
+            <AdBanner slot="ca-top-banner" className="my-3" />
           </div>
+        )}
+
+        <div className={`mx-auto ${readMode === "swipe" && tab !== "news" && tab !== "quiz" ? "max-w-2xl" : "max-w-5xl"} px-4 pt-3`}>
+          {embed && (
+            <div className="flex items-center justify-between gap-2 pb-3">
+              <div>
+                <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
+                  {initialConfig.headerTitle || "Current Affairs"}
+                </h1>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Daily Exam Updates · SSC CGL, CHSL, CPO &amp; MTS
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setLang((l) => (l === "en" ? "hi" : "en"))}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-extrabold text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Languages className="h-3.5 w-3.5" /> {lang === "en" ? "EN / हि" : "हि / EN"}
+                </button>
+                <button
+                  onClick={() => setDark((d) => !d)}
+                  aria-label="Toggle theme"
+                  className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300"
+                >
+                  {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Internal Segmented Tabs: Daily Feed | News | Saved (Quiz opens separately via ?tab=quiz) */}
           {tab !== "quiz" && (
@@ -260,7 +332,7 @@ export default function CurrentAffairsClient({
                       : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                   }`}
                 >
-                  All Dates ({initialCards.length})
+                  All Dates ({cleanCards.length})
                 </button>
                 <button
                   onClick={() => setShowMonth((v) => !v)}
@@ -475,9 +547,9 @@ export default function CurrentAffairsClient({
             </div>
           )}
 
-          {/* FEED & SAVED (Pure reading — NO attached quiz inside news cards!) */}
+          {/* FEED & SAVED (Responsive 2-col on desktop List mode, clean deck in Swipe mode) */}
           {tab !== "quiz" && tab !== "news" && (
-            <div className={readMode === "swipe" ? "h-[72vh] overflow-y-auto snap-y snap-mandatory space-y-4 pr-1" : "space-y-3"}>
+            <div className={readMode === "swipe" ? "h-[72vh] overflow-y-auto snap-y snap-mandatory space-y-4 pr-1" : "grid grid-cols-1 md:grid-cols-2 gap-4"}>
               {visibleCards.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
                   {tab === "saved"
@@ -497,57 +569,143 @@ export default function CurrentAffairsClient({
                   return (
                     <article
                       key={card.id}
-                      className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 ${
-                        readMode === "swipe" ? "snap-start min-h-[68vh] flex flex-col justify-between p-5" : ""
+                      className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${
+                        readMode === "swipe"
+                          ? "snap-start min-h-[68vh] flex flex-col justify-between"
+                          : "p-4"
                       }`}
                     >
-                      <div>
-                        <div className="mb-2 flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
-                                CAT_COLORS[card.category] || CAT_COLORS.national_gk
+                      {readMode === "swipe" && (
+                        <div className="relative flex h-44 flex-col justify-between overflow-hidden bg-gradient-to-br from-blue-600/10 via-indigo-500/10 to-sky-500/10 px-5 py-4 dark:from-indigo-950/70 dark:via-slate-900 dark:to-sky-950/50">
+                          {card.image_url && /^https?:\/\//i.test(card.image_url) && (
+                            <>
+                              <img
+                                src={card.image_url}
+                                alt={title}
+                                className="absolute inset-0 h-full w-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-b from-slate-950/55 via-slate-950/20 to-slate-950/70" />
+                            </>
+                          )}
+                          <div className="relative z-10 flex items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
+                                  card.image_url
+                                    ? "bg-slate-900/75 text-white"
+                                    : CAT_COLORS[card.category] || CAT_COLORS.national_gk
+                                }`}
+                              >
+                                {lang === "hi" ? catInfo?.hindiLabel || card.category : catInfo?.label || card.category}
+                              </span>
+                              {card.is_high_impact && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+                                  <Sparkles className="h-3 w-3" /> High Impact
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              onClick={() => toggleSave(card.id)}
+                              aria-label={isSaved ? "Remove bookmark" : "Save update"}
+                              className={`rounded-xl border p-1.5 transition ${
+                                isSaved
+                                  ? "border-amber-300 bg-amber-100 text-amber-600 dark:border-amber-500/40 dark:bg-amber-500/20 dark:text-amber-300"
+                                  : card.image_url
+                                  ? "border-white/30 bg-slate-900/60 text-white"
+                                  : "border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
                               }`}
                             >
-                              {lang === "hi" ? catInfo?.hindiLabel || card.category : catInfo?.label || card.category}
-                            </span>
-                            <span className="text-[11px] font-bold text-slate-400">
-                              {formatShortDate(card.date)}
-                            </span>
-                            {card.is_high_impact && (
-                              <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
-                                <Sparkles className="h-3 w-3" /> High Impact
-                              </span>
-                            )}
+                              <Bookmark className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`} />
+                            </button>
                           </div>
-                          <button
-                            onClick={() => toggleSave(card.id)}
-                            aria-label={isSaved ? "Remove bookmark" : "Save update"}
-                            className={`rounded-lg p-1.5 transition ${
-                              isSaved
-                                ? "bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300"
-                                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                            }`}
-                          >
-                            <Bookmark className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`} />
-                          </button>
+                          <div className={`relative z-10 flex items-center justify-between text-[11px] font-bold ${card.image_url ? "text-white" : "text-slate-600 dark:text-slate-300"}`}>
+                            <span>{formatShortDate(card.date)} · {card.source_name}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className={readMode === "swipe" ? "flex flex-1 flex-col justify-between p-5" : ""}>
+                        <div>
+                          {readMode !== "swipe" && (
+                            <div className="mb-2 flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
+                                    CAT_COLORS[card.category] || CAT_COLORS.national_gk
+                                  }`}
+                                >
+                                  {lang === "hi" ? catInfo?.hindiLabel || card.category : catInfo?.label || card.category}
+                                </span>
+                                <span className="text-[11px] font-bold text-slate-400">
+                                  {formatShortDate(card.date)}
+                                </span>
+                                {card.is_high_impact && (
+                                  <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+                                    <Sparkles className="h-3 w-3" /> High Impact
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => toggleSave(card.id)}
+                                aria-label={isSaved ? "Remove bookmark" : "Save update"}
+                                className={`rounded-lg p-1.5 transition ${
+                                  isSaved
+                                    ? "bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300"
+                                    : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                                }`}
+                              >
+                                <Bookmark className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`} />
+                              </button>
+                            </div>
+                          )}
+
+                          <h2 className={`${readMode === "swipe" ? "text-xl" : "text-base"} font-black leading-snug text-slate-900 dark:text-white`}>
+                            {title}
+                          </h2>
+                          {readMode === "swipe" && (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-extrabold text-blue-700 dark:bg-sky-500/20 dark:text-sky-200">
+                                {card.ssc_score ? `SSC Score ${card.ssc_score}/100` : "Exam Focused"}
+                              </span>
+                              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                                ~1 min read
+                              </span>
+                              {(card.title_hi || card.bullets_hi?.length) && (
+                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                                  EN / हि
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {(lang === "hi" && card.summary_hi ? card.summary_hi : card.summary_en) && (
+                            <p className="mt-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                              {lang === "hi" && card.summary_hi ? card.summary_hi : card.summary_en}
+                            </p>
+                          )}
+
+                          {initialConfig.showBullets && bullets?.length > 0 && (
+                            <ul className={`mt-3 ${readMode === "swipe" ? "space-y-2 text-[14px]" : "space-y-1.5 pl-4 list-disc text-sm"} leading-relaxed text-slate-700 dark:text-slate-200`}>
+                              {bullets.slice(0, readMode === "swipe" ? 3 : bullets.length).map((b, i) => (
+                                <li
+                                  key={i}
+                                  className={readMode === "swipe" ? "flex items-start gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 dark:border-slate-700/70 dark:bg-slate-800/70" : ""}
+                                >
+                                  {readMode === "swipe" && (
+                                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-blue-100 text-[10px] font-black text-blue-700 dark:bg-sky-500/20 dark:text-sky-200">
+                                      0{i + 1}
+                                    </span>
+                                  )}
+                                  <span>{b}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
 
-                        <h2 className={`${readMode === "swipe" ? "text-lg mt-2" : "text-base"} font-black leading-snug text-slate-900 dark:text-white`}>
-                          {title}
-                        </h2>
-
-                        {initialConfig.showBullets && bullets?.length > 0 && (
-                          <ul className={`mt-3 ${readMode === "swipe" ? "space-y-2.5 text-[15px]" : "space-y-1.5 text-sm"} pl-4 leading-relaxed text-slate-700 list-disc dark:text-slate-200`}>
-                            {bullets.map((b, i) => (
-                              <li key={i}>{b}</li>
-                            ))}
-                          </ul>
-                        )}
-
                         {initialConfig.showStaticGk && staticGk && (
-                          <div className="mt-3 rounded-xl border border-blue-200/70 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900 dark:border-sky-500/20 dark:bg-sky-950/40 dark:text-sky-100">
-                            <span className="font-black uppercase tracking-wider text-[10px] text-blue-700 dark:text-sky-300 mr-1.5">
+                          <div className="mt-4 rounded-xl border border-blue-200/70 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-900 dark:border-sky-500/20 dark:bg-sky-950/40 dark:text-sky-100">
+                            <span className="mr-1.5 text-[10px] font-black uppercase tracking-wider text-blue-700 dark:text-sky-300">
                               Static GK:
                             </span>
                             {staticGk}
@@ -555,21 +713,30 @@ export default function CurrentAffairsClient({
                         )}
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                        <span>
-                          Source: {card.source_name}
-                          {readMode === "swipe" ? ` · ${cIdx + 1}/${visibleCards.length}` : ""}
-                        </span>
-                        {card.source_url && (
-                          <a
-                            href={card.source_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-sky-400"
-                          >
-                            Ref <ExternalLink className="h-3 w-3" />
-                          </a>
+                      <div className={readMode === "swipe" ? "border-t border-slate-200 px-5 py-3 dark:border-slate-800" : "mt-4 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400"}>
+                        {readMode === "swipe" && (
+                          <div className="mb-2.5 h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                            <div
+                              className="h-full rounded-full bg-blue-600 dark:bg-sky-400"
+                              style={{ width: `${Math.round(((cIdx + 1) / Math.max(1, visibleCards.length)) * 100)}%` }}
+                            />
+                          </div>
                         )}
+                        <div className="flex w-full items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                          <span>
+                            Source: {card.source_name}
+                          </span>
+                          {card.source_url && /^https?:\/\//i.test(card.source_url) && (
+                            <a
+                              href={card.source_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-sky-400"
+                            >
+                              Ref <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </article>
                   );
@@ -638,19 +805,69 @@ export default function CurrentAffairsClient({
                     </div>
                   </div>
                 )}
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQuizOnlySaved(false)}
+                    className={`flex-1 rounded-xl border py-1.5 text-xs font-extrabold cursor-pointer ${
+                      !quizOnlySaved
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    }`}
+                  >
+                    All Questions ({quizPool.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuizOnlySaved(true)}
+                    className={`flex-1 inline-flex items-center justify-center gap-1 rounded-xl border py-1.5 text-xs font-extrabold cursor-pointer ${
+                      quizOnlySaved
+                        ? "border-amber-500 bg-amber-500 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    }`}
+                  >
+                    <Bookmark className={`h-3.5 w-3.5 ${quizOnlySaved ? "fill-current" : "text-amber-500"}`} />
+                    Saved ({quizPool.filter((c) => savedIds.includes(c.id)).length})
+                  </button>
+                </div>
               </div>
 
-              {quizPool.map((card, qIdx) => {
-                const mcq = card.mcq!;
-                const picked = quizAnswers[card.id];
-                return (
-                  <div
-                    key={card.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-                  >
-                    <p className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-                      Q{qIdx + 1}. {lang === "hi" && mcq.q_hi ? mcq.q_hi : mcq.q_en}
-                    </p>
+              {quizPool.filter((c) => !quizOnlySaved || savedIds.includes(c.id)).length === 0 && (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                  {quizOnlySaved
+                    ? "No saved quiz questions yet. Bookmark any question to revise it here."
+                    : "No CA quiz questions published yet. Add questions in the admin panel to show them here."}
+                </div>
+              )}
+
+              {quizPool
+                .filter((c) => !quizOnlySaved || savedIds.includes(c.id))
+                .map((card, qIdx) => {
+                  const mcq = card.mcq!;
+                  const picked = quizAnswers[card.id];
+                  const isSavedQ = savedIds.includes(card.id);
+                  return (
+                    <div
+                      key={card.id}
+                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="mb-3 flex items-start justify-between gap-2">
+                        <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          Q{qIdx + 1}. {lang === "hi" && mcq.q_hi ? mcq.q_hi : mcq.q_en}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => toggleSave(card.id)}
+                          aria-label="Save quiz question"
+                          className={`rounded-lg border p-1.5 shrink-0 cursor-pointer ${
+                            isSavedQ
+                              ? "border-amber-300 bg-amber-50 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300"
+                              : "border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800"
+                          }`}
+                        >
+                          <Bookmark className={`h-3.5 w-3.5 ${isSavedQ ? "fill-current" : ""}`} />
+                        </button>
+                      </div>
                     <div className="space-y-1.5">
                       {mcq.options.map((opt, oIdx) => {
                         const chosen = picked === oIdx;
@@ -691,9 +908,14 @@ export default function CurrentAffairsClient({
                         );
                       })}
                     </div>
-                    {quizSubmitted && (mcq.note || card.static_gk_en) && (
+                    {quizSubmitted && (mcq.note || card.static_gk_hi || card.static_gk_en) && (
                       <p className="mt-2.5 rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:bg-sky-950/40 dark:text-sky-100">
-                        {[mcq.note, card.static_gk_en].filter(Boolean).join(" · ")}
+                        {[
+                          mcq.note,
+                          lang === "hi" && card.static_gk_hi ? card.static_gk_hi : card.static_gk_en,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                     )}
                   </div>
@@ -702,6 +924,11 @@ export default function CurrentAffairsClient({
             </div>
           )}
         </div>
+        {!embed && (
+          <div className="mx-auto max-w-5xl px-4 mt-6">
+            <AdBanner slot="ca-bottom-banner" className="my-3" />
+          </div>
+        )}
       </div>
     </div>
   );

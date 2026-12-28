@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import { getVocabItemsAsync } from "@/lib/vocab-store";
+import { getVocabConfigAsync, getVocabItemsAsync } from "@/lib/vocab-store";
 import VocabClient from "./VocabClient";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Daily SSC Vocabulary | SSCZone",
+  title: "Daily SSC Vocabulary — Words, Idioms, OWS & Flashcards | SSCZone",
   description:
-    "Repeated SSC CGL, CHSL & CPO Idioms, One Word Substitutions, and Synonyms/Antonyms with Hindi meaning.",
+    "Interactive SSC CGL, CHSL & CPO vocabulary studio with Hindi meanings, illustrations, memory tricks, 3D flashcards, and SSC-pattern quiz.",
 };
 
 export default async function VocabPage() {
-  const all = await getVocabItemsAsync();
+  const [config, all] = await Promise.all([getVocabConfigAsync(), getVocabItemsAsync()]);
   const active = all.filter((x) => x.active !== false);
-  return <VocabClient items={active} />;
+  return <VocabClient items={active} config={config} />;
 }

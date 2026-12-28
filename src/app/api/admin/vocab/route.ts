@@ -5,10 +5,63 @@ import {
   saveVocabConfigAsync,
   getVocabItemsAsync,
   saveVocabItemsAsync,
+  DEFAULT_EXPLORE_TABS,
+  DEFAULT_FLASHCARD_CONFIG,
+  DEFAULT_PRACTICE_SECTION,
   type VocabConfig,
+  type VocabExploreTab,
   type VocabItem,
+  type VocabTabAction,
+  type VocabTabIcon,
   type VocabType,
 } from "@/lib/vocab-store";
+
+const VALID_ACTIONS = new Set<VocabTabAction>([
+  "word",
+  "idiom",
+  "ows",
+  "syn_ant",
+  "flashcards",
+  "quiz",
+  "custom",
+]);
+const VALID_ICONS = new Set<VocabTabIcon>([
+  "book",
+  "message",
+  "sparkles",
+  "repeat",
+  "layers",
+  "quiz",
+  "star",
+  "zap",
+  "bookmark",
+  "target",
+]);
+
+function sanitizeExploreTabs(raw: unknown, fallback: VocabExploreTab[]): VocabExploreTab[] {
+  if (!Array.isArray(raw) || raw.length === 0) return fallback;
+  return raw
+    .slice(0, 6)
+    .map((t: any, idx: number) => {
+      const action: VocabTabAction = VALID_ACTIONS.has(t?.action) ? t.action : "word";
+      const icon: VocabTabIcon = VALID_ICONS.has(t?.icon) ? t.icon : "book";
+      const rawColor = String(t?.accentColor || "#4F46E5").trim();
+      const accentColor = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : "#4F46E5";
+      return {
+        id: String(t?.id || `tab_${idx}`).trim().slice(0, 48),
+        title: String(t?.title || `Section ${idx + 1}`).trim().slice(0, 32),
+        subtitle: String(t?.subtitle || "").trim().slice(0, 48),
+        action,
+        accentColor,
+        icon,
+        categoryKey: t?.categoryKey ? String(t.categoryKey).trim().slice(0, 40) : undefined,
+        enabled: t?.enabled !== false,
+        order: typeof t?.order === "number" ? t.order : idx,
+      };
+    })
+    .sort((a, b) => a.order - b.order)
+    .map((t, idx) => ({ ...t, order: idx }));
+}
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +91,21 @@ export async function POST(req: NextRequest) {
     }
 
     const type: VocabType =
-      body?.type === "ows" || body?.type === "syn_ant" ? body.type : "idiom";
+      body?.type === "word" || body?.type === "ows" || body?.type === "syn_ant"
+        ? body.type
+        : "idiom";
+
+    const toList = (val: unknown): string[] | undefined => {
+      if (Array.isArray(val)) {
+        const clean = val.map((x) => String(x || "").trim()).filter(Boolean);
+        return clean.length > 0 ? clean : undefined;
+      }
+      if (typeof val === "string" && val.trim()) {
+        const clean = val.split(",").map((x) => x.trim()).filter(Boolean);
+        return clean.length > 0 ? clean : undefined;
+      }
+      return undefined;
+    };
 
     const items = await getVocabItemsAsync();
     const id = body?.id
@@ -47,19 +114,29 @@ export async function POST(req: NextRequest) {
     const idx = items.findIndex((x) => x.id === id);
 
     const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const rawImg = body?.image_url ? String(body.image_url).trim() : "";
+    const safeImg = /^https?:\/\//i.test(rawImg) ? rawImg : undefined;
     const entry: VocabItem = {
       id,
       date: /^\d{4}-\d{2}-\d{2}$/.test(String(body?.date || ""))
         ? String(body.date)
         : todayIst,
       type,
+      category: body?.category ? String(body.category).trim().slice(0, 40) : undefined,
       pos: body?.pos ? String(body.pos).trim() : undefined,
       term,
+      pronunciation_hi: body?.pronunciation_hi ? String(body.pronunciation_hi).trim() : undefined,
+      ipa: body?.ipa ? String(body.ipa).trim() : undefined,
+      image_url: safeImg,
       meaning_en: meaningEn,
       meaning_hi: String(body?.meaning_hi || "").trim(),
+      synonyms: toList(body?.synonyms),
+      antonyms: toList(body?.antonyms),
       trick: body?.trick ? String(body.trick).trim() : undefined,
       extra: body?.extra ? String(body.extra).trim() : undefined,
       example: body?.example ? String(body.example).trim() : undefined,
+      example_hi: body?.example_hi ? String(body.example_hi).trim() : undefined,
+      exam_tag: body?.exam_tag ? String(body.exam_tag).trim() : undefined,
       is_pinned: Boolean(body?.is_pinned),
       active: body?.active !== false,
       updated_at: new Date().toISOString(),
@@ -87,14 +164,93 @@ export async function PUT(req: NextRequest) {
       enabled: typeof body.enabled === "boolean" ? body.enabled : current.enabled,
       renderMode: body.renderMode === "webview" ? "webview" : "native",
       headerTitle: String(body.headerTitle || current.headerTitle).trim() || "Daily Vocabulary",
-      subtitle: String(body.subtitle || current.subtitle).trim(),
+      subtitle: String(body.subtitle ?? current.subtitle).trim(),
       showHindi: typeof body.showHindi === "boolean" ? body.showHindi : current.showHindi,
       showExamples: typeof body.showExamples === "boolean" ? body.showExamples : current.showExamples,
-      showDateStrip: typeof body.showDateStrip === "boolean" ? body.showDateStrip : current.showDateStrip,
+      showDateStrip: typeof body.showDateStrip === "boolean" ? body.showDateStrip : false,
       showTricks: typeof body.showTricks === "boolean" ? body.showTricks : current.showTricks,
       showQuizButton: typeof body.showQuizButton === "boolean" ? body.showQuizButton : current.showQuizButton,
       adEnabled: typeof body.adEnabled === "boolean" ? body.adEnabled : current.adEnabled,
+      adBannerEnabled:
+        typeof body.adBannerEnabled === "boolean" ? body.adBannerEnabled : current.adBannerEnabled,
+      adQuizResultEnabled:
+        typeof body.adQuizResultEnabled === "boolean"
+          ? body.adQuizResultEnabled
+          : current.adQuizResultEnabled,
+      adFlashcardEvery: Math.min(
+        30,
+        Math.max(0, Number(body.adFlashcardEvery ?? current.adFlashcardEvery ?? 0))
+      ),
       adEvery: Math.min(20, Math.max(4, Number(body.adEvery ?? current.adEvery))),
+      exploreTabs: sanitizeExploreTabs(body.exploreTabs, current.exploreTabs || DEFAULT_EXPLORE_TABS),
+      flashcards: {
+        ...DEFAULT_FLASHCARD_CONFIG,
+        ...current.flashcards,
+        ...(body.flashcards && typeof body.flashcards === "object"
+          ? {
+              enabled:
+                typeof body.flashcards.enabled === "boolean"
+                  ? body.flashcards.enabled
+                  : current.flashcards.enabled,
+              defaultDeck:
+                body.flashcards.defaultDeck === "word" ||
+                body.flashcards.defaultDeck === "idiom" ||
+                body.flashcards.defaultDeck === "ows" ||
+                body.flashcards.defaultDeck === "syn_ant" ||
+                body.flashcards.defaultDeck === "saved"
+                  ? body.flashcards.defaultDeck
+                  : "all",
+              showHindiHint:
+                typeof body.flashcards.showHindiHint === "boolean"
+                  ? body.flashcards.showHindiHint
+                  : current.flashcards.showHindiHint,
+              showImage:
+                typeof body.flashcards.showImage === "boolean"
+                  ? body.flashcards.showImage
+                  : current.flashcards.showImage,
+              showTrickOnBack:
+                typeof body.flashcards.showTrickOnBack === "boolean"
+                  ? body.flashcards.showTrickOnBack
+                  : current.flashcards.showTrickOnBack,
+              allowShuffle:
+                typeof body.flashcards.allowShuffle === "boolean"
+                  ? body.flashcards.allowShuffle
+                  : current.flashcards.allowShuffle,
+              cardLimit: Math.min(
+                200,
+                Math.max(0, Number(body.flashcards.cardLimit ?? current.flashcards.cardLimit ?? 0))
+              ),
+            }
+          : {}),
+      },
+      practiceSection: {
+        ...DEFAULT_PRACTICE_SECTION,
+        ...current.practiceSection,
+        ...(body.practiceSection && typeof body.practiceSection === "object"
+          ? {
+              enabled:
+                typeof body.practiceSection.enabled === "boolean"
+                  ? body.practiceSection.enabled
+                  : current.practiceSection.enabled,
+              title:
+                String(body.practiceSection.title || current.practiceSection.title)
+                  .trim()
+                  .slice(0, 48) || "Practice Questions",
+              subtitle: String(body.practiceSection.subtitle ?? current.practiceSection.subtitle)
+                .trim()
+                .slice(0, 90),
+              subjectKey:
+                String(body.practiceSection.subjectKey || "english")
+                  .trim()
+                  .toLowerCase()
+                  .slice(0, 24) || "english",
+              ctaLabel:
+                String(body.practiceSection.ctaLabel || "Open Topic Bank")
+                  .trim()
+                  .slice(0, 28) || "Open Topic Bank",
+            }
+          : {}),
+      },
     };
     await saveVocabConfigAsync(next);
     return NextResponse.json({ success: true, config: next });

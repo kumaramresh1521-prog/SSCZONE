@@ -43,6 +43,9 @@ export interface CurrentAffairsCard {
   static_gk_hi?: string;
   source_name: string;
   source_url?: string;
+  image_url?: string;
+  summary_en?: string;
+  summary_hi?: string;
   ssc_score: number; // 0..100
   status: "draft" | "approved" | "skipped";
   is_pinned?: boolean;
@@ -254,218 +257,9 @@ export function getIstTodayIso(): string {
   return ist.toISOString().slice(0, 10);
 }
 
-// Clean factual seed capsules so Calendar + Feed + Quiz work immediately on Day 1
+// No hardcoded fake/seed cards — return empty array until real items are added in Admin Panel.
 export function getSeedCurrentAffairs(): CurrentAffairsCard[] {
-  const now = new Date().toISOString();
-  const today = getIstTodayIso();
-  const dayOffset = (offset: number) => {
-    const dt = new Date(Date.now() + 5.5 * 60 * 60 * 1000 + offset * 86400 * 1000);
-    return dt.toISOString().slice(0, 10);
-  };
-
-  return [
-    {
-      id: "ca_seed_navic",
-      date: today,
-      category: "science_defence",
-      title_en: "NavIC Regional Navigation System & L1 Civilian Band",
-      title_hi: "NavIC क्षेत्रीय नेविगेशन प्रणाली एवं सिविलियन L1 बैंड",
-      bullets_en: [
-        "NavIC (IRNSS) provides positioning across India and 1,500 km around its borders.",
-        "Second-generation satellites add the L1 civilian band for smartphone compatibility.",
-        "Operated by ISRO with indigenous Rubidium atomic clocks.",
-      ],
-      bullets_hi: [
-        "NavIC भारत और सीमाओं के 1,500 किमी आसपास तक सटीक लोकेशन देता है।",
-        "दूसरी पीढ़ी के उपग्रहों में स्मार्टफोन सपोर्ट हेतु L1 बैंड जोड़ा गया।",
-        "ISRO द्वारा स्वदेशी रुबिडियम एटॉमिक क्लॉक के साथ संचालित।",
-      ],
-      static_gk_en: "ISRO HQ: Bengaluru · Founded: 15 Aug 1969 · First Chairman: Dr. Vikram Sarabhai",
-      static_gk_hi: "ISRO मुख्यालय: बेंगलुरु · स्थापना: 15 अगस्त 1969 · प्रथम अध्यक्ष: विक्रम साराभाई",
-      source_name: "ISRO Official",
-      source_url: "https://www.isro.gov.in/",
-      ssc_score: 96,
-      status: "approved",
-      is_pinned: true,
-      is_high_impact: true,
-      mcq: {
-        q_en: "Which new band in second-generation NavIC satellites improves smartphone support?",
-        q_hi: "दूसरी पीढ़ी के NavIC उपग्रहों में कौन-सा नया बैंड स्मार्टफोन सपोर्ट बढ़ाता है?",
-        options: ["L1 Band", "X Band", "Ka Band", "UHF Band"],
-        ans: 0,
-        note: "L1 civilian band matches consumer mobile GNSS chips.",
-      },
-      created_at: now,
-      updated_at: now,
-    },
-    {
-      id: "ca_seed_rbi_mpc",
-      date: today,
-      category: "economy",
-      title_en: "RBI Monetary Policy Committee (MPC) & Inflation Target Band",
-      title_hi: "RBI मौद्रिक नीति समिति (MPC) एवं मुद्रास्फीति लक्ष्य",
-      bullets_en: [
-        "6-member MPC (3 from RBI + 3 external) decides the benchmark Repo Rate.",
-        "Mandated CPI retail inflation target is 4% within a ±2% band (2% to 6%).",
-        "Created under amended RBI Act, 1934; meets at least four times a year.",
-      ],
-      bullets_hi: [
-        "6 सदस्यीय MPC (3 RBI + 3 बाहरी) रेपो दर तय करती है।",
-        "खुदरा मुद्रास्फीति (CPI) का लक्ष्य 4% (±2% दायरा, 2% से 6%) है।",
-        "RBI अधिनियम, 1934 के तहत गठित; वर्ष में कम से कम 4 बैठकें।",
-      ],
-      static_gk_en: "RBI Est.: 1 Apr 1935 (Hilton Young Comm.) · Nationalized: 1949 · HQ: Mumbai",
-      static_gk_hi: "RBI स्थापना: 1 अप्रैल 1935 · राष्ट्रीयकरण: 1949 · मुख्यालय: मुंबई",
-      source_name: "RBI Official",
-      source_url: "https://www.rbi.org.in/",
-      ssc_score: 94,
-      status: "approved",
-      is_pinned: false,
-      is_high_impact: true,
-      mcq: {
-        q_en: "How many total members comprise India’s Monetary Policy Committee (MPC)?",
-        q_hi: "भारत की मौद्रिक नीति समिति (MPC) में कुल कितने सदस्य होते हैं?",
-        options: ["4", "5", "6", "8"],
-        ans: 2,
-        note: "MPC has 3 RBI officials (led by Governor) + 3 Govt-appointed members.",
-      },
-      created_at: now,
-      updated_at: now,
-    },
-    {
-      id: "ca_seed_cag",
-      date: today,
-      category: "appointments",
-      title_en: "Key Constitutional Appointments & Articles for SSC Revision",
-      title_hi: "प्रमुख संवैधानिक नियुक्तियाँ एवं अनुच्छेद रिवीजन",
-      bullets_en: [
-        "President appoints the CAG, Attorney General, Chief Election Commissioner & UPSC Chair.",
-        "CAG audits Union and State government accounts as guardian of public purse.",
-        "Attorney General is the highest law officer of India under Article 76.",
-      ],
-      bullets_hi: [
-        "राष्ट्रपति CAG, महान्यायवादी, मुख्य चुनाव आयुक्त व UPSC अध्यक्ष नियुक्त करते हैं।",
-        "CAG केंद्र व राज्य सरकारों के खातों का ऑडिट करता है।",
-        "महान्यायवादी अनुच्छेद 76 के तहत भारत का सर्वोच्च विधि अधिकारी है।",
-      ],
-      static_gk_en: "CAG: Art. 148 · Attorney General: Art. 76 · ECI: Art. 324 · Finance Comm.: Art. 280",
-      static_gk_hi: "CAG: अनु. 148 · महान्यायवादी: अनु. 76 · निर्वाचन आयोग: अनु. 324 · वित्त आयोग: अनु. 280",
-      source_name: "Indian Polity Reference",
-      source_url: "https://www.pib.gov.in/",
-      ssc_score: 92,
-      status: "approved",
-      is_pinned: false,
-      is_high_impact: true,
-      mcq: {
-        q_en: "Which Article of the Indian Constitution establishes the CAG?",
-        q_hi: "भारतीय संविधान का कौन-सा अनुच्छेद CAG से संबंधित है?",
-        options: ["Article 76", "Article 148", "Article 280", "Article 324"],
-        ans: 1,
-        note: "Article 148 establishes the Comptroller and Auditor General of India.",
-      },
-      created_at: now,
-      updated_at: now,
-    },
-    {
-      id: "ca_seed_sahitya",
-      date: dayOffset(-1),
-      category: "awards",
-      title_en: "Sahitya Akademi Awards: 24 Recognized Indian Languages",
-      title_hi: "साहित्य अकादमी पुरस्कार: 24 मान्यता प्राप्त भाषाएँ",
-      bullets_en: [
-        "Presented annually for outstanding literary works in 24 languages.",
-        "Includes 22 Eighth Schedule languages plus English and Rajasthani.",
-        "Separate honours include Yuva Puraskar and Bal Sahitya Puraskar.",
-      ],
-      bullets_hi: [
-        "प्रतिवर्ष 24 भाषाओं में उत्कृष्ट साहित्य रचना के लिए प्रदान किया जाता है।",
-        "8वीं अनुसूची की 22 भाषाएँ + अंग्रेजी और राजस्थानी शामिल।",
-        "युवा पुरस्कार और बाल साहित्य पुरस्कार भी इसके अंतर्गत दिए जाते हैं।",
-      ],
-      static_gk_en: "Sahitya Akademi Est.: 1954 · HQ: New Delhi · 1st Jnanpith: G. Sankara Kurup",
-      static_gk_hi: "साहित्य अकादमी स्थापना: 1954 · मुख्यालय: नई दिल्ली",
-      source_name: "SSCZone Editorial",
-      ssc_score: 90,
-      status: "approved",
-      is_pinned: false,
-      is_high_impact: true,
-      mcq: {
-        q_en: "How many languages are eligible for the Sahitya Akademi Award?",
-        q_hi: "साहित्य अकादमी पुरस्कार कितनी भाषाओं में दिया जाता है?",
-        options: ["18", "22", "24", "26"],
-        ans: 2,
-        note: "22 Eighth Schedule + English + Rajasthani = 24 languages.",
-      },
-      created_at: now,
-      updated_at: now,
-    },
-    {
-      id: "ca_seed_exercises",
-      date: dayOffset(-2),
-      category: "summits",
-      title_en: "Joint Military Exercises: High-Yield Partner Countries",
-      title_hi: "प्रमुख संयुक्त सैन्य अभ्यास एवं सहभागी देश",
-      bullets_en: [
-        "Yudh Abhyas & Vajra Prahar: India–USA.",
-        "Garuda Shakti & Samudra Shakti: India–Indonesia.",
-        "Indra (Russia) and Dharma Guardian (Japan) appear regularly in SSC.",
-      ],
-      bullets_hi: [
-        "युद्ध अभ्यास और वज्र प्रहार: भारत–अमेरिका।",
-        "गरुड़ शक्ति व समुद्र शक्ति: भारत–इंडोनेशिया।",
-        "इंद्र (रूस) व धर्म गार्जियन (जापान) नियमित SSC प्रश्न हैं।",
-      ],
-      static_gk_en: "Malabar Exercise: Quad (India, USA, Japan, Australia)",
-      static_gk_hi: "मालाबार अभ्यास: क्वाड (भारत, अमेरिका, जापान, ऑस्ट्रेलिया)",
-      source_name: "SSCZone Editorial",
-      ssc_score: 91,
-      status: "approved",
-      is_pinned: false,
-      is_high_impact: true,
-      mcq: {
-        q_en: "Exercise 'Garuda Shakti' is conducted between India and which country?",
-        q_hi: "'गरुड़ शक्ति' सैन्य अभ्यास भारत और किस देश के बीच होता है?",
-        options: ["France", "Japan", "Indonesia", "Russia"],
-        ans: 2,
-        note: "Garuda = France (Air); Garuda Shakti = Indonesia (Army).",
-      },
-      created_at: now,
-      updated_at: now,
-    },
-    {
-      id: "ca_seed_days",
-      date: dayOffset(-2),
-      category: "books_days",
-      title_en: "Key December Observances: Maths Day to Veer Baal Diwas",
-      title_hi: "दिसंबर के प्रमुख दिवस: गणित दिवस से वीर बाल दिवस",
-      bullets_en: [
-        "22 Dec: National Mathematics Day (Srinivasa Ramanujan).",
-        "25 Dec: Good Governance Day (Atal Bihari Vajpayee).",
-        "26 Dec: Veer Baal Diwas commemorated nationwide.",
-      ],
-      bullets_hi: [
-        "22 दिसंबर: राष्ट्रीय गणित दिवस (श्रीनिवास रामानुजन)।",
-        "25 दिसंबर: सुशासन दिवस (अटल बिहारी वाजपेयी)।",
-        "26 दिसंबर: वीर बाल दिवस।",
-      ],
-      static_gk_en: "Constitution Day: 26 Nov · National Voters Day: 25 Jan",
-      static_gk_hi: "संविधान दिवस: 26 नवंबर · राष्ट्रीय मतदाता दिवस: 25 जनवरी",
-      source_name: "SSCZone Editorial",
-      ssc_score: 88,
-      status: "approved",
-      is_pinned: false,
-      is_high_impact: false,
-      mcq: {
-        q_en: "Good Governance Day in India is observed annually on:",
-        q_hi: "भारत में सुशासन दिवस प्रतिवर्ष किस दिन मनाया जाता है?",
-        options: ["22 Dec", "23 Dec", "25 Dec", "26 Dec"],
-        ans: 2,
-        note: "Birth anniversary of former PM Atal Bihari Vajpayee.",
-      },
-      created_at: now,
-      updated_at: now,
-    },
-  ];
+  return [];
 }
 
 export async function getCaConfigAsync(): Promise<CurrentAffairsConfig> {
@@ -506,8 +300,8 @@ export async function saveCaConfigAsync(config: CurrentAffairsConfig): Promise<b
 
 export async function getCaCardsAsync(): Promise<CurrentAffairsCard[]> {
   const saved = await getSiteSettingAsync<CurrentAffairsCard[] | null>(CA_ITEMS_KEY, null);
-  if (Array.isArray(saved) && saved.length > 0) return saved;
-  return getSeedCurrentAffairs();
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((c) => c && !String(c.id || "").startsWith("ca_seed_"));
 }
 
 export async function saveCaCardsAsync(cards: CurrentAffairsCard[]): Promise<boolean> {

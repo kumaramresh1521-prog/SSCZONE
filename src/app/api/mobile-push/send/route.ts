@@ -142,6 +142,7 @@ export async function POST(req: NextRequest) {
     const title = String(body?.title || "").trim();
     const message = String(body?.body || "").trim();
     const topic = String(body?.topic || "all_users").trim();
+    const targetToken = String(body?.targetToken || "").trim();
     const actionType = String(body?.actionType || "notifications").trim();
     const actionTarget = String(body?.actionTarget || "").trim();
     const alsoAddToFeed = Boolean(body?.alsoAddToFeed);
@@ -166,7 +167,7 @@ export async function POST(req: NextRequest) {
 
     const fcmPayload = {
       message: {
-        topic: safeTopic,
+        ...(targetToken ? { token: targetToken } : { topic: safeTopic }),
         notification: {
           title,
           body: message,
@@ -181,7 +182,7 @@ export async function POST(req: NextRequest) {
           priority: "HIGH",
           ttl: "86400s",
           notification: {
-            icon: "splashscreen_logo",
+            icon: "ic_notification",
             color: "#1e40af",
             channel_id: "ssczone_updates",
             sound: "default",
@@ -227,7 +228,7 @@ export async function POST(req: NextRequest) {
         id: `push_${Date.now()}`,
         title,
         body: message,
-        topic: safeTopic,
+        topic: targetToken ? "test_device" : safeTopic,
         actionType,
         actionTarget,
         fcmMessageId: fcmJson?.name || "",
@@ -275,7 +276,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       messageName: fcmJson?.name || null,
-      topic: safeTopic,
+      topic: targetToken ? "test_device" : safeTopic,
       history: nextHistory,
     });
   } catch (err: any) {

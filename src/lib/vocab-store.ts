@@ -3,19 +3,78 @@ import { getSiteSettingAsync, saveSiteSettingAsync } from "./site-settings";
 export const VOCAB_ITEMS_KEY = "vocab_capsules";
 export const VOCAB_CONFIG_KEY = "vocab_config";
 
-export type VocabType = "idiom" | "ows" | "syn_ant";
+export type VocabType = "word" | "idiom" | "ows" | "syn_ant";
+
+export type VocabTabAction =
+  | "word"
+  | "idiom"
+  | "ows"
+  | "syn_ant"
+  | "flashcards"
+  | "quiz"
+  | "custom";
+
+export type VocabTabIcon =
+  | "book"
+  | "message"
+  | "sparkles"
+  | "repeat"
+  | "layers"
+  | "quiz"
+  | "star"
+  | "zap"
+  | "bookmark"
+  | "target";
+
+export interface VocabExploreTab {
+  id: string;
+  title: string;
+  subtitle: string;
+  action: VocabTabAction;
+  accentColor: string;
+  icon: VocabTabIcon;
+  categoryKey?: string;
+  enabled: boolean;
+  order: number;
+}
+
+export interface VocabFlashcardConfig {
+  enabled: boolean;
+  defaultDeck: "all" | VocabType | "saved";
+  showHindiHint: boolean;
+  showImage: boolean;
+  showTrickOnBack: boolean;
+  allowShuffle: boolean;
+  cardLimit: number; // 0 = all
+}
+
+export interface VocabPracticeSectionConfig {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  subjectKey: string;
+  ctaLabel: string;
+}
 
 export interface VocabItem {
   id: string;
   date?: string; // YYYY-MM-DD (IST)
   type: VocabType;
+  category?: string; // Optional custom tag matching VocabExploreTab.categoryKey
   pos?: string; // noun, verb, adj, adv, idiom, phrase, ows
   term: string;
+  pronunciation_hi?: string; // e.g. "(गैलंट्री)"
+  ipa?: string; // e.g. "/ˈɡæləntri/"
+  image_url?: string; // Optional illustration URL (R2/CDN)
   meaning_en: string;
   meaning_hi: string;
+  synonyms?: string[]; // Clean array for green pills
+  antonyms?: string[]; // Clean array for rose pills
   trick?: string; // Short mnemonic / memory trick
   example?: string;
-  extra?: string; // Synonyms / Antonyms / Related words
+  example_hi?: string;
+  extra?: string; // Legacy combined Synonyms / Antonyms / Related words
+  exam_tag?: string; // e.g. "SSC CGL / CHSL"
   is_pinned?: boolean;
   active?: boolean;
   updated_at?: string;
@@ -31,23 +90,116 @@ export interface VocabConfig {
   showDateStrip: boolean;
   showTricks: boolean;
   showQuizButton: boolean;
-  adEnabled: boolean; // Inline 300x250 AdMob ONLY in Native mode (NEVER in WebView!)
-  adEvery: number;
+  adEnabled: boolean; // Native AdMob ONLY (NEVER in WebView!)
+  adBannerEnabled: boolean;
+  adQuizResultEnabled: boolean;
+  adFlashcardEvery: number; // 0 = off, else 5..25
+  adEvery: number; // Inline native ad every N cards in scrollable feeds
+  exploreTabs: VocabExploreTab[];
+  flashcards: VocabFlashcardConfig;
+  practiceSection: VocabPracticeSectionConfig;
   updatedAt?: string;
 }
+
+export const DEFAULT_EXPLORE_TABS: VocabExploreTab[] = [
+  {
+    id: "tab_words",
+    title: "Today's Words",
+    subtitle: "Visual cards with Hindi",
+    action: "word",
+    accentColor: "#4F46E5",
+    icon: "book",
+    enabled: true,
+    order: 0,
+  },
+  {
+    id: "tab_idioms",
+    title: "Idioms & Phrases",
+    subtitle: "High-yield SSC idioms",
+    action: "idiom",
+    accentColor: "#D97706",
+    icon: "message",
+    enabled: true,
+    order: 1,
+  },
+  {
+    id: "tab_ows",
+    title: "One-Word Sub.",
+    subtitle: "Exam repeated terms",
+    action: "ows",
+    accentColor: "#0284C7",
+    icon: "sparkles",
+    enabled: true,
+    order: 2,
+  },
+  {
+    id: "tab_syn_ant",
+    title: "Syn & Antonyms",
+    subtitle: "Word pairs & tricks",
+    action: "syn_ant",
+    accentColor: "#059669",
+    icon: "repeat",
+    enabled: true,
+    order: 3,
+  },
+  {
+    id: "tab_flashcards",
+    title: "Flashcards",
+    subtitle: "3D flip & recall deck",
+    action: "flashcards",
+    accentColor: "#7C3AED",
+    icon: "layers",
+    enabled: true,
+    order: 4,
+  },
+  {
+    id: "tab_quiz",
+    title: "Vocab Quiz",
+    subtitle: "SSC pattern +2 / -0.5",
+    action: "quiz",
+    accentColor: "#E11D48",
+    icon: "quiz",
+    enabled: true,
+    order: 5,
+  },
+];
+
+export const DEFAULT_FLASHCARD_CONFIG: VocabFlashcardConfig = {
+  enabled: true,
+  defaultDeck: "all",
+  showHindiHint: false,
+  showImage: true,
+  showTrickOnBack: true,
+  allowShuffle: true,
+  cardLimit: 0,
+};
+
+export const DEFAULT_PRACTICE_SECTION: VocabPracticeSectionConfig = {
+  enabled: true,
+  title: "Practice Questions",
+  subtitle: "Solve topic-wise SSC English MCQs from Question Bank",
+  subjectKey: "english",
+  ctaLabel: "Open Topic Bank",
+};
 
 export const DEFAULT_VOCAB_CONFIG: VocabConfig = {
   enabled: true,
   renderMode: "native",
   headerTitle: "Daily Vocabulary",
-  subtitle: "Idioms, One-Word Sub. & Syn/Ant",
+  subtitle: "Words, Idioms, OWS & Flashcards",
   showHindi: true,
   showExamples: true,
-  showDateStrip: true,
+  showDateStrip: false,
   showTricks: true,
   showQuizButton: true,
   adEnabled: false, // Safe OFF default until AdMob status is Ready
+  adBannerEnabled: false,
+  adQuizResultEnabled: true,
+  adFlashcardEvery: 0,
   adEvery: 6,
+  exploreTabs: DEFAULT_EXPLORE_TABS,
+  flashcards: DEFAULT_FLASHCARD_CONFIG,
+  practiceSection: DEFAULT_PRACTICE_SECTION,
 };
 
 function istDayOffset(offset: number): string {
@@ -163,14 +315,40 @@ export function getSeedVocabItems(): VocabItem[] {
 export async function getVocabConfigAsync(): Promise<VocabConfig> {
   const saved = await getSiteSettingAsync<Partial<VocabConfig> | null>(VOCAB_CONFIG_KEY, null);
   if (!saved || typeof saved !== "object") return DEFAULT_VOCAB_CONFIG;
+  const exploreTabs =
+    Array.isArray(saved.exploreTabs) && saved.exploreTabs.length > 0
+      ? saved.exploreTabs
+          .slice(0, 6)
+          .map((t, idx) => ({
+            ...DEFAULT_EXPLORE_TABS[idx % DEFAULT_EXPLORE_TABS.length],
+            ...t,
+            order: typeof t?.order === "number" ? t.order : idx,
+          }))
+          .sort((a, b) => a.order - b.order)
+      : DEFAULT_EXPLORE_TABS;
   return {
     ...DEFAULT_VOCAB_CONFIG,
     ...saved,
     renderMode: saved.renderMode === "webview" ? "webview" : "native",
-    showDateStrip: typeof saved.showDateStrip === "boolean" ? saved.showDateStrip : true,
+    showDateStrip: typeof saved.showDateStrip === "boolean" ? saved.showDateStrip : false,
     showTricks: typeof saved.showTricks === "boolean" ? saved.showTricks : true,
     showQuizButton: typeof saved.showQuizButton === "boolean" ? saved.showQuizButton : true,
+    adBannerEnabled: typeof saved.adBannerEnabled === "boolean" ? saved.adBannerEnabled : false,
+    adQuizResultEnabled: typeof saved.adQuizResultEnabled === "boolean" ? saved.adQuizResultEnabled : true,
+    adFlashcardEvery: Math.min(30, Math.max(0, Number(saved.adFlashcardEvery ?? 0))),
     adEvery: Math.min(20, Math.max(4, Number(saved.adEvery ?? DEFAULT_VOCAB_CONFIG.adEvery))),
+    exploreTabs,
+    flashcards: {
+      ...DEFAULT_FLASHCARD_CONFIG,
+      ...(saved.flashcards && typeof saved.flashcards === "object" ? saved.flashcards : {}),
+      cardLimit: Math.min(200, Math.max(0, Number(saved.flashcards?.cardLimit ?? 0))),
+    },
+    practiceSection: {
+      ...DEFAULT_PRACTICE_SECTION,
+      ...(saved.practiceSection && typeof saved.practiceSection === "object"
+        ? saved.practiceSection
+        : {}),
+    },
   };
 }
 
@@ -183,8 +361,7 @@ export async function saveVocabConfigAsync(config: VocabConfig): Promise<boolean
 
 export async function getVocabItemsAsync(): Promise<VocabItem[]> {
   const saved = await getSiteSettingAsync<VocabItem[] | null>(VOCAB_ITEMS_KEY, null);
-  if (Array.isArray(saved) && saved.length > 0) return saved;
-  return getSeedVocabItems();
+  return Array.isArray(saved) ? saved : [];
 }
 
 export async function saveVocabItemsAsync(items: VocabItem[]): Promise<boolean> {

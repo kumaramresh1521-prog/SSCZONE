@@ -3559,6 +3559,7 @@ export default function MobileAppAdminPage() {
                   appOpenMaxPerDay: 2,
                   bannerUnitId: "",
                   nativeUnitId: "",
+                  nativeAdvancedUnitId: "",
                   rectUnitId: "",
                   interstitialUnitId: "",
                   rewardedUnitId: "",
@@ -3955,7 +3956,8 @@ export default function MobileAppAdminPage() {
                         {[
                           { key: "publisherId" as const, label: "Publisher ID (app-ads.txt)", ph: "pub-3064744425238025" },
                           { key: "bannerUnitId" as const, label: "Banner Ad Unit ID", ph: "ca-app-pub-3064744425238025/..." },
-                          { key: "nativeUnitId" as const, label: "Q-Bank Inline Unit ID", ph: "ca-app-pub-3064744425238025/..." },
+                          { key: "nativeUnitId" as const, label: "Q-Bank Legacy Inline ID", ph: "ca-app-pub-3064744425238025/..." },
+                          { key: "nativeAdvancedUnitId" as const, label: "Native Advanced Unit ID (CA / Vocab / Q-Bank)", ph: "ca-app-pub-3064744425238025/8020918527" },
                           { key: "rectUnitId" as const, label: "Result 300×250 Unit ID", ph: "ca-app-pub-3064744425238025/..." },
                           { key: "interstitialUnitId" as const, label: "Interstitial Unit ID", ph: "ca-app-pub-3064744425238025/..." },
                           { key: "rewardedUnitId" as const, label: "Rewarded Video Unit ID", ph: "ca-app-pub-3064744425238025/..." },

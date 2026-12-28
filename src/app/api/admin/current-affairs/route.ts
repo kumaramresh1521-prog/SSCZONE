@@ -92,6 +92,12 @@ export async function POST(req: NextRequest) {
       static_gk_hi: body?.static_gk_hi ? String(body.static_gk_hi).trim() : undefined,
       source_name: String(body?.source_name || "SSCZone Editorial").trim(),
       source_url: body?.source_url ? String(body.source_url).trim() : undefined,
+      image_url:
+        body?.image_url && /^https?:\/\//i.test(String(body.image_url).trim())
+          ? String(body.image_url).trim()
+          : undefined,
+      summary_en: body?.summary_en ? String(body.summary_en).trim() : undefined,
+      summary_hi: body?.summary_hi ? String(body.summary_hi).trim() : undefined,
       ssc_score: Math.min(100, Math.max(0, Number(body?.ssc_score ?? 90))),
       status:
         body?.status === "draft" || body?.status === "skipped" ? body.status : "approved",

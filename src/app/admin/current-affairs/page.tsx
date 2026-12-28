@@ -47,6 +47,9 @@ interface DraftForm {
   category: CaCategoryId;
   source_name: string;
   source_url: string;
+  image_url: string;
+  summary_en: string;
+  summary_hi: string;
   title_en: string;
   title_hi: string;
   bullets_en: string;
@@ -72,6 +75,9 @@ const emptyForm = (defaultDate = getIstToday()): DraftForm => ({
   category: "national_gk",
   source_name: "SSCZone Editorial",
   source_url: "",
+  image_url: "",
+  summary_en: "",
+  summary_hi: "",
   title_en: "",
   title_hi: "",
   bullets_en: "",
@@ -239,6 +245,9 @@ export default function AdminCurrentAffairsPage() {
       category: card.category,
       source_name: card.source_name || "",
       source_url: card.source_url || "",
+      image_url: card.image_url || "",
+      summary_en: card.summary_en || "",
+      summary_hi: card.summary_hi || "",
       title_en: card.title_en || "",
       title_hi: card.title_hi || "",
       bullets_en: (card.bullets_en || []).join("\n"),
@@ -285,6 +294,9 @@ export default function AdminCurrentAffairsPage() {
           category: form.category,
           source_name: form.source_name,
           source_url: form.source_url,
+          image_url: form.image_url,
+          summary_en: form.summary_en,
+          summary_hi: form.summary_hi,
           title_en: form.title_en,
           title_hi: form.title_hi,
           bullets_en: form.bullets_en,
@@ -769,6 +781,9 @@ export default function AdminCurrentAffairsPage() {
                 className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="text-[11px] font-bold text-slate-400">Reference URL (Optional)</label>
               <input
@@ -778,6 +793,27 @@ export default function AdminCurrentAffairsPage() {
                 placeholder="https://www.pib.gov.in/..."
                 className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
               />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">
+                Cover Image URL (Optional — shown at top in Scroll mode)
+              </label>
+              <div className="mt-1 flex items-center gap-2">
+                <input
+                  type="url"
+                  value={form.image_url}
+                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                  placeholder="https://.../banner.jpg"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
+                />
+                {form.image_url && /^https?:\/\//i.test(form.image_url) && (
+                  <img
+                    src={form.image_url}
+                    alt="Preview"
+                    className="h-9 w-14 shrink-0 rounded-md border border-slate-600 object-cover"
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -798,6 +834,33 @@ export default function AdminCurrentAffairsPage() {
                 type="text"
                 value={form.title_hi}
                 onChange={(e) => setForm({ ...form, title_hi: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">
+                Short Overview / Context — English (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={form.summary_en}
+                onChange={(e) => setForm({ ...form, summary_en: e.target.value })}
+                placeholder="1–2 line quick summary shown above key points..."
+                className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-400">
+                Short Overview / Context — Hindi (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={form.summary_hi}
+                onChange={(e) => setForm({ ...form, summary_hi: e.target.value })}
+                placeholder="मुख्य बिंदुओं के ऊपर संक्षिप्त विवरण..."
                 className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
               />
             </div>

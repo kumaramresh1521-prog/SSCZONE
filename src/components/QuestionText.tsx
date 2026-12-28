@@ -361,12 +361,16 @@ function splitErrorOrJumbleFragments(
     return ["P", "Q", "R", "S"].map((lbl, i) => ({ label: lbl, text: suffixPqrs[i + 1].trim() }));
   }
 
-  // Never split cloze blanks, Markdown tables, diagrams, or Match-Column grids into statement cards
+  // Never split cloze blanks, Markdown tables, diagrams, underlined spelling passages, or Match-Column grids into statement cards
   if (
     trimmed.includes("|") ||
     trimmed.includes("![") ||
     /_{3,}|\(\d+\)\s*_{2,}/.test(trimmed) ||
     /^\s*(?:\*\*\s*)?(?:PASSAGE|Comprehension)\b/i.test(trimmed) ||
+    /(?:^|\n)\s*(?:\*\*\s*)?(?:PASSAGE|Comprehension)\s*:/i.test(trimmed) ||
+    /\b(?:some words have been deleted|fill in the blanks? with the help of|select the most appropriate option for each blank|four words are (?:underlined|highlighted|bold|in bold|given in bold)|one word is misspelt)\b/i.test(
+      trimmed
+    ) ||
     /\b(?:Column\s+[AB]|List[- ]+I|List[- ]+II)\b/i.test(trimmed)
   ) {
     return null;
@@ -411,15 +415,53 @@ function splitErrorOrJumbleFragments(
     input.replace(splitRe, (ws, offset, full) => {
       const markerStart = offset + ws.length;
       const rest = full.slice(markerStart);
+      const lineStart = full.lastIndexOf("\n", offset - 1) + 1;
+      const beforeOnLine = full.slice(lineStart, offset);
       if (
         !rest.startsWith("(") &&
         /^(?:S[1-6]|[OPQRST]|[ABCD]|i{1,3}|iv|I{1,3}|IV|[1-6])\)/.test(rest)
       ) {
-        const lineStart = full.lastIndexOf("\n", offset - 1) + 1;
-        const beforeOnLine = full.slice(lineStart, offset);
         if (beforeOnLine.lastIndexOf("(") > beforeOnLine.lastIndexOf(")")) {
           return ws;
         }
+      }
+      const beforeTrimmed = beforeOnLine.trimEnd();
+      // Never split honorific/abbreviation initials: "Mr. R. Patel", "Dr. A. Kumar", "No. 1", "Fig. 2"
+      if (
+        /(?:^|[\s,(])(?:Mr|Mrs|Ms|Dr|Prof|St|Shri|Smt|Sri|Gen|Col|Maj|Capt|Lt|Jr|Sr|Rev|Hon|No|Nos|Fig|Figs|Vol|Art|Sec|Ch|Pt)\.$/i.test(
+          beforeTrimmed
+        )
+      ) {
+        return ws;
+      }
+      // Never split sentence-ending enumerations: "numbered I, II, III and IV.", "named P, Q, R and S.", "fixed as S1 and S5."
+      if (
+        /(?:^|[\s,(])(?:I|II|III|Ill|IV|V|VI|i|ii|iii|iv|v|P|Q|R|S|T|O|A|B|C|D|S[1-6]|[1-6])\s*,?\s+(?:and|or|&|और|एवं|तथा|या)$/i.test(
+          beforeTrimmed
+        )
+      ) {
+        return ws;
+      }
+      // Never split bare list items separated by commas: "I, II, III." / "P, Q, R,"
+      if (/(?:^|[\s,(])(?:I|II|III|Ill|IV|V|P|Q|R|S|T|O|A|B|C|D|S[1-6]|[1-6]),$/i.test(beforeTrimmed)) {
+        return ws;
+      }
+      // Never split structural/proper-name labels: "Part IV.", "Article I.", "World War II.", "Statement I.", "Tier II."
+      if (
+        /(?:^|[\s,(])(?:Part|Parts|Article|Articles|Section|Sections|Chapter|Chapters|Schedule|Schedules|Rule|Rules|Phase|Stage|Tier|War|Class|Grade|Type|Group|List|Column|Statement|Conclusion|Figure|Appendix|Annex|Annexure|Volume|Block|Level|Set|Case|King|Queen|Pope|Henry|Charles|George|Louis|Edward|Elizabeth|John|Paul|Richard|William|Alexander|Napoleon|World|named|numbered|labelled|labeled|marked|called|titled|designated|as)$/i.test(
+          beforeTrimmed
+        )
+      ) {
+        return ws;
+      }
+      // Never split mid-sentence inline parenthesized cloze blanks: "...more (1) than ever before..."
+      if (
+        /^\([1-6]\)(?:\s|$)/.test(rest) &&
+        !/(?:error|segment|split into|divided into|jumbled|rearrange|order|sequence)/i.test(full) &&
+        /[a-zA-Z0-9,]$/.test(beforeTrimmed) &&
+        !/[:.;?!।/]$/.test(beforeTrimmed)
+      ) {
+        return ws;
       }
       return "\n";
     });

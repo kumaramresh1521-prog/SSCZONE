@@ -5,11 +5,15 @@ import {
   saveVocabConfigAsync,
   getVocabItemsAsync,
   saveVocabItemsAsync,
+  getVocabDailyQuizAsync,
+  saveVocabDailyQuizAsync,
   DEFAULT_EXPLORE_TABS,
   DEFAULT_FLASHCARD_CONFIG,
   DEFAULT_PRACTICE_SECTION,
+  DEFAULT_DAILY_QUIZ_SECTION,
   DEFAULT_VOCAB_ROTATION,
   type VocabConfig,
+  type VocabDailyQuizItem,
   type VocabExploreTab,
   type VocabItem,
   type VocabRotationMode,
@@ -70,9 +74,13 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
-  const [config, items] = await Promise.all([getVocabConfigAsync(), getVocabItemsAsync()]);
+  const [config, items, dailyQuizItems] = await Promise.all([
+    getVocabConfigAsync(),
+    getVocabItemsAsync(),
+    getVocabDailyQuizAsync(),
+  ]);
   return NextResponse.json(
-    { success: true, config, items },
+    { success: true, config, items, dailyQuizItems },
     { headers: { "Cache-Control": "no-store, max-age=0" } }
   );
 }
@@ -95,6 +103,59 @@ export async function POST(req: NextRequest) {
       return undefined;
     };
     const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    // Save Daily Quiz questions (single or bulk array) into vocab_daily_quiz
+    if (body?.action === "save_daily_quiz") {
+      const incoming = Array.isArray(body?.quizItems) ? body.quizItems : [body];
+      const existing = await getVocabDailyQuizAsync();
+      const seen = new Set(existing.map((q) => q.question.trim().toLowerCase()));
+      const added: VocabDailyQuizItem[] = [];
+      let skipped = 0;
+      const nowIso = new Date().toISOString();
+      const ansLetterToIdx = (v: unknown): 0 | 1 | 2 | 3 => {
+        if (typeof v === "number" && v >= 0 && v <= 3) return v as 0 | 1 | 2 | 3;
+        const s = String(v || "").trim().toUpperCase();
+        if (s === "B" || s === "2") return 1;
+        if (s === "C" || s === "3") return 2;
+        if (s === "D" || s === "4") return 3;
+        return 0;
+      };
+      for (let i = 0; i < incoming.length; i++) {
+        const r = incoming[i];
+        const qText = String(r?.question || "").trim();
+        const opts = Array.isArray(r?.options)
+          ? r.options.map((x: unknown) => String(x || "").trim())
+          : [r?.optionA, r?.optionB, r?.optionC, r?.optionD].map((x) => String(x || "").trim());
+        if (!qText || opts.length < 4 || opts.slice(0, 4).some((o: string) => !o)) {
+          skipped++;
+          continue;
+        }
+        const key = qText.toLowerCase();
+        if (seen.has(key)) {
+          skipped++;
+          continue;
+        }
+        seen.add(key);
+        added.push({
+          id: `vdq_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(r?.date || "")) ? String(r.date) : todayIst,
+          question: qText,
+          options: [opts[0], opts[1], opts[2], opts[3]],
+          answerIndex: ansLetterToIdx(r?.answerIndex ?? r?.answer),
+          explanation: r?.explanation ? String(r.explanation).trim() : undefined,
+          active: true,
+          updated_at: nowIso,
+        });
+      }
+      const nextList = [...added, ...existing];
+      await saveVocabDailyQuizAsync(nextList);
+      return NextResponse.json({
+        success: true,
+        added: added.length,
+        skipped,
+        dailyQuizItems: nextList,
+      });
+    }
 
     // Bulk import path (500-5000+ OWS / Idioms / Syn-Ant / Words in one save!)
     if (Array.isArray(body?.items)) {
@@ -320,6 +381,31 @@ export async function PUT(req: NextRequest) {
             }
           : {}),
       },
+      dailyQuizSection: {
+        ...DEFAULT_DAILY_QUIZ_SECTION,
+        ...current.dailyQuizSection,
+        ...(body.dailyQuizSection && typeof body.dailyQuizSection === "object"
+          ? {
+              enabled:
+                typeof body.dailyQuizSection.enabled === "boolean"
+                  ? body.dailyQuizSection.enabled
+                  : current.dailyQuizSection?.enabled ?? true,
+              title:
+                String(body.dailyQuizSection.title || current.dailyQuizSection?.title || "Daily Quiz")
+                  .trim()
+                  .slice(0, 48) || "Daily Quiz",
+              subtitle: String(
+                body.dailyQuizSection.subtitle ?? current.dailyQuizSection?.subtitle ?? ""
+              )
+                .trim()
+                .slice(0, 96),
+              ctaLabel:
+                String(body.dailyQuizSection.ctaLabel || "Start Quiz")
+                  .trim()
+                  .slice(0, 28) || "Start Quiz",
+            }
+          : {}),
+      },
       rotation: {
         mode: (body.rotation?.mode === "newest" || body.rotation?.mode === "full" || body.rotation?.mode === "daily_random"
           ? body.rotation.mode
@@ -370,7 +456,15 @@ export async function DELETE(req: NextRequest) {
   if (denied) return denied;
 
   const id = req.nextUrl.searchParams.get("id") || "";
+  const scope = req.nextUrl.searchParams.get("scope") || "";
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
+
+  if (scope === "daily_quiz") {
+    const qItems = await getVocabDailyQuizAsync();
+    const next = qItems.filter((x) => x.id !== id);
+    await saveVocabDailyQuizAsync(next);
+    return NextResponse.json({ success: true, remaining: next.length });
+  }
 
   const items = await getVocabItemsAsync();
   const next = items.filter((x) => x.id !== id);

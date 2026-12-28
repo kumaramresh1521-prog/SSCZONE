@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type {
   VocabConfig,
+  VocabDailyQuizItem,
   VocabExploreTab,
   VocabItem,
   VocabRotationMode,
@@ -66,7 +67,7 @@ const COLOR_PRESETS = [
   "#EA580C",
 ];
 
-type TabId = "list" | "editor" | "bulk" | "remote";
+type TabId = "list" | "editor" | "bulk" | "dailyquiz" | "remote";
 
 interface FormState {
   id?: string;
@@ -178,9 +179,75 @@ export default function AdminVocabPage() {
   };
   const [config, setConfig] = useState<VocabConfig | null>(null);
   const [items, setItems] = useState<VocabItem[]>([]);
+  const [dailyQuizItems, setDailyQuizItems] = useState<VocabDailyQuizItem[]>([]);
+  const [dqBulkText, setDqBulkText] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | VocabType>("all");
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<FormState>(() => emptyForm());
+
+  const parsedDqBulk = useMemo(() => {
+    const raw = dqBulkText.trim();
+    if (!raw) return [] as Array<{ question: string; options: string[]; answer: string; explanation?: string }>;
+    if (raw.startsWith("[")) {
+      try {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      } catch {
+        return [];
+      }
+    }
+    return raw
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && l.includes("|"))
+      .map((l) => {
+        const cols = l.split("|").map((c) => c.trim());
+        return {
+          question: cols[0] || "",
+          options: [cols[1] || "", cols[2] || "", cols[3] || "", cols[4] || ""],
+          answer: (cols[5] || "A").toUpperCase(),
+          explanation: cols[6] || "",
+        };
+      })
+      .filter((x) => x.question && x.options.every(Boolean));
+  }, [dqBulkText]);
+
+  const submitDailyQuizImport = async () => {
+    if (parsedDqBulk.length === 0) {
+      toast.error("Paste JSON or 'Question | A | B | C | D | AnswerLetter | Explanation'");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/vocab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save_daily_quiz", quizItems: parsedDqBulk }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Import failed");
+      toast.success(`Added ${data.added} Daily Quiz Qs (${data.skipped} skipped)`);
+      setDqBulkText("");
+      setDailyQuizItems(Array.isArray(data.dailyQuizItems) ? data.dailyQuizItems : []);
+    } catch (err: any) {
+      toast.error(err?.message || "Import failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteDailyQuizItem = async (id: string) => {
+    try {
+      const res = await fetch(`/api/admin/vocab?scope=daily_quiz&id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Delete failed");
+      setDailyQuizItems((prev) => prev.filter((x) => x.id !== id));
+      toast.success("Quiz question deleted");
+    } catch (err: any) {
+      toast.error(err?.message || "Delete failed");
+    }
+  };
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -190,6 +257,7 @@ export default function AdminVocabPage() {
       if (!res.ok || !data?.success) throw new Error(data?.error || "Failed to load");
       setConfig(data.config);
       setItems(Array.isArray(data.items) ? data.items : []);
+      setDailyQuizItems(Array.isArray(data.dailyQuizItems) ? data.dailyQuizItems : []);
     } catch (err: any) {
       toast.error(err?.message || "Load failed");
     } finally {
@@ -335,6 +403,7 @@ export default function AdminVocabPage() {
           { id: "list" as TabId, label: `Vocab List (${items.length})`, icon: Languages },
           { id: "editor" as TabId, label: form.id ? "Edit Entry" : "Add New Entry", icon: PlusCircle },
           { id: "bulk" as TabId, label: "Bulk Import", icon: Upload },
+          { id: "dailyquiz" as TabId, label: `Daily Quiz (${dailyQuizItems.length})`, icon: Layers },
           { id: "remote" as TabId, label: "Remote UI & Ads", icon: Sliders },
         ].map((t) => {
           const Icon = t.icon;
@@ -776,6 +845,66 @@ export default function AdminVocabPage() {
         </div>
       )}
 
+      {tab === "dailyquiz" && (
+        <div className="space-y-4 rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5">
+          <div>
+            <h2 className="text-base font-black text-white">Daily Quiz Section Content (Zero Fake Data!)</h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Paste JSON array OR one line per question:{" "}
+              <code className="text-violet-300">Question | OptA | OptB | OptC | OptD | A/B/C/D | Explanation</code>
+            </p>
+          </div>
+          <textarea
+            value={dqBulkText}
+            onChange={(e) => setDqBulkText(e.target.value)}
+            rows={7}
+            placeholder={"Synonym of Abate | Increase | Reduce | Build | Ignore | B | Abate means to reduce or lessen."}
+            className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3 font-mono text-xs text-slate-100 placeholder-slate-500"
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={submitDailyQuizImport}
+              disabled={saving || parsedDqBulk.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-violet-500 disabled:opacity-50"
+            >
+              <Upload className="h-4 w-4" />
+              {saving ? "Saving..." : `Add ${parsedDqBulk.length} Quiz Question(s)`}
+            </button>
+            <span className="text-xs text-slate-400">{dailyQuizItems.length} live question(s) in Daily Quiz</span>
+          </div>
+
+          {dailyQuizItems.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-slate-700">
+              {dailyQuizItems.map((q, qi) => (
+                <div
+                  key={q.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-700 bg-slate-900/70 p-3"
+                >
+                  <div className="min-w-0 text-xs space-y-1">
+                    <p className="font-bold text-white">
+                      Q{qi + 1}. {q.question}
+                    </p>
+                    <p className="text-slate-400">
+                      {q.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(" · ")} —{" "}
+                      <span className="text-emerald-400 font-bold">Ans: {String.fromCharCode(65 + q.answerIndex)}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void deleteDailyQuizItem(q.id)}
+                    className="rounded-lg border border-rose-500/40 bg-rose-950/40 p-1.5 text-rose-300 hover:bg-rose-900/50"
+                    title="Delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {tab === "remote" && config && (() => {
         const tabs: VocabExploreTab[] = (config.exploreTabs || [])
           .slice()
@@ -873,7 +1002,10 @@ export default function AdminVocabPage() {
 
               {/* 2. Ads Control */}
               <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
-                <p className="text-xs font-extrabold text-amber-300">Vocab Ads Control (Native Only)</p>
+                <p className="text-xs font-extrabold text-amber-300">Vocab Ads Control (Native AdMob Only)</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  <strong>Setup:</strong> Pehle <code>/admin/mobile-app</code> mein Master AdMob ON + Unit IDs verify karein. Phir yaha se Vocab ki ads independent ON/OFF karein (policy-safe: quiz options se door, result/bottom/feed spacing safe).
+                </p>
                 <div className="grid grid-cols-1 gap-2 text-xs font-bold">
                   {[
                     { key: "adEnabled" as const, label: "Master Vocab Ads Switch" },
@@ -935,7 +1067,20 @@ export default function AdminVocabPage() {
                   <LayoutGrid className="h-4 w-4 text-violet-400" />
                   <p className="text-sm font-extrabold text-white">Explore Section — 6 Grid Tabs</p>
                 </div>
-                <span className="text-[11px] text-slate-400">Edit, reorder, pick colors &amp; icons — updates live in app</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] text-slate-400">
+                    Cards 1–3 = Row 1 · Cards 4–6 = Row 2 · Save dabana zaroori hai
+                  </span>
+                  <button
+                    type="button"
+                    onClick={saveConfig}
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-violet-500 disabled:opacity-60"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {saving ? "Saving..." : "Save Grid"}
+                  </button>
+                </div>
               </div>
 
               {/* Miniature Live 2x3 Preview */}
@@ -1209,7 +1354,69 @@ export default function AdminVocabPage() {
               </div>
             </div>
 
-            {/* 6. Bottom Practice Questions Section */}
+            {/* 6. Daily Quiz Section Config (Below 2nd 3-Grid!) */}
+            <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-extrabold text-white">Daily Quiz Section (Below 2nd 3-Grid)</p>
+                <label className="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config.dailyQuizSection?.enabled !== false}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        dailyQuizSection: {
+                          enabled: e.target.checked,
+                          title: config.dailyQuizSection?.title || "Daily Quiz",
+                          subtitle: config.dailyQuizSection?.subtitle || "Fresh daily vocabulary & grammar practice",
+                          ctaLabel: config.dailyQuizSection?.ctaLabel || "Start Quiz",
+                        },
+                      })
+                    }
+                    className="h-4 w-4 accent-violet-500"
+                  />
+                  Enabled
+                </label>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={config.dailyQuizSection?.title || "Daily Quiz"}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      dailyQuizSection: {
+                        enabled: config.dailyQuizSection?.enabled !== false,
+                        title: e.target.value,
+                        subtitle: config.dailyQuizSection?.subtitle || "",
+                        ctaLabel: config.dailyQuizSection?.ctaLabel || "Start Quiz",
+                      },
+                    })
+                  }
+                  placeholder="Section Title"
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  value={config.dailyQuizSection?.subtitle || ""}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      dailyQuizSection: {
+                        enabled: config.dailyQuizSection?.enabled !== false,
+                        title: config.dailyQuizSection?.title || "Daily Quiz",
+                        subtitle: e.target.value,
+                        ctaLabel: config.dailyQuizSection?.ctaLabel || "Start Quiz",
+                      },
+                    })
+                  }
+                  placeholder="Short Subtitle"
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white sm:col-span-2"
+                />
+              </div>
+            </div>
+
+            {/* 7. Bottom Practice Questions Section */}
             <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

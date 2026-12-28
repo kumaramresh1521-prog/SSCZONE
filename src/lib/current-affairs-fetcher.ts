@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import type { CaCategoryId, CurrentAffairsCard } from "./current-affairs-store";
+import type { CaCategoryId, CaMcq, CurrentAffairsCard } from "./current-affairs-store";
 import { getIstTodayIso } from "./current-affairs-store";
 
 interface FeedSource {
@@ -13,7 +13,7 @@ interface FeedSource {
 const FREE_RSS_SOURCES: FeedSource[] = [
   {
     name: "PIB India",
-    url: "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
+    url: "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
     official: true,
     defaultCategory: "schemes",
   },
@@ -30,6 +30,12 @@ const FREE_RSS_SOURCES: FeedSource[] = [
     defaultCategory: "national_gk",
   },
   {
+    name: "The Hindu Economy",
+    url: "https://www.thehindu.com/business/Economy/feeder/default.rss",
+    official: false,
+    defaultCategory: "economy",
+  },
+  {
     name: "The Hindu Science",
     url: "https://www.thehindu.com/sci-tech/science/feeder/default.rss",
     official: false,
@@ -41,36 +47,58 @@ const FREE_RSS_SOURCES: FeedSource[] = [
     official: false,
     defaultCategory: "sports",
   },
+  {
+    name: "Indian Express India",
+    url: "https://indianexpress.com/section/india/feed/",
+    official: false,
+    defaultCategory: "national_gk",
+  },
+  {
+    name: "Livemint Economy",
+    url: "https://www.livemint.com/rss/economy",
+    official: false,
+    defaultCategory: "economy",
+  },
 ];
 
 // Auto-drop junk with zero SSC exam relevance
 const DROP_PATTERNS = [
-  /\b(murder|killed|raped|robbery|arrested|suicide|accident|crash|gang|fir filed|crime|theft|loot)\b/i,
-  /\b(bollywood|actress|actor|trailer|teaser|box office|ott|bigg boss|celebrity|airport look|viral video|meme|wedding|divorce)\b/i,
-  /\b(horoscope|zodiac|fashion|recipe|beauty tips|lifestyle|dating)\b/i,
-  /\b(rally speech|slams|hits out|takes jibe|accuses|bjp vs congress|poll campaign)\b/i,
+  /\b(murder|killed|raped|robbery|arrested|suicide|accident|crash|gang|fir filed|crime|theft|loot|stabb?ed|assault)\b/i,
+  /\b(bollywood|actress|actor|trailer|teaser|box office|ott|bigg boss|celebrity|airport look|viral video|meme|wedding|divorce|gossip)\b/i,
+  /\b(horoscope|zodiac|fashion|recipe|beauty tips|lifestyle|dating|travel vlog)\b/i,
+  /\b(rally speech|slams|hits out|takes jibe|accuses|bjp vs congress|poll campaign|attacks opposition)\b/i,
+  /\b(opinion|editorial|letters to the editor|commentary|live updates|live blog|watch:|photos:|quiz:|explained:.*why)\b/i,
 ];
+
+const STOPWORDS = new Set([
+  "the", "and", "for", "with", "from", "into", "over", "under", "about", "after", "before",
+  "between", "against", "during", "without", "within", "through", "that", "this", "these",
+  "those", "their", "there", "where", "which", "while", "will", "would", "could", "should",
+  "have", "has", "had", "been", "being", "were", "was", "are", "not", "but", "its", "his",
+  "her", "our", "your", "new", "says", "said", "govt", "government", "india", "indian",
+  "union", "news", "press", "release", "today", "year", "years", "more", "than", "also",
+]);
 
 const CATEGORY_RULES: Array<{ id: CaCategoryId; regex: RegExp; gkHint: string }> = [
   {
     id: "appointments",
     regex: /\b(appointed|takes charge|sworn in|new chief|chairman|chairperson|director general|governor|chief justice|ambassador|ceo|president elect|secretary general|elected as)\b/i,
-    gkHint: "Tip: Add appointing authority & relevant Constitutional Article / HQ.",
+    gkHint: "Note appointing authority and relevant Constitutional Article / HQ.",
   },
   {
     id: "awards",
     regex: /\b(award|honour|honor|prize|nobel|padma|bharat ratna|sahitya akademi|jnanpith|khel ratna|arjuna|dronacharya|grammy|oscar|booker|gallantry|medallist|medal)\b/i,
-    gkHint: "Tip: Verify award year, category, and first/last notable recipient.",
+    gkHint: "Key exam angles: Award year, category, and recipient field.",
   },
   {
     id: "sports",
     regex: /\b(championship|tournament|open|grand slam|olympic|paralympic|asian games|commonwealth|world cup|trophy|fifa|icc|bcci|chess|badminton|tennis|hockey|gold medal|silver medal|bronze|clinches|wins title|host city)\b/i,
-    gkHint: "Tip: Add winner, runner-up, venue/host country, and edition.",
+    gkHint: "Key exam angles: Winner, runner-up, venue/host country, and edition.",
   },
   {
     id: "science_defence",
     regex: /\b(isro|drdo|satellite|pslv|gslv|lvm3|rocket|space|mission|orbit|missile|agni|brahmos|submarine|naval|exercise|joint exercise|defence|aircraft|radar|lunar|mars|aditya|gaganyaan|navic|quantum)\b/i,
-    gkHint: "ISRO HQ: Bengaluru (1969) · DRDO HQ: New Delhi (1958).",
+    gkHint: "ISRO HQ: Bengaluru (Est. 1969) · DRDO HQ: New Delhi (Est. 1958).",
   },
   {
     id: "economy",
@@ -80,27 +108,27 @@ const CATEGORY_RULES: Array<{ id: CaCategoryId; regex: RegExp; gkHint: string }>
   {
     id: "summits",
     regex: /\b(summit|g20|brics|sco|asean|bimstec|quad|cop\d+|un\s|united nations|mou|bilateral|treaty|agreement|declaration|dialogue|conference|conclave|host|delegation)\b/i,
-    gkHint: "Tip: Record Host Country, Edition number, and Official Theme.",
+    gkHint: "Key exam angles: Host country, edition number, and official theme.",
   },
   {
     id: "indices",
     regex: /\b(index|ranking|rank(?:ed|s)?\s+\d+|report|survey|global innovation|happiness|hunger|hdi|passport|press freedom|gender gap|logistics|climate performance|corruption perception)\b/i,
-    gkHint: "Tip: Memorize 3 facts — India’s Rank, #1 Country, and Publisher.",
+    gkHint: "Memorize 3 facts: India's rank, #1 country, and publishing agency.",
   },
   {
     id: "schemes",
     regex: /\b(scheme|yojana|abhiyan|mission|portal|initiative|cabinet approves|launch(?:es|ed)|ministry of|subsidy|pension|scholarship|bima|awas|kisan|pm-|pradhan mantri|bill passed|act)\b/i,
-    gkHint: "Tip: Note the Nodal Ministry, launch date, and key target beneficiary.",
+    gkHint: "Key exam angles: Nodal Ministry, launch year, and target beneficiary.",
   },
   {
     id: "books_days",
     regex: /\b(book|authored|author|novel|autobiography|biography|day observed|world .* day|national .* day|international day|theme of|commemorat)\b/i,
-    gkHint: "Tip: Add exact Date + Official Theme (or Author + Publisher).",
+    gkHint: "Key exam angles: Exact date and official theme (or author & title).",
   },
   {
     id: "national_gk",
     regex: /\b(gi tag|national park|tiger reserve|ramsar|unesco|heritage site|wildlife sanctuary|first in india|supreme court|constitutional amendment|census|bridge|tunnel|expressway|airport|port)\b/i,
-    gkHint: "Tip: Link State / River / Article or UNESCO listing year.",
+    gkHint: "Link with State, River, Constitutional Article, or UNESCO year.",
   },
 ];
 
@@ -132,7 +160,7 @@ function parseRssItems(xml: string): Array<{ title: string; link: string; desc: 
     const link = extractTag(raw, "link");
     const desc = extractTag(raw, "description");
     const pubDate = extractTag(raw, "pubDate");
-    if (title && title.length >= 12) {
+    if (title && title.length >= 16) {
       items.push({ title, link, desc, pubDate });
     }
   }
@@ -147,18 +175,54 @@ function parseDateToIso(pubDate: string): string {
   return ist.toISOString().slice(0, 10);
 }
 
+function makeTitleHash(title: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 80))
+    .digest("hex")
+    .slice(0, 16);
+}
+
+function extractSignificantTokens(text: string): Set<string> {
+  const clean = text.toLowerCase().replace(/[^a-z0-9%\s]/g, " ");
+  const out = new Set<string>();
+  for (const tok of clean.split(/\s+/)) {
+    if (tok.length >= 3 && !STOPWORDS.has(tok) && !/^\d{1,2}$/.test(tok)) {
+      out.add(tok);
+    }
+  }
+  return out;
+}
+
+function jaccardAndOverlap(a: Set<string>, b: Set<string>): { overlap: number; jaccard: number } {
+  if (a.size === 0 || b.size === 0) return { overlap: 0, jaccard: 0 };
+  let overlap = 0;
+  for (const tok of a) {
+    if (b.has(tok)) overlap += 1;
+  }
+  const union = a.size + b.size - overlap;
+  return { overlap, jaccard: union > 0 ? overlap / union : 0 };
+}
+
+function isCleanHeadline(title: string): boolean {
+  const t = title.trim();
+  if (t.length < 18 || t.length > 160) return false;
+  if (t.endsWith("?")) return false;
+  return true;
+}
+
 function classifyStory(
   title: string,
   desc: string,
   source: FeedSource
 ): { category: CaCategoryId; score: number; gkHint: string; dropped: boolean } {
   const combined = `${title} ${desc}`;
-  if (DROP_PATTERNS.some((re) => re.test(combined))) {
+  if (DROP_PATTERNS.some((re) => re.test(combined)) || !isCleanHeadline(title)) {
     return { category: source.defaultCategory, score: 20, gkHint: "", dropped: true };
   }
 
   let matchedCat = source.defaultCategory;
-  let gkHint = "Tip: Add 1 Static GK link (HQ / Est. Year / Article / Venue).";
+  let gkHint = "Key exam angles: Link with Ministry, HQ, Article, or Est. Year.";
   let hits = 0;
 
   for (const rule of CATEGORY_RULES) {
@@ -189,15 +253,18 @@ function classifyStory(
   };
 }
 
-function makeShortBullets(title: string, desc: string, sourceName: string): string[] {
-  const cleanDesc = desc
-    .replace(/\s+/g, " ")
-    .replace(title, "")
-    .trim();
+function makeCleanBullets(
+  title: string,
+  desc: string,
+  sourceName: string,
+  corroboratedBy: string[],
+  isVerifiedForAutoPublish: boolean
+): string[] {
+  const cleanDesc = desc.replace(/\s+/g, " ").replace(title, "").trim();
   const sentences = cleanDesc
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 20 && s.length <= 210);
+    .filter((s) => s.length >= 22 && s.length <= 220);
 
   const bullets: string[] = [];
   for (const s of sentences.slice(0, 2)) {
@@ -206,89 +273,228 @@ function makeShortBullets(title: string, desc: string, sourceName: string): stri
   if (bullets.length === 0) {
     bullets.push(title.trim());
   }
-  bullets.push(`Fact sourced from ${sourceName} — verify key name/date/number before publishing.`);
+  if (corroboratedBy.length > 0) {
+    bullets.push(`Cross-verified across ${sourceName} and ${corroboratedBy.join(", ")}.`);
+  } else if (isVerifiedForAutoPublish) {
+    bullets.push(`Official release via ${sourceName}.`);
+  }
   return bullets.slice(0, 3);
 }
 
-/**
- * Optional Gemini structured rewrite if GEMINI_API_KEY is configured in environment.
- * Falls back cleanly to deterministic rule-based formatting when unset (₹0 cost!).
- */
-async function maybeRewriteWithGemini(
-  title: string,
-  desc: string,
-  category: CaCategoryId
-): Promise<Partial<CurrentAffairsCard> | null> {
+async function callGeminiInteractionsJson<T>(
+  prompt: string,
+  schema: Record<string, unknown>
+): Promise<T | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const prompt = `You are an SSC CGL/CHSL Current Affairs editor. Rewrite the factual news below into an ORIGINAL copyright-safe exam capsule in JSON ONLY (no markdown fences).
-Category: ${category}
-Headline: ${title}
-Context: ${desc.slice(0, 600)}
-Return JSON: {"title_en":"max 12 words","title_hi":"hindi translation","bullets_en":["fact1","fact2","fact3"],"bullets_hi":["h1","h2","h3"],"static_gk_en":"1-line static GK link","static_gk_hi":"hindi static GK","ssc_score":80,"mcq":{"q_en":"...","q_hi":"...","options":["A","B","C","D"],"ans":0,"note":"..."}}`;
-
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
+      `https://generativelanguage.googleapis.com/v1beta/interactions?key=${encodeURIComponent(key)}`,
       {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+          model,
+          input: prompt,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema,
+          },
         }),
       }
     );
     if (!res.ok) return null;
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const parsed = JSON.parse(rawText);
-    if (!parsed?.title_en || !Array.isArray(parsed?.bullets_en)) return null;
-    return parsed;
+    const data: any = await res.json();
+    const rawText =
+      typeof data?.output_text === "string"
+        ? data.output_text
+        : Array.isArray(data?.outputs) && data.outputs.length > 0
+        ? String(data.outputs[data.outputs.length - 1]?.text || "")
+        : "";
+    if (!rawText) return null;
+    return JSON.parse(rawText) as T;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+interface AiRewriteResult {
+  title_en: string;
+  title_hi?: string;
+  bullets_en: string[];
+  bullets_hi?: string[];
+  static_gk_en?: string;
+  static_gk_hi?: string;
+  ssc_score?: number;
+  mcq?: CaMcq | null;
+}
+
+interface AiVerifyResult {
+  facts_supported: boolean;
+  mcq_valid: boolean;
+  exam_relevant: boolean;
+  confidence: number;
+}
+
+/**
+ * 2-pass Gemini rewrite + independent cross-verification (only runs when GEMINI_API_KEY is set).
+ * Never hallucinates MCQs: if Pass 2 rejects either the facts or the MCQ, it drops the unverified part.
+ */
+async function maybeRewriteAndVerifyWithGemini(
+  title: string,
+  desc: string,
+  category: CaCategoryId,
+  sourceName: string
+): Promise<{ rewrite: AiRewriteResult; verified: AiVerifyResult } | null> {
+  if (!process.env.GEMINI_API_KEY?.trim()) return null;
+
+  const rewritePrompt = `You are a strict SSC CGL/CHSL Current Affairs editor.
+Rewrite ONLY facts explicitly present in the source headline and context below into an original, copyright-safe bilingual study update.
+DO NOT invent any number, date, rank, ministry, or name not present in the source text.
+Category: ${category}
+Source: ${sourceName}
+Headline: ${title}
+Context: ${desc.slice(0, 750)}`;
+
+  const rewrite = await callGeminiInteractionsJson<AiRewriteResult>(rewritePrompt, {
+    type: "object",
+    required: ["title_en", "bullets_en", "ssc_score"],
+    properties: {
+      title_en: { type: "string" },
+      title_hi: { type: "string" },
+      bullets_en: { type: "array", items: { type: "string" } },
+      bullets_hi: { type: "array", items: { type: "string" } },
+      static_gk_en: { type: "string" },
+      static_gk_hi: { type: "string" },
+      ssc_score: { type: "number" },
+      mcq: {
+        type: "object",
+        required: ["q_en", "options", "ans"],
+        properties: {
+          q_en: { type: "string" },
+          q_hi: { type: "string" },
+          options: { type: "array", items: { type: "string" } },
+          ans: { type: "integer" },
+          note: { type: "string" },
+        },
+      },
+    },
+  });
+
+  if (!rewrite?.title_en || !Array.isArray(rewrite.bullets_en) || rewrite.bullets_en.length === 0) {
+    return null;
+  }
+
+  // Pass 2: Independent factual & MCQ verification
+  const mcqSnippet =
+    rewrite.mcq && Array.isArray(rewrite.mcq.options) && rewrite.mcq.options.length === 4
+      ? JSON.stringify(rewrite.mcq)
+      : "null";
+
+  const verifyPrompt = `You are a strict fact-checker for an SSC exam app.
+Compare the drafted summary and MCQ against the ORIGINAL source text.
+Return facts_supported=true ONLY if every claim/date/number/name in bullets_en is directly supported by the source text.
+Return mcq_valid=true ONLY if the MCQ has 4 distinct non-ambiguous options, ans (0-3) is unambiguously correct according to the source text, and it tests a factual exam point.
+Return exam_relevant=true ONLY if relevant to SSC CGL/CHSL/MTS/CPO (no crime/gossip/opinion/rally politics).
+ORIGINAL HEADLINE: ${title}
+ORIGINAL CONTEXT: ${desc.slice(0, 750)}
+DRAFTED TITLE: ${rewrite.title_en}
+DRAFTED BULLETS: ${JSON.stringify(rewrite.bullets_en)}
+DRAFTED MCQ: ${mcqSnippet}`;
+
+  const verified = await callGeminiInteractionsJson<AiVerifyResult>(verifyPrompt, {
+    type: "object",
+    required: ["facts_supported", "mcq_valid", "exam_relevant", "confidence"],
+    properties: {
+      facts_supported: { type: "boolean" },
+      mcq_valid: { type: "boolean" },
+      exam_relevant: { type: "boolean" },
+      confidence: { type: "number" },
+    },
+  });
+
+  if (!verified) {
+    // Pass 2 unavailable: keep rewrite safe by dropping unverified MCQ & requiring review
+    return {
+      rewrite: { ...rewrite, mcq: null },
+      verified: { facts_supported: false, mcq_valid: false, exam_relevant: true, confidence: 0 },
+    };
+  }
+
+  return { rewrite, verified };
+}
+
+interface CandidateItem {
+  source: FeedSource;
+  title: string;
+  link: string;
+  desc: string;
+  pubDate: string;
+  hash: string;
+  tokens: Set<string>;
+  cls: ReturnType<typeof classifyStory>;
+}
+
+export interface FetchCaOptions {
+  crossVerify?: boolean;
+  strictAutoApprove?: boolean;
+  minOfficialScore?: number;
+  minCrossVerifiedScore?: number;
+  maxNewPerRun?: number;
 }
 
 export async function fetchOfficialCurrentAffairsDrafts(
   existingCards: CurrentAffairsCard[],
-  autoApproveOfficialScore = 0
+  autoApproveOfficialScore = 0,
+  options: FetchCaOptions = {}
 ): Promise<{
   added: CurrentAffairsCard[];
+  addedApproved: number;
+  addedDraft: number;
+  crossVerifiedCount: number;
   skippedLowScore: number;
   skippedDuplicate: number;
   sourcesChecked: Array<{ name: string; fetched: number; ok: boolean }>;
   usedAiRewrite: boolean;
 }> {
-  const existingHashes = new Set(
-    existingCards.map(
-      (c) =>
-        c.dedup_hash ||
-        crypto
-          .createHash("sha256")
-          .update(c.title_en.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 80))
-          .digest("hex")
-          .slice(0, 16)
-    )
-  );
+  const crossVerify = options.crossVerify !== false;
+  const strictAutoApprove = Boolean(options.strictAutoApprove);
+  const minOfficialScore = Math.max(75, options.minOfficialScore ?? (autoApproveOfficialScore || 78));
+  const minCrossVerifiedScore = Math.max(72, options.minCrossVerifiedScore ?? 75);
+  const maxNewPerRun = Math.max(1, Math.min(25, options.maxNewPerRun ?? 15));
 
-  const added: CurrentAffairsCard[] = [];
+  const existingHashes = new Set(
+    existingCards.map((c) => c.dedup_hash || makeTitleHash(c.title_en))
+  );
+  const existingTokenSets = existingCards
+    .slice(0, 120)
+    .map((c) => extractSignificantTokens(c.title_en));
+
   const sourcesChecked: Array<{ name: string; fetched: number; ok: boolean }> = [];
+  const rawCandidates: CandidateItem[] = [];
   let skippedLowScore = 0;
   let skippedDuplicate = 0;
   let usedAiRewrite = false;
-  const MAX_NEW_PER_RUN = 15;
 
+  // Phase 1: Gather items across ALL sources so we can cross-verify across independent feeds
   for (const src of FREE_RSS_SOURCES) {
-    if (added.length >= MAX_NEW_PER_RUN) break;
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
+      const timer = setTimeout(() => controller.abort(), 7500);
       let xml = "";
       try {
         const r = await fetch(src.url, {
           signal: controller.signal,
-          headers: { "User-Agent": "SSCZoneBot/1.0 (+https://ssczone.com)" },
+          headers: {
+            Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+          },
         });
         if (!r.ok) {
           sourcesChecked.push({ name: src.name, fetched: 0, ok: false });
@@ -303,14 +509,18 @@ export async function fetchOfficialCurrentAffairsDrafts(
       sourcesChecked.push({ name: src.name, fetched: items.length, ok: true });
 
       for (const item of items) {
-        if (added.length >= MAX_NEW_PER_RUN) break;
-        const hash = crypto
-          .createHash("sha256")
-          .update(item.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 80))
-          .digest("hex")
-          .slice(0, 16);
-
+        const hash = makeTitleHash(item.title);
         if (existingHashes.has(hash)) {
+          skippedDuplicate += 1;
+          continue;
+        }
+
+        const tokens = extractSignificantTokens(item.title);
+        const isFuzzyDup = existingTokenSets.some((et) => {
+          const { overlap, jaccard } = jaccardAndOverlap(tokens, et);
+          return overlap >= 4 || jaccard >= 0.55;
+        });
+        if (isFuzzyDup) {
           skippedDuplicate += 1;
           continue;
         }
@@ -321,40 +531,15 @@ export async function fetchOfficialCurrentAffairsDrafts(
           continue;
         }
 
-        existingHashes.add(hash);
-        const ai = await maybeRewriteWithGemini(item.title, item.desc, cls.category);
-        if (ai) usedAiRewrite = true;
-
-        const nowIso = new Date().toISOString();
-        const finalScore = Number(ai?.ssc_score ?? cls.score);
-        const autoApprove =
-          src.official && autoApproveOfficialScore > 0 && finalScore >= autoApproveOfficialScore;
-
-        added.push({
-          id: `ca_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          date: parseDateToIso(item.pubDate),
-          category: cls.category,
-          title_en: String(ai?.title_en || item.title).slice(0, 140),
-          title_hi: ai?.title_hi ? String(ai.title_hi) : undefined,
-          bullets_en:
-            Array.isArray(ai?.bullets_en) && ai.bullets_en.length > 0
-              ? ai.bullets_en.slice(0, 4).map((x) => String(x))
-              : makeShortBullets(item.title, item.desc, src.name),
-          bullets_hi: Array.isArray(ai?.bullets_hi)
-            ? ai.bullets_hi.slice(0, 4).map((x) => String(x))
-            : undefined,
-          static_gk_en: String(ai?.static_gk_en || cls.gkHint),
-          static_gk_hi: ai?.static_gk_hi ? String(ai.static_gk_hi) : undefined,
-          source_name: src.name,
-          source_url: item.link || undefined,
-          ssc_score: Math.min(100, Math.max(0, finalScore)),
-          status: autoApprove ? "approved" : "draft",
-          is_pinned: false,
-          is_high_impact: finalScore >= 85,
-          mcq: (ai?.mcq as any) || null,
-          dedup_hash: hash,
-          created_at: nowIso,
-          updated_at: nowIso,
+        rawCandidates.push({
+          source: src,
+          title: item.title,
+          link: item.link,
+          desc: item.desc,
+          pubDate: item.pubDate,
+          hash,
+          tokens,
+          cls,
         });
       }
     } catch {
@@ -362,5 +547,174 @@ export async function fetchOfficialCurrentAffairsDrafts(
     }
   }
 
-  return { added, skippedLowScore, skippedDuplicate, sourcesChecked, usedAiRewrite };
+  // Phase 2: Cross-verify stories across independent sources & prioritize official/corroborated items
+  const acceptedHashes = new Set<string>();
+  const acceptedTokens: Set<string>[] = [];
+  const added: CurrentAffairsCard[] = [];
+  let addedApproved = 0;
+  let addedDraft = 0;
+  let crossVerifiedCount = 0;
+
+  // Compute corroboration links for every candidate
+  const enriched = rawCandidates.map((cand) => {
+    const corroboratedSet = new Set<string>();
+    if (crossVerify) {
+      for (const other of rawCandidates) {
+        if (other.source.name === cand.source.name) continue;
+        const { overlap, jaccard } = jaccardAndOverlap(cand.tokens, other.tokens);
+        if (overlap >= 3 || jaccard >= 0.34) {
+          corroboratedSet.add(other.source.name);
+        }
+      }
+    }
+    const corroboratedBy = Array.from(corroboratedSet);
+    const boostedScore = Math.min(98, cand.cls.score + (corroboratedBy.length > 0 ? 12 : 0));
+    return {
+      ...cand,
+      corroboratedBy,
+      boostedScore,
+    };
+  });
+
+  // Sort: official + cross-verified + highest SSC score first
+  enriched.sort((a, b) => {
+    const rankA = (a.source.official ? 200 : 0) + (a.corroboratedBy.length > 0 ? 100 : 0) + a.boostedScore;
+    const rankB = (b.source.official ? 200 : 0) + (b.corroboratedBy.length > 0 ? 100 : 0) + b.boostedScore;
+    return rankB - rankA;
+  });
+
+  for (const cand of enriched) {
+    if (added.length >= maxNewPerRun) break;
+    if (existingHashes.has(cand.hash) || acceptedHashes.has(cand.hash)) {
+      skippedDuplicate += 1;
+      continue;
+    }
+    const isSameRunDup = acceptedTokens.some((at) => {
+      const { overlap, jaccard } = jaccardAndOverlap(cand.tokens, at);
+      return overlap >= 3 || jaccard >= 0.48;
+    });
+    if (isSameRunDup) {
+      skippedDuplicate += 1;
+      continue;
+    }
+
+    const aiBundle = await maybeRewriteAndVerifyWithGemini(
+      cand.title,
+      cand.desc,
+      cand.cls.category,
+      cand.source.name
+    );
+    if (aiBundle) usedAiRewrite = true;
+
+    // If AI Pass 2 explicitly flagged the item as not exam-relevant, drop it
+    if (aiBundle && !aiBundle.verified.exam_relevant) {
+      skippedLowScore += 1;
+      continue;
+    }
+
+    const finalScore = Math.min(
+      100,
+      Math.max(0, Number(aiBundle?.rewrite.ssc_score ?? cand.boostedScore))
+    );
+
+    const isCrossVerified = cand.corroboratedBy.length > 0;
+    const officialPasses = cand.source.official && finalScore >= minOfficialScore;
+    const crossPasses = isCrossVerified && finalScore >= minCrossVerifiedScore;
+
+    // Strict Zero-Compromise Auto-Approve Gate:
+    // - If AI ran: Pass 2 MUST confirm facts_supported=true & confidence >= 75
+    // - Plus either official source >= minOfficialScore OR corroborated across 2+ independent sources >= minCrossVerifiedScore
+    let shouldAutoApprove = false;
+    if (strictAutoApprove) {
+      const aiAllows = aiBundle
+        ? aiBundle.verified.facts_supported &&
+          aiBundle.verified.exam_relevant &&
+          aiBundle.verified.confidence >= 75
+        : true;
+      shouldAutoApprove = aiAllows && (officialPasses || crossPasses);
+    } else if (autoApproveOfficialScore > 0) {
+      shouldAutoApprove = cand.source.official && finalScore >= autoApproveOfficialScore;
+    }
+
+    // Never attach an unverified MCQ — only attach when AI Pass 2 confirms mcq_valid=true
+    let cleanMcq: CaMcq | null = null;
+    if (
+      aiBundle?.verified.mcq_valid &&
+      aiBundle.verified.facts_supported &&
+      aiBundle.rewrite.mcq &&
+      Array.isArray(aiBundle.rewrite.mcq.options) &&
+      aiBundle.rewrite.mcq.options.length === 4
+    ) {
+      const opts = aiBundle.rewrite.mcq.options.map((o) => String(o || "").trim());
+      const distinct = new Set(opts.map((o) => o.toLowerCase()));
+      const ans = Number(aiBundle.rewrite.mcq.ans);
+      if (distinct.size === 4 && opts.every(Boolean) && ans >= 0 && ans <= 3) {
+        cleanMcq = {
+          q_en: String(aiBundle.rewrite.mcq.q_en || "").trim(),
+          q_hi: aiBundle.rewrite.mcq.q_hi ? String(aiBundle.rewrite.mcq.q_hi).trim() : undefined,
+          options: opts as [string, string, string, string],
+          ans: ans as 0 | 1 | 2 | 3,
+          note: aiBundle.rewrite.mcq.note ? String(aiBundle.rewrite.mcq.note).trim() : undefined,
+        };
+      }
+    }
+
+    if (isCrossVerified) crossVerifiedCount += 1;
+    if (shouldAutoApprove) addedApproved += 1;
+    else addedDraft += 1;
+
+    acceptedHashes.add(cand.hash);
+    acceptedTokens.push(cand.tokens);
+    existingHashes.add(cand.hash);
+
+    const nowIso = new Date().toISOString();
+    const bulletsEn =
+      aiBundle && aiBundle.rewrite.bullets_en.length > 0
+        ? aiBundle.rewrite.bullets_en.slice(0, 4).map((x) => String(x).trim()).filter(Boolean)
+        : makeCleanBullets(
+            cand.title,
+            cand.desc,
+            cand.source.name,
+            cand.corroboratedBy,
+            shouldAutoApprove
+          );
+
+    added.push({
+      id: `ca_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      date: parseDateToIso(cand.pubDate),
+      category: cand.cls.category,
+      title_en: String(aiBundle?.rewrite.title_en || cand.title).slice(0, 140),
+      title_hi: aiBundle?.rewrite.title_hi ? String(aiBundle.rewrite.title_hi) : undefined,
+      bullets_en: bulletsEn,
+      bullets_hi: Array.isArray(aiBundle?.rewrite.bullets_hi)
+        ? aiBundle.rewrite.bullets_hi.slice(0, 4).map((x) => String(x))
+        : undefined,
+      static_gk_en: String(aiBundle?.rewrite.static_gk_en || cand.cls.gkHint),
+      static_gk_hi: aiBundle?.rewrite.static_gk_hi ? String(aiBundle.rewrite.static_gk_hi) : undefined,
+      source_name:
+        cand.corroboratedBy.length > 0
+          ? `${cand.source.name} + ${cand.corroboratedBy[0]}`
+          : cand.source.name,
+      source_url: cand.link || undefined,
+      ssc_score: finalScore,
+      status: shouldAutoApprove ? "approved" : "draft",
+      is_pinned: false,
+      is_high_impact: finalScore >= 85 || isCrossVerified,
+      mcq: cleanMcq,
+      dedup_hash: cand.hash,
+      created_at: nowIso,
+      updated_at: nowIso,
+    });
+  }
+
+  return {
+    added,
+    addedApproved,
+    addedDraft,
+    crossVerifiedCount,
+    skippedLowScore,
+    skippedDuplicate,
+    sourcesChecked,
+    usedAiRewrite,
+  };
 }

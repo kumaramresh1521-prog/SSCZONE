@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getVocabConfigAsync,
   getVocabItemsAsync,
+  getVocabDailyQuizAsync,
   selectDailyRotatedItems,
 } from "@/lib/vocab-store";
 
@@ -16,7 +17,11 @@ export async function GET(req: NextRequest) {
     const offset = Math.max(0, Number(sp.get("offset") || 0) || 0);
     const limit = Math.max(0, Math.min(500, Number(sp.get("limit") || 0) || 0));
 
-    const [config, allItems] = await Promise.all([getVocabConfigAsync(), getVocabItemsAsync()]);
+    const [config, allItems, allQuiz] = await Promise.all([
+      getVocabConfigAsync(),
+      getVocabItemsAsync(),
+      getVocabDailyQuizAsync(),
+    ]);
     const result = selectDailyRotatedItems(allItems, config, {
       typeFilter,
       q,
@@ -24,6 +29,7 @@ export async function GET(req: NextRequest) {
       offset,
       limit,
     });
+    const dailyQuizItems = allQuiz.filter((x) => x && x.active !== false);
 
     return NextResponse.json(
       {
@@ -31,6 +37,7 @@ export async function GET(req: NextRequest) {
         config,
         total: result.items.length,
         items: result.items,
+        dailyQuizItems,
         meta: {
           dateKey: result.dateKey,
           rotationMode: config.rotation?.mode || "daily_random",

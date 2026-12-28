@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   getVocabConfigAsync,
   getVocabItemsAsync,
+  getVocabDailyQuizAsync,
   selectDailyRotatedItems,
 } from "@/lib/vocab-store";
 import VocabClient from "./VocabClient";
@@ -15,12 +16,17 @@ export const metadata: Metadata = {
 };
 
 export default async function VocabPage() {
-  const [config, all] = await Promise.all([getVocabConfigAsync(), getVocabItemsAsync()]);
+  const [config, all, allQuiz] = await Promise.all([
+    getVocabConfigAsync(),
+    getVocabItemsAsync(),
+    getVocabDailyQuizAsync(),
+  ]);
   const rotated = selectDailyRotatedItems(all, config, { mode: "auto" });
   return (
     <VocabClient
       items={rotated.items}
       config={config}
+      dailyQuizItems={allQuiz.filter((x) => x && x.active !== false)}
       rotationMeta={{
         dateKey: rotated.dateKey,
         isRotated: rotated.isRotated,

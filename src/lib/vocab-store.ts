@@ -2,6 +2,7 @@ import { getSiteSettingAsync, saveSiteSettingAsync } from "./site-settings";
 
 export const VOCAB_ITEMS_KEY = "vocab_capsules";
 export const VOCAB_CONFIG_KEY = "vocab_config";
+export const VOCAB_DAILY_QUIZ_KEY = "vocab_daily_quiz";
 
 export type VocabType = "word" | "idiom" | "ows" | "syn_ant";
 
@@ -54,6 +55,24 @@ export interface VocabPracticeSectionConfig {
   subtitle: string;
   subjectKey: string;
   ctaLabel: string;
+}
+
+export interface VocabDailyQuizSectionConfig {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+}
+
+export interface VocabDailyQuizItem {
+  id: string;
+  date?: string;
+  question: string;
+  options: [string, string, string, string];
+  answerIndex: 0 | 1 | 2 | 3;
+  explanation?: string;
+  active?: boolean;
+  updated_at?: string;
 }
 
 export type VocabRotationMode = "daily_random" | "newest" | "full";
@@ -110,6 +129,7 @@ export interface VocabConfig {
   exploreTabs: VocabExploreTab[];
   flashcards: VocabFlashcardConfig;
   practiceSection: VocabPracticeSectionConfig;
+  dailyQuizSection: VocabDailyQuizSectionConfig;
   rotation: VocabRotationConfig;
   updatedAt?: string;
 }
@@ -195,6 +215,13 @@ export const DEFAULT_PRACTICE_SECTION: VocabPracticeSectionConfig = {
   ctaLabel: "Open Topic Bank",
 };
 
+export const DEFAULT_DAILY_QUIZ_SECTION: VocabDailyQuizSectionConfig = {
+  enabled: true,
+  title: "Daily Quiz",
+  subtitle: "Fresh daily vocabulary & grammar practice",
+  ctaLabel: "Start Quiz",
+};
+
 export const DEFAULT_VOCAB_ROTATION: VocabRotationConfig = {
   mode: "daily_random",
   dailyLimits: {
@@ -223,6 +250,7 @@ export const DEFAULT_VOCAB_CONFIG: VocabConfig = {
   exploreTabs: DEFAULT_EXPLORE_TABS,
   flashcards: DEFAULT_FLASHCARD_CONFIG,
   practiceSection: DEFAULT_PRACTICE_SECTION,
+  dailyQuizSection: DEFAULT_DAILY_QUIZ_SECTION,
   rotation: DEFAULT_VOCAB_ROTATION,
 };
 
@@ -233,107 +261,7 @@ function istDayOffset(offset: number): string {
 }
 
 export function getSeedVocabItems(): VocabItem[] {
-  const today = istDayOffset(0);
-  const yesterday = istDayOffset(-1);
-  return [
-    {
-      id: "v_1",
-      date: today,
-      type: "idiom",
-      pos: "Idiom",
-      term: "Once in a blue moon",
-      meaning_en: "Very rarely; almost never.",
-      meaning_hi: "बहुत कभी-कभार / ईद का चाँद होना।",
-      trick: "Blue moon appears only once in 2–3 years → super rare event.",
-      example: "He visits his hometown once in a blue moon.",
-      active: true,
-      is_pinned: true,
-    },
-    {
-      id: "v_2",
-      date: today,
-      type: "idiom",
-      pos: "Idiom",
-      term: "Break the ice",
-      meaning_en: "Initiate conversation in a tense or awkward setting.",
-      meaning_hi: "चुप्पी तोड़ना / बातचीत शुरू करना।",
-      trick: "Breaking frozen silence at the start of a meeting.",
-      example: "A warm joke helped break the ice in the interview room.",
-      active: true,
-    },
-    {
-      id: "v_3",
-      date: today,
-      type: "ows",
-      pos: "Noun",
-      term: "Philanthropist",
-      meaning_en: "A person who loves humanity and helps others generously.",
-      meaning_hi: "परोपकारी / मानव-प्रेमी।",
-      trick: "Phil (love) + Anthrop (mankind) + ist (person).",
-      extra: "Antonym: Misanthrope (मानव-द्वेषी)",
-      active: true,
-    },
-    {
-      id: "v_4",
-      date: today,
-      type: "syn_ant",
-      pos: "Adj",
-      term: "Ephemeral",
-      meaning_en: "Lasting for a very short time.",
-      meaning_hi: "क्षणभंगुर / अल्पकालिक।",
-      trick: "Sound hint: 'Ek pal' / 'E-phemeral' = fades quickly.",
-      extra: "Syn: Transient, Fleeting · Ant: Permanent, Eternal",
-      active: true,
-    },
-    {
-      id: "v_5",
-      date: yesterday,
-      type: "idiom",
-      pos: "Idiom",
-      term: "Burn the midnight oil",
-      meaning_en: "Study or work late into the night.",
-      meaning_hi: "देर रात तक मेहनत / पढ़ाई करना।",
-      trick: "Old oil lamps kept burning late at night while studying.",
-      example: "Aspirants burn the midnight oil before SSC CGL.",
-      active: true,
-    },
-    {
-      id: "v_6",
-      date: yesterday,
-      type: "ows",
-      pos: "Adj",
-      term: "Omnipresent",
-      meaning_en: "Present everywhere at the same time.",
-      meaning_hi: "सर्वव्यापी।",
-      trick: "Omni (all) + Present = present everywhere.",
-      extra: "Related: Omniscient (सर्वज्ञ), Omnipotent (सर्वशक्तिमान)",
-      active: true,
-    },
-    {
-      id: "v_7",
-      date: yesterday,
-      type: "ows",
-      pos: "Adj / Noun",
-      term: "Stoic",
-      meaning_en: "One who endures pain or hardship without showing feelings.",
-      meaning_hi: "तटस्थ / सुख-दुःख में समान रहने वाला।",
-      trick: "Stands strong like a 'stone' through highs and lows.",
-      extra: "Syn: Unflappable, Indifferent · Ant: Emotional",
-      active: true,
-    },
-    {
-      id: "v_8",
-      date: yesterday,
-      type: "syn_ant",
-      pos: "Adj",
-      term: "Pragmatic",
-      meaning_en: "Practical and sensible rather than idealistic.",
-      meaning_hi: "व्यावहारिक।",
-      trick: "Pragmatic = Practical (both start with 'Pra').",
-      extra: "Syn: Practical, Realistic · Ant: Idealistic, Impractical",
-      active: true,
-    },
-  ];
+  return [];
 }
 
 export async function getVocabConfigAsync(): Promise<VocabConfig> {
@@ -371,6 +299,12 @@ export async function getVocabConfigAsync(): Promise<VocabConfig> {
       ...DEFAULT_PRACTICE_SECTION,
       ...(saved.practiceSection && typeof saved.practiceSection === "object"
         ? saved.practiceSection
+        : {}),
+    },
+    dailyQuizSection: {
+      ...DEFAULT_DAILY_QUIZ_SECTION,
+      ...(saved.dailyQuizSection && typeof saved.dailyQuizSection === "object"
+        ? saved.dailyQuizSection
         : {}),
     },
     rotation: {
@@ -525,4 +459,13 @@ export async function getVocabItemsAsync(): Promise<VocabItem[]> {
 
 export async function saveVocabItemsAsync(items: VocabItem[]): Promise<boolean> {
   return saveSiteSettingAsync(VOCAB_ITEMS_KEY, items);
+}
+
+export async function getVocabDailyQuizAsync(): Promise<VocabDailyQuizItem[]> {
+  const saved = await getSiteSettingAsync<VocabDailyQuizItem[] | null>(VOCAB_DAILY_QUIZ_KEY, null);
+  return Array.isArray(saved) ? saved : [];
+}
+
+export async function saveVocabDailyQuizAsync(items: VocabDailyQuizItem[]): Promise<boolean> {
+  return saveSiteSettingAsync(VOCAB_DAILY_QUIZ_KEY, items);
 }

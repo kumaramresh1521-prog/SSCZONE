@@ -32,6 +32,7 @@ import {
 import AdBanner from "@/components/AdBanner";
 import type {
   VocabConfig,
+  VocabDailyQuizItem,
   VocabExploreTab,
   VocabItem,
   VocabTabIcon,
@@ -103,52 +104,15 @@ function parseSynAnt(item: VocabItem) {
   return { syns, ants, notes };
 }
 
-function buildQuiz(pool: VocabItem[]) {
-  if (pool.length < 2) return [];
-  const allMeanings = pool.map((x) => x.meaning_en);
-  return pool.slice(0, 12).map((item, idx) => {
-    const distractors: string[] = [];
-    for (let off = 1; off < pool.length && distractors.length < 3; off++) {
-      const c = allMeanings[(idx + off * 3) % allMeanings.length];
-      if (c !== item.meaning_en && !distractors.includes(c)) distractors.push(c);
-    }
-    const fallbacks = [
-      "Moving at a very fast speed.",
-      "Completely unwilling to listen.",
-      "Having excessive pride in oneself.",
-    ];
-    for (const f of fallbacks) {
-      if (distractors.length < 3 && !distractors.includes(f) && f !== item.meaning_en) {
-        distractors.push(f);
-      }
-    }
-    const opts = [item.meaning_en, ...distractors];
-    const rot = (idx * 7 + item.term.length) % opts.length;
-    const rotated = [...opts.slice(rot), ...opts.slice(0, rot)];
-    return {
-      id: item.id,
-      term: item.term,
-      type: item.type,
-      prompt:
-        item.type === "idiom"
-          ? `Choose the correct meaning of the idiom "${item.term}":`
-          : item.type === "ows"
-          ? `What does "${item.term}" refer to?`
-          : `Select the closest meaning of "${item.term}":`,
-      options: rotated,
-      ansIdx: rotated.indexOf(item.meaning_en),
-      note: [item.pronunciation_hi, item.meaning_hi, item.trick].filter(Boolean).join(" · "),
-    };
-  });
-}
-
 export default function VocabClient({
   items: initialItems,
   config,
+  dailyQuizItems = [],
   rotationMeta,
 }: {
   items: VocabItem[];
   config?: VocabConfig;
+  dailyQuizItems?: VocabDailyQuizItem[];
   rotationMeta?: {
     dateKey: string;
     isRotated: boolean;
@@ -242,10 +206,20 @@ export default function VocabClient({
     });
   };
 
-  const tabs = useMemo(() => {
+  const orderedSlots = useMemo(() => {
     const raw = config?.exploreTabs?.length ? config.exploreTabs : DEFAULT_TABS;
-    return raw.filter((t) => t.enabled !== false).slice().sort((a, b) => a.order - b.order).slice(0, 6);
+    return raw.slice().sort((a, b) => a.order - b.order).slice(0, 6);
   }, [config?.exploreTabs]);
+
+  const row1Tabs = useMemo(
+    () => orderedSlots.slice(0, 3).filter((t) => t.enabled !== false),
+    [orderedSlots]
+  );
+
+  const row2Tabs = useMemo(
+    () => orderedSlots.slice(3, 6).filter((t) => t.enabled !== false),
+    [orderedSlots]
+  );
 
   const counts = useMemo(() => {
     const c = { all: items.length, word: 0, idiom: 0, ows: 0, syn_ant: 0, know: 0, review: 0, saved: 0 };
@@ -317,14 +291,14 @@ export default function VocabClient({
 
   const safeIdx = deckItems.length > 0 ? Math.min(deckIdx, deckItems.length - 1) : 0;
   const activeCard = deckItems[safeIdx] || null;
-  const quizQuestions = useMemo(() => buildQuiz(items), [items]);
+  const quizQuestions = dailyQuizItems;
   const quizStats = useMemo(() => {
     let correct = 0;
     let wrong = 0;
     quizQuestions.forEach((q) => {
       const p = quizAnswers[q.id];
       if (p === undefined) return;
-      if (p === q.ansIdx) correct++;
+      if (p === q.answerIndex) correct++;
       else wrong++;
     });
     return {
@@ -453,9 +427,24 @@ export default function VocabClient({
             <p><strong className="text-indigo-700">Note:</strong> {notes.join(" · ")}</p>
           )}
           {config?.showExamples !== false && item.example && (
-            <p className="italic text-slate-600">
-              <strong className="not-italic text-indigo-600">Example:</strong> {item.example}
-            </p>
+            <div className="space-y-1 italic text-slate-600">
+              <strong className="not-italic text-indigo-600">
+                {item.example.includes("\n") ? "Examples:" : "Example:"}
+              </strong>
+              {item.example.includes("\n") ? (
+                <ul className="space-y-0.5 pl-0 list-none">
+                  {item.example
+                    .split(/\r?\n/)
+                    .map((line) => line.trim())
+                    .filter(Boolean)
+                    .map((line, ei) => (
+                      <li key={ei} className="leading-snug">{line}</li>
+                    ))}
+                </ul>
+              ) : (
+                <span> {item.example}</span>
+              )}
+            </div>
           )}
         </div>
 
@@ -572,7 +561,7 @@ export default function VocabClient({
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2 shrink-0 sm:w-auto">
+              <div className="shrink-0 sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -580,31 +569,9 @@ export default function VocabClient({
                     setListFilter({ kind: "saved", value: "saved", title: "Saved Vocabulary" });
                     setView("list");
                   }}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                  className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-extrabold text-amber-800 hover:bg-amber-100 cursor-pointer"
                 >
-                  <Bookmark className="h-3.5 w-3.5" /> {counts.saved} Saved
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setListFilter({ kind: "review", value: "review", title: "Needs Review" });
-                    setView("list");
-                  }}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-800 hover:bg-violet-100 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> {counts.review} Review
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeckFilter("all");
-                    setDeckIdx(0);
-                    setDeckFlipped(false);
-                    setView("flashcard");
-                  }}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> {counts.know} Known
+                  <Bookmark className="h-3.5 w-3.5" /> Saved ({counts.saved})
                 </button>
               </div>
             </div>
@@ -626,81 +593,63 @@ export default function VocabClient({
               </div>
             ) : (
               <>
-                {/* 6-Grid Explore Section */}
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900">Explore</h2>
-                    <span className="text-xs font-semibold text-slate-500">{items.length} total items</span>
-                  </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    {tabs.map((tab) => {
-                      const Icon = getIcon(tab.icon);
-                      const countText =
-                        tab.action === "word"
-                          ? `${counts.word}`
-                          : tab.action === "idiom"
-                          ? `${counts.idiom}`
-                          : tab.action === "ows"
-                          ? `${counts.ows}`
-                          : tab.action === "syn_ant"
-                          ? `${counts.syn_ant}`
-                          : tab.action === "flashcards"
-                          ? `${items.length} deck`
-                          : tab.action === "quiz"
-                          ? `${Math.min(12, items.length)} Qs`
-                          : `${items.filter((x) => (x.category || "").toLowerCase() === (tab.categoryKey || "").toLowerCase()).length}`;
-                      const cta = tab.action === "flashcards" ? "Flip" : tab.action === "quiz" ? "Start" : "Read";
-
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => openTab(tab)}
-                          className="group overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xs transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm cursor-pointer flex flex-col"
-                        >
-                          <div className="h-1 w-full" style={{ backgroundColor: tab.accentColor }} />
-                          <div className="flex flex-1 flex-col justify-between p-4">
-                            <div>
-                              <div className="flex items-center justify-between gap-2 mb-3">
-                                <div
-                                  className="flex h-10 w-10 items-center justify-center rounded-xl border"
-                                  style={{
-                                    backgroundColor: `${tab.accentColor}14`,
-                                    borderColor: `${tab.accentColor}30`,
-                                    color: tab.accentColor,
-                                  }}
-                                >
-                                  <Icon className="h-5 w-5" />
-                                </div>
-                                <span
-                                  className="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
-                                  style={{ backgroundColor: `${tab.accentColor}14`, color: tab.accentColor }}
-                                >
-                                  {countText}
-                                </span>
-                              </div>
-                              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
-                                {tab.title}
-                              </h3>
-                              <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
-                                {tab.subtitle}
-                              </p>
-                            </div>
-                            <div
-                              className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold"
-                              style={{ color: tab.accentColor }}
-                            >
-                              <span>{cta}</span>
-                              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                            </div>
+                {/* Row 1 (slot-preserved, auto-fills cleanly if 1–3 tabs enabled) */}
+                {row1Tabs.length > 0 && (
+                  <div
+                    className={`grid gap-2.5 sm:gap-3.5 ${
+                      row1Tabs.length === 1
+                        ? "grid-cols-1"
+                        : row1Tabs.length === 2
+                        ? "grid-cols-2"
+                        : "grid-cols-3"
+                    }`}
+                  >
+                    {row1Tabs.map((tab) => {
+                    const Icon = getIcon(tab.icon);
+                    const countText =
+                      tab.action === "word"
+                        ? `${counts.word}`
+                        : tab.action === "idiom"
+                        ? `${counts.idiom}`
+                        : tab.action === "ows"
+                        ? `${counts.ows}`
+                        : tab.action === "syn_ant"
+                        ? `${counts.syn_ant}`
+                        : tab.action === "flashcards"
+                        ? `${items.length}`
+                        : tab.action === "quiz"
+                        ? `${dailyQuizItems.length}`
+                        : `${items.filter((x) => (x.category || "").toLowerCase() === (tab.categoryKey || "").toLowerCase()).length}`;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => openTab(tab)}
+                        className="group rounded-2xl border bg-white p-3 sm:p-4 text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm cursor-pointer flex flex-col gap-2"
+                        style={{ borderColor: `${tab.accentColor}35` }}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div
+                            className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border"
+                            style={{ backgroundColor: `${tab.accentColor}14`, borderColor: `${tab.accentColor}30`, color: tab.accentColor }}
+                          >
+                            <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
                           </div>
-                        </button>
-                      );
-                    })}
+                          <span
+                            className="rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+                            style={{ backgroundColor: `${tab.accentColor}14`, color: tab.accentColor }}
+                          >
+                            {countText}
+                          </span>
+                        </div>
+                        <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug line-clamp-2">{tab.title}</h3>
+                      </button>
+                    );
+                  })}
                   </div>
-                </div>
+                )}
 
-                {/* Practice Questions Card Below 6-Grid */}
+                {/* Middle — Practice Questions Banner */}
                 {practiceCfg.enabled !== false && (
                   <Link
                     href="/practice"
@@ -722,6 +671,126 @@ export default function VocabClient({
                       <BookOpen className="h-8 w-8" />
                     </div>
                   </Link>
+                )}
+
+                {/* Row 2 (slot-preserved, crisp card with left color accent, auto-fills!) */}
+                {row2Tabs.length > 0 && (
+                  <div
+                    className={`grid gap-2.5 sm:gap-3.5 ${
+                      row2Tabs.length === 1
+                        ? "grid-cols-1"
+                        : row2Tabs.length === 2
+                        ? "grid-cols-2"
+                        : "grid-cols-3"
+                    }`}
+                  >
+                    {row2Tabs.map((tab) => {
+                      const Icon = getIcon(tab.icon);
+                      const isWide = row2Tabs.length <= 2;
+                      const countText =
+                        tab.action === "word"
+                          ? `${counts.word}`
+                          : tab.action === "idiom"
+                          ? `${counts.idiom}`
+                          : tab.action === "ows"
+                          ? `${counts.ows}`
+                          : tab.action === "syn_ant"
+                          ? `${counts.syn_ant}`
+                          : tab.action === "flashcards"
+                          ? `${items.length}`
+                          : tab.action === "quiz"
+                          ? `${dailyQuizItems.length}`
+                          : `${items.filter((x) => (x.category || "").toLowerCase() === (tab.categoryKey || "").toLowerCase()).length}`;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => openTab(tab)}
+                          className="group overflow-hidden rounded-2xl border bg-white shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm cursor-pointer flex"
+                          style={{ borderColor: `${tab.accentColor}38` }}
+                        >
+                          <div className="w-1 shrink-0" style={{ backgroundColor: tab.accentColor }} />
+                          <div
+                            className={`flex flex-1 gap-2.5 p-3 sm:p-4 ${
+                              isWide ? "flex-row items-center text-left" : "flex-col items-center justify-between text-center"
+                            }`}
+                          >
+                            <div
+                              className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border"
+                              style={{ backgroundColor: `${tab.accentColor}16`, borderColor: `${tab.accentColor}35`, color: tab.accentColor }}
+                            >
+                              <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+                            </div>
+                            <div className={isWide ? "flex-1 min-w-0" : "space-y-0.5"}>
+                              <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug line-clamp-2">{tab.title}</h3>
+                              {tab.subtitle && (
+                                <p className="text-[10.5px] text-slate-500 font-medium truncate">{tab.subtitle}</p>
+                              )}
+                            </div>
+                            <span
+                              className="rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0"
+                              style={{ backgroundColor: `${tab.accentColor}16`, color: tab.accentColor }}
+                            >
+                              {countText}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Daily Quiz Section (Empty by default — Admin controlled!) */}
+                {config?.dailyQuizSection?.enabled !== false && (
+                  <div className="space-y-3 pt-1">
+                    <div className="flex items-end justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-indigo-600">Daily Practice</p>
+                        <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                          {config?.dailyQuizSection?.title || "Daily Quiz"}
+                        </h2>
+                        {config?.dailyQuizSection?.subtitle && (
+                          <p className="text-xs text-slate-500">{config.dailyQuizSection.subtitle}</p>
+                        )}
+                      </div>
+                      {dailyQuizItems.length > 0 && (
+                        <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-700">
+                          {dailyQuizItems.length} Qs
+                        </span>
+                      )}
+                    </div>
+                    {dailyQuizItems.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                        <p className="text-sm font-bold text-slate-700">No Daily Quiz published yet</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Questions added from Admin Panel will appear here automatically.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        {dailyQuizItems.map((q, qi) => (
+                          <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+                            <div className="flex items-center gap-2 text-[11px] font-bold text-indigo-700">
+                              <span className="rounded-full bg-indigo-50 px-2 py-0.5">Q{qi + 1}</span>
+                              {q.date && <span className="text-slate-400">{q.date}</span>}
+                            </div>
+                            <p className="text-sm font-bold text-slate-900">{q.question}</p>
+                            <div className="grid grid-cols-1 gap-1.5 text-xs text-slate-700">
+                              {q.options.map((opt, oi) => (
+                                <div
+                                  key={oi}
+                                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium"
+                                >
+                                  <strong className="mr-1.5 text-slate-500">{String.fromCharCode(65 + oi)}.</strong>
+                                  {opt}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
               </>
             )}
@@ -1028,100 +1097,112 @@ export default function VocabClient({
           </div>
         )}
 
-        {/* QUIZ VIEW */}
+        {/* QUIZ VIEW (Admin-only Daily Quiz questions, zero auto/sample data) */}
         {view === "quiz" && (
           <div className="mx-auto max-w-2xl space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                    <Award className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-extrabold text-slate-900">Quick Vocab Check (+2 / −0.5)</h2>
-                    <p className="text-xs text-slate-500">{quizStats.answered} / {quizStats.total} answered</p>
-                  </div>
-                </div>
-                {quizSubmitted ? (
-                  <button
-                    type="button"
-                    onClick={() => { setQuizAnswers({}); setQuizSubmitted(false); }}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" /> Retry
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={quizStats.answered === 0}
-                    onClick={() => setQuizSubmitted(true)}
-                    className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40 cursor-pointer"
-                  >
-                    Submit
-                  </button>
-                )}
+            {quizQuestions.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs">
+                <HelpCircle className="mx-auto h-7 w-7 text-indigo-500 mb-2" />
+                <p className="text-sm font-extrabold text-slate-900">No quiz questions added yet</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Questions added from Admin Panel will appear here automatically.
+                </p>
               </div>
-              {quizSubmitted && (
-                <div className="mt-3 grid grid-cols-4 gap-2 rounded-xl bg-slate-50 p-3 text-center">
-                  <div><p className="text-[10px] font-bold uppercase text-slate-500">Score</p><p className="text-base font-black text-indigo-600">{quizStats.score}/{quizStats.max}</p></div>
-                  <div><p className="text-[10px] font-bold uppercase text-slate-500">Correct</p><p className="text-base font-black text-emerald-600">{quizStats.correct}</p></div>
-                  <div><p className="text-[10px] font-bold uppercase text-slate-500">Wrong</p><p className="text-base font-black text-rose-600">{quizStats.wrong}</p></div>
-                  <div><p className="text-[10px] font-bold uppercase text-slate-500">Skipped</p><p className="text-base font-black text-slate-500">{quizStats.total - quizStats.answered}</p></div>
-                </div>
-              )}
-            </div>
-
-            {quizQuestions.map((q, qi) => {
-              const picked = quizAnswers[q.id];
-              const isSaved = saved.includes(q.id);
-              return (
-                <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-extrabold text-slate-900">Q{qi + 1}. {q.prompt}</p>
-                    <button
-                      type="button"
-                      onClick={() => toggleSave(q.id)}
-                      className={`rounded-lg border p-1.5 shrink-0 cursor-pointer ${
-                        isSaved ? "border-amber-300 bg-amber-50 text-amber-600" : "border-slate-200 bg-slate-50 text-slate-400"
-                      }`}
-                    >
-                      <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`} />
-                    </button>
+            ) : (
+              <>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                        <Award className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h2 className="text-sm font-extrabold text-slate-900">Vocab Quiz (+2 / −0.5)</h2>
+                        <p className="text-xs text-slate-500">{quizStats.answered} / {quizStats.total} answered</p>
+                      </div>
+                    </div>
+                    {quizSubmitted ? (
+                      <button
+                        type="button"
+                        onClick={() => { setQuizAnswers({}); setQuizSubmitted(false); }}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Retry
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={quizStats.answered === 0}
+                        onClick={() => setQuizSubmitted(true)}
+                        className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40 cursor-pointer"
+                      >
+                        Submit
+                      </button>
+                    )}
                   </div>
-                  <div className="space-y-1.5">
-                    {q.options.map((opt, oi) => {
-                      const chosen = picked === oi;
-                      const isAns = oi === q.ansIdx;
-                      let cls = "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100";
-                      if (quizSubmitted) {
-                        if (isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
-                        else if (chosen) cls = "border-rose-500 bg-rose-50 text-rose-900";
-                      } else if (chosen) {
-                        cls = "border-blue-600 bg-blue-50 text-blue-900";
-                      }
-                      return (
-                        <button
-                          key={oi}
-                          type="button"
-                          disabled={quizSubmitted}
-                          onClick={() => setQuizAnswers((p) => ({ ...p, [q.id]: oi }))}
-                          className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer ${cls}`}
-                        >
-                          <span>{String.fromCharCode(65 + oi)}. {opt}</span>
-                          {quizSubmitted && isAns && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-                          {quizSubmitted && chosen && !isAns && <XCircle className="h-4 w-4 text-rose-600" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {quizSubmitted && q.note && (
-                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                      {q.note}
-                    </p>
+                  {quizSubmitted && (
+                    <div className="mt-3 grid grid-cols-4 gap-2 rounded-xl bg-slate-50 p-3 text-center">
+                      <div><p className="text-[10px] font-bold uppercase text-slate-500">Score</p><p className="text-base font-black text-indigo-600">{quizStats.score}/{quizStats.max}</p></div>
+                      <div><p className="text-[10px] font-bold uppercase text-slate-500">Correct</p><p className="text-base font-black text-emerald-600">{quizStats.correct}</p></div>
+                      <div><p className="text-[10px] font-bold uppercase text-slate-500">Wrong</p><p className="text-base font-black text-rose-600">{quizStats.wrong}</p></div>
+                      <div><p className="text-[10px] font-bold uppercase text-slate-500">Skipped</p><p className="text-base font-black text-slate-500">{quizStats.total - quizStats.answered}</p></div>
+                    </div>
                   )}
                 </div>
-              );
-            })}
+
+                {quizQuestions.map((q, qi) => {
+                  const picked = quizAnswers[q.id];
+                  const isSaved = saved.includes(q.id);
+                  return (
+                    <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-extrabold text-slate-900">Q{qi + 1}. {q.question}</p>
+                        <button
+                          type="button"
+                          onClick={() => toggleSave(q.id)}
+                          className={`rounded-lg border p-1.5 shrink-0 cursor-pointer ${
+                            isSaved ? "border-amber-300 bg-amber-50 text-amber-600" : "border-slate-200 bg-slate-50 text-slate-400"
+                          }`}
+                        >
+                          <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`} />
+                        </button>
+                      </div>
+                      <div className="space-y-1.5">
+                        {q.options.map((opt, oi) => {
+                          const chosen = picked === oi;
+                          const isAns = oi === q.answerIndex;
+                          let cls = "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100";
+                          if (quizSubmitted) {
+                            if (isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                            else if (chosen) cls = "border-rose-500 bg-rose-50 text-rose-900";
+                          } else if (chosen) {
+                            cls = "border-blue-600 bg-blue-50 text-blue-900";
+                          }
+                          return (
+                            <button
+                              key={oi}
+                              type="button"
+                              disabled={quizSubmitted}
+                              onClick={() => setQuizAnswers((p) => ({ ...p, [q.id]: oi }))}
+                              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer ${cls}`}
+                            >
+                              <span>{String.fromCharCode(65 + oi)}. {opt}</span>
+                              {quizSubmitted && isAns && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                              {quizSubmitted && chosen && !isAns && <XCircle className="h-4 w-4 text-rose-600" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {quizSubmitted && q.explanation && (
+                        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                          {q.explanation}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </>
+            )}
           </div>
         )}
       </div>

@@ -51,6 +51,7 @@ export interface CurrentAffairsCard {
   is_pinned?: boolean;
   is_high_impact?: boolean;
   mcq?: CaMcq | null;
+  mcqs?: CaMcq[];
   dedup_hash?: string;
   created_at: string;
   updated_at: string;

@@ -156,18 +156,29 @@ export default function CurrentAffairsClient({
   }, [selectedDate]);
 
   const quizPool = useMemo(() => {
-    const base = cleanCards.filter((c) => c.mcq && c.mcq.options?.length === 4);
-    const byDate = selectedDate ? base.filter((c) => c.date === selectedDate) : base;
-    return byDate.length > 0 ? byDate : base;
+    const pickCards = (list: CurrentAffairsCard[]) => {
+      const out: Array<{ qKey: string; cardId: string; card: CurrentAffairsCard; mcq: NonNullable<CurrentAffairsCard["mcq"]> }> = [];
+      for (const c of list) {
+        const arr = Array.isArray(c.mcqs) && c.mcqs.length > 0 ? c.mcqs : c.mcq ? [c.mcq] : [];
+        arr.forEach((m, mi) => {
+          if (m && Array.isArray(m.options) && m.options.length === 4 && m.q_en?.trim()) {
+            out.push({ qKey: mi === 0 ? c.id : `${c.id}_q${mi}`, cardId: c.id, card: c, mcq: m });
+          }
+        });
+      }
+      return out;
+    };
+    const byDate = selectedDate ? pickCards(cleanCards.filter((c) => c.date === selectedDate)) : [];
+    return byDate.length > 0 ? byDate : pickCards(cleanCards);
   }, [cleanCards, selectedDate]);
 
   const quizStats = useMemo(() => {
     let correct = 0;
     let wrong = 0;
-    for (const card of quizPool) {
-      const picked = quizAnswers[card.id];
-      if (picked === undefined || !card.mcq) continue;
-      if (picked === card.mcq.ans) correct++;
+    for (const item of quizPool) {
+      const picked = quizAnswers[item.qKey];
+      if (picked === undefined) continue;
+      if (picked === item.mcq.ans) correct++;
       else wrong++;
     }
     const score = Number((correct * 2 - wrong * 0.5).toFixed(2));
@@ -825,12 +836,12 @@ export default function CurrentAffairsClient({
                     }`}
                   >
                     <Bookmark className={`h-3.5 w-3.5 ${quizOnlySaved ? "fill-current" : "text-amber-500"}`} />
-                    Saved ({quizPool.filter((c) => savedIds.includes(c.id)).length})
+                    Saved ({quizPool.filter((it) => savedIds.includes(it.qKey) || savedIds.includes(it.cardId)).length})
                   </button>
                 </div>
               </div>
 
-              {quizPool.filter((c) => !quizOnlySaved || savedIds.includes(c.id)).length === 0 && (
+              {quizPool.filter((it) => !quizOnlySaved || savedIds.includes(it.qKey) || savedIds.includes(it.cardId)).length === 0 && (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
                   {quizOnlySaved
                     ? "No saved quiz questions yet. Bookmark any question to revise it here."
@@ -839,14 +850,13 @@ export default function CurrentAffairsClient({
               )}
 
               {quizPool
-                .filter((c) => !quizOnlySaved || savedIds.includes(c.id))
-                .map((card, qIdx) => {
-                  const mcq = card.mcq!;
-                  const picked = quizAnswers[card.id];
-                  const isSavedQ = savedIds.includes(card.id);
+                .filter((it) => !quizOnlySaved || savedIds.includes(it.qKey) || savedIds.includes(it.cardId))
+                .map(({ qKey, card, mcq }, qIdx) => {
+                  const picked = quizAnswers[qKey];
+                  const isSavedQ = savedIds.includes(qKey);
                   return (
                     <div
-                      key={card.id}
+                      key={qKey}
                       className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
                     >
                       <div className="mb-3 flex items-start justify-between gap-2">
@@ -855,7 +865,7 @@ export default function CurrentAffairsClient({
                         </p>
                         <button
                           type="button"
-                          onClick={() => toggleSave(card.id)}
+                          onClick={() => toggleSave(qKey)}
                           aria-label="Save quiz question"
                           className={`rounded-lg border p-1.5 shrink-0 cursor-pointer ${
                             isSavedQ
@@ -889,7 +899,7 @@ export default function CurrentAffairsClient({
                             key={oIdx}
                             disabled={quizSubmitted}
                             onClick={() =>
-                              setQuizAnswers((prev) => ({ ...prev, [card.id]: oIdx }))
+                              setQuizAnswers((prev) => ({ ...prev, [qKey]: oIdx }))
                             }
                             className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${cls}`}
                           >

@@ -82,19 +82,24 @@ const STOPWORDS = new Set([
 
 const CATEGORY_RULES: Array<{ id: CaCategoryId; regex: RegExp; gkHint: string }> = [
   {
+    id: "economy",
+    regex: /\b(rbi|reserve bank|banking regulation|repo rate|mpc|inflation|cpi|wpi|gdp|imf|world bank|upi|npci|sebi|nabard|fiscal deficit|gst|budget|forex|monetary policy|sovereign|bond|bank rate|credit rating|nbfc|commercial bank)\b/i,
+    gkHint: "RBI HQ: Mumbai (Est. 1 Apr 1935) · Banking Regulation Act: 1949.",
+  },
+  {
     id: "appointments",
     regex: /\b(appointed|takes charge|sworn in|new chief|chairman|chairperson|director general|governor|chief justice|ambassador|ceo|president elect|secretary general|elected as)\b/i,
-    gkHint: "Note appointing authority and relevant Constitutional Article / HQ.",
+    gkHint: "",
   },
   {
     id: "awards",
     regex: /\b(award|honour|honor|prize|nobel|padma|bharat ratna|sahitya akademi|jnanpith|khel ratna|arjuna|dronacharya|grammy|oscar|booker|gallantry|medallist|medal)\b/i,
-    gkHint: "Key exam angles: Award year, category, and recipient field.",
+    gkHint: "",
   },
   {
     id: "sports",
     regex: /\b(championship|tournament|open|grand slam|olympic|paralympic|asian games|commonwealth|world cup|trophy|fifa|icc|bcci|chess|badminton|tennis|hockey|gold medal|silver medal|bronze|clinches|wins title|host city)\b/i,
-    gkHint: "Key exam angles: Winner, runner-up, venue/host country, and edition.",
+    gkHint: "",
   },
   {
     id: "science_defence",
@@ -102,34 +107,29 @@ const CATEGORY_RULES: Array<{ id: CaCategoryId; regex: RegExp; gkHint: string }>
     gkHint: "ISRO HQ: Bengaluru (Est. 1969) · DRDO HQ: New Delhi (Est. 1958).",
   },
   {
-    id: "economy",
-    regex: /\b(rbi|repo rate|mpc|inflation|cpi|wpi|gdp|imf|world bank|upi|npci|sebi|nabard|fiscal deficit|gst|budget|forex|monetary policy|sovereign|bond|bank rate|credit rating)\b/i,
-    gkHint: "RBI HQ: Mumbai (Est. 1 Apr 1935) · SEBI HQ: Mumbai.",
-  },
-  {
     id: "summits",
     regex: /\b(summit|g20|brics|sco|asean|bimstec|quad|cop\d+|un\s|united nations|mou|bilateral|treaty|agreement|declaration|dialogue|conference|conclave|host|delegation)\b/i,
-    gkHint: "Key exam angles: Host country, edition number, and official theme.",
+    gkHint: "",
   },
   {
     id: "indices",
-    regex: /\b(index|ranking|rank(?:ed|s)?\s+\d+|report|survey|global innovation|happiness|hunger|hdi|passport|press freedom|gender gap|logistics|climate performance|corruption perception)\b/i,
-    gkHint: "Memorize 3 facts: India's rank, #1 country, and publishing agency.",
+    regex: /\b(index|ranking|rank(?:ed|s)?\s+\d+|global innovation|happiness|hunger|hdi|passport|press freedom|gender gap|logistics|climate performance|corruption perception)\b/i,
+    gkHint: "",
   },
   {
     id: "schemes",
     regex: /\b(scheme|yojana|abhiyan|mission|portal|initiative|cabinet approves|launch(?:es|ed)|ministry of|subsidy|pension|scholarship|bima|awas|kisan|pm-|pradhan mantri|bill passed|act)\b/i,
-    gkHint: "Key exam angles: Nodal Ministry, launch year, and target beneficiary.",
+    gkHint: "",
   },
   {
     id: "books_days",
     regex: /\b(book|authored|author|novel|autobiography|biography|day observed|world .* day|national .* day|international day|theme of|commemorat)\b/i,
-    gkHint: "Key exam angles: Exact date and official theme (or author & title).",
+    gkHint: "",
   },
   {
     id: "national_gk",
     regex: /\b(gi tag|national park|tiger reserve|ramsar|unesco|heritage site|wildlife sanctuary|first in india|supreme court|constitutional amendment|census|bridge|tunnel|expressway|airport|port)\b/i,
-    gkHint: "Link with State, River, Constitutional Article, or UNESCO year.",
+    gkHint: "",
   },
 ];
 
@@ -233,7 +233,7 @@ function classifyStory(
   }
 
   let matchedCat = source.defaultCategory;
-  let gkHint = "Key exam angles: Link with Ministry, HQ, Article, or Est. Year.";
+  let gkHint = "";
   let hits = 0;
 
   for (const rule of CATEGORY_RULES) {
@@ -271,11 +271,18 @@ function makeCleanBullets(
   corroboratedBy: string[],
   isVerifiedForAutoPublish: boolean
 ): string[] {
-  const cleanDesc = desc.replace(/\s+/g, " ").replace(title, "").trim();
+  const cleanDesc = desc.replace(/\s+/g, " ").trim();
+  // Keep sentences intact! Only strip a sentence if it is literally identical to the title.
+  const normTitle = title.toLowerCase().replace(/[^a-z0-9]/g, "");
   const sentences = cleanDesc
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 22 && s.length <= 220);
+    .filter(
+      (s) =>
+        s.length >= 22 &&
+        s.length <= 260 &&
+        s.toLowerCase().replace(/[^a-z0-9]/g, "") !== normTitle
+    );
 
   const bullets: string[] = [];
   for (const s of sentences.slice(0, 2)) {
@@ -748,7 +755,8 @@ export async function fetchOfficialCurrentAffairsDrafts(
         bullets_hi: Array.isArray(aiBundle?.rewrite.bullets_hi)
           ? aiBundle.rewrite.bullets_hi.slice(0, 4).map((x) => String(x))
           : undefined,
-        static_gk_en: String(aiBundle?.rewrite.static_gk_en || cand.cls.gkHint),
+        static_gk_en:
+          String(aiBundle?.rewrite.static_gk_en || cand.cls.gkHint || "").trim() || undefined,
         static_gk_hi: aiBundle?.rewrite.static_gk_hi ? String(aiBundle.rewrite.static_gk_hi) : undefined,
         source_name:
           cand.corroboratedBy.length > 0

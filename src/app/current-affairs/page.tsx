@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getCaCardsAsync, getCaConfigAsync } from "@/lib/current-affairs-store";
 import CurrentAffairsClient from "./CurrentAffairsClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Daily Current Affairs & Quiz | SSCZone",

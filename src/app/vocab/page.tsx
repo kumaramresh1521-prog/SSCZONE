@@ -6,7 +6,7 @@ import {
 } from "@/lib/vocab-store";
 import VocabClient from "./VocabClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Daily SSC Vocabulary — Words, Idioms, OWS & Flashcards | SSCZone",

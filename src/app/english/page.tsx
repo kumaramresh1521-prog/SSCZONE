@@ -16,8 +16,7 @@ import {
 import { fetchEnglishStudioFromCF } from "@/lib/english-cf-client";
 import { DEFAULT_ENGLISH_UI_CONFIG } from "@/lib/english-studio-config";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 const QUIZ_TOPIC_IDS = [254, 255, 256, 257, 258, 259, 260, 261];
 const OPTION_MAP: Record<string, 0 | 1 | 2 | 3> = { A: 0, B: 1, C: 2, D: 3 };

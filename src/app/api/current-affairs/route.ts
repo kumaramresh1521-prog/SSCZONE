@@ -18,10 +18,12 @@ export async function GET(req: NextRequest) {
     const approvedAll = allCards
       .filter((c) => c.status === "approved" && enabledCatIds.has(c.category))
       .sort((a, b) => {
+        const dCmp = String(b.date || "").localeCompare(String(a.date || ""));
+        if (dCmp !== 0) return dCmp;
         if (Boolean(a.is_pinned) !== Boolean(b.is_pinned)) {
           return Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
         }
-        return String(b.date || "").localeCompare(String(a.date || ""));
+        return Number(b.ssc_score || 0) - Number(a.ssc_score || 0);
       });
 
     // Date counts across all approved cards (powers Calendar dots!)

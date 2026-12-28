@@ -285,7 +285,7 @@ function makeCleanBullets(
     );
 
   const bullets: string[] = [];
-  for (const s of sentences.slice(0, 2)) {
+  for (const s of sentences.slice(0, 5)) {
     bullets.push(s);
   }
   if (bullets.length === 0) {
@@ -296,7 +296,7 @@ function makeCleanBullets(
   } else if (isVerifiedForAutoPublish) {
     bullets.push(`Official release via ${sourceName}.`);
   }
-  return bullets.slice(0, 3);
+  return bullets.slice(0, 6);
 }
 
 async function callGeminiInteractionsJson<T>(
@@ -388,11 +388,12 @@ async function maybeRewriteAndVerifyWithGemini(
 
   const rewritePrompt = `You are a strict SSC CGL/CHSL Current Affairs editor.
 Rewrite ONLY facts explicitly present in the source headline and context below into an original, copyright-safe bilingual study update.
+Include 3 concise factual bullets for short news, or 4 to 6 key factual bullets for rich reports, schemes, awards, or summits (no filler).
 DO NOT invent any number, date, rank, ministry, or name not present in the source text.
 Category: ${category}
 Source: ${sourceName}
 Headline: ${title}
-Context: ${desc.slice(0, 750)}`;
+Context: ${desc.slice(0, 950)}`;
 
   const rewrite = await callGeminiInteractionsJson<AiRewriteResult>(
     rewritePrompt,
@@ -439,7 +440,7 @@ Return facts_supported=true ONLY if every claim/date/number/name in bullets_en i
 Return mcq_valid=true ONLY if the MCQ has 4 distinct non-ambiguous options, ans (0-3) is unambiguously correct according to the source text, and it tests a factual exam point.
 Return exam_relevant=true ONLY if relevant to SSC CGL/CHSL/MTS/CPO (no crime/gossip/opinion/rally politics).
 ORIGINAL HEADLINE: ${title}
-ORIGINAL CONTEXT: ${desc.slice(0, 750)}
+ORIGINAL CONTEXT: ${desc.slice(0, 950)}
 DRAFTED TITLE: ${rewrite.title_en}
 DRAFTED BULLETS: ${JSON.stringify(rewrite.bullets_en)}
 DRAFTED MCQ: ${mcqSnippet}`;
@@ -736,7 +737,7 @@ export async function fetchOfficialCurrentAffairsDrafts(
       const nowIso = new Date().toISOString();
       const bulletsEn =
         aiBundle && aiBundle.rewrite.bullets_en.length > 0
-          ? aiBundle.rewrite.bullets_en.slice(0, 4).map((x) => String(x).trim()).filter(Boolean)
+          ? aiBundle.rewrite.bullets_en.slice(0, 6).map((x) => String(x).trim()).filter(Boolean)
           : makeCleanBullets(
               cand.title,
               cand.desc,
@@ -753,7 +754,7 @@ export async function fetchOfficialCurrentAffairsDrafts(
         title_hi: aiBundle?.rewrite.title_hi ? String(aiBundle.rewrite.title_hi) : undefined,
         bullets_en: bulletsEn,
         bullets_hi: Array.isArray(aiBundle?.rewrite.bullets_hi)
-          ? aiBundle.rewrite.bullets_hi.slice(0, 4).map((x) => String(x))
+          ? aiBundle.rewrite.bullets_hi.slice(0, 6).map((x) => String(x))
           : undefined,
         static_gk_en:
           String(aiBundle?.rewrite.static_gk_en || cand.cls.gkHint || "").trim() || undefined,

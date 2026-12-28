@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
         strictAutoApprove: true,
         minOfficialScore: config.autoApproveOfficialScore > 0 ? Math.max(75, config.autoApproveOfficialScore) : 78,
         minCrossVerifiedScore: 75,
-        maxNewPerRun: 15,
+        maxNewPerRun: 6,
       }
     );
 
@@ -142,6 +142,8 @@ export async function POST(req: NextRequest) {
       success: true,
       dateIst: todayIst,
       aiKeyConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      aiModel: fetchResult.aiModel,
+      aiLastError: fetchResult.aiLastError,
       usedAiRewrite: fetchResult.usedAiRewrite,
       addedTotal: fetchResult.added.length,
       addedApproved: fetchResult.addedApproved,

@@ -61,13 +61,14 @@ const FREE_RSS_SOURCES: FeedSource[] = [
   },
 ];
 
-// Auto-drop junk with zero SSC exam relevance
+// Auto-drop junk & routine low-yield banking plumbing with zero SSC exam relevance
 const DROP_PATTERNS = [
   /\b(murder|killed|raped|robbery|arrested|suicide|accident|crash|gang|fir filed|crime|theft|loot|stabb?ed|assault)\b/i,
   /\b(bollywood|actress|actor|trailer|teaser|box office|ott|bigg boss|celebrity|airport look|viral video|meme|wedding|divorce|gossip)\b/i,
   /\b(horoscope|zodiac|fashion|recipe|beauty tips|lifestyle|dating|travel vlog)\b/i,
   /\b(rally speech|slams|hits out|takes jibe|accuses|bjp vs congress|poll campaign|attacks opposition)\b/i,
   /\b(opinion|editorial|letters to the editor|commentary|live updates|live blog|watch:|photos:|quiz:|explained:.*why)\b/i,
+  /\b(weekly statistical supplement|auction of state government securities|money market operations|treasury bill(?:s)?\s+auction|underwriting auction|result of .* auction|liquidity adjustment facility|g-sec auction|sdl auction|overseas direct investment|open market operations|rbi bulletin\s*[–-]\s*\w+\s+\d{4})\b/i,
 ];
 
 const STOPWORDS = new Set([
@@ -135,11 +136,21 @@ const CATEGORY_RULES: Array<{ id: CaCategoryId; regex: RegExp; gkHint: string }>
 function decodeXmlEntities(text: string): string {
   return text
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/-->/g, " ")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    })
+    .replace(/&#(\d+);/g, (_, num) => {
+      const code = parseInt(num, 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    })
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&apos;/g, "'")
     .replace(/&nbsp;/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
@@ -283,20 +294,24 @@ function makeCleanBullets(
 
 async function callGeminiInteractionsJson<T>(
   prompt: string,
-  schema: Record<string, unknown>
+  schema: Record<string, unknown>,
+  onError?: (msg: string) => void
 ): Promise<T | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/interactions?key=${encodeURIComponent(key)}`,
       {
         method: "POST",
         signal: controller.signal,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Api-Revision": "2026-05-20",
+        },
         body: JSON.stringify({
           model,
           input: prompt,
@@ -308,7 +323,11 @@ async function callGeminiInteractionsJson<T>(
         }),
       }
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      onError?.(`HTTP ${res.status}: ${errBody.replace(/\s+/g, " ").slice(0, 140)}`);
+      return null;
+    }
     const data: any = await res.json();
     const rawText =
       typeof data?.output_text === "string"
@@ -316,9 +335,13 @@ async function callGeminiInteractionsJson<T>(
         : Array.isArray(data?.outputs) && data.outputs.length > 0
         ? String(data.outputs[data.outputs.length - 1]?.text || "")
         : "";
-    if (!rawText) return null;
+    if (!rawText) {
+      onError?.("Empty output_text from Gemini Interactions API");
+      return null;
+    }
     return JSON.parse(rawText) as T;
-  } catch {
+  } catch (err: any) {
+    onError?.(String(err?.name === "AbortError" ? "Timeout (>10s)" : err?.message || "Fetch error").slice(0, 140));
     return null;
   } finally {
     clearTimeout(timer);
@@ -351,7 +374,8 @@ async function maybeRewriteAndVerifyWithGemini(
   title: string,
   desc: string,
   category: CaCategoryId,
-  sourceName: string
+  sourceName: string,
+  onError?: (msg: string) => void
 ): Promise<{ rewrite: AiRewriteResult; verified: AiVerifyResult } | null> {
   if (!process.env.GEMINI_API_KEY?.trim()) return null;
 
@@ -363,30 +387,34 @@ Source: ${sourceName}
 Headline: ${title}
 Context: ${desc.slice(0, 750)}`;
 
-  const rewrite = await callGeminiInteractionsJson<AiRewriteResult>(rewritePrompt, {
-    type: "object",
-    required: ["title_en", "bullets_en", "ssc_score"],
-    properties: {
-      title_en: { type: "string" },
-      title_hi: { type: "string" },
-      bullets_en: { type: "array", items: { type: "string" } },
-      bullets_hi: { type: "array", items: { type: "string" } },
-      static_gk_en: { type: "string" },
-      static_gk_hi: { type: "string" },
-      ssc_score: { type: "number" },
-      mcq: {
-        type: "object",
-        required: ["q_en", "options", "ans"],
-        properties: {
-          q_en: { type: "string" },
-          q_hi: { type: "string" },
-          options: { type: "array", items: { type: "string" } },
-          ans: { type: "integer" },
-          note: { type: "string" },
+  const rewrite = await callGeminiInteractionsJson<AiRewriteResult>(
+    rewritePrompt,
+    {
+      type: "object",
+      required: ["title_en", "bullets_en", "ssc_score"],
+      properties: {
+        title_en: { type: "string" },
+        title_hi: { type: "string" },
+        bullets_en: { type: "array", items: { type: "string" } },
+        bullets_hi: { type: "array", items: { type: "string" } },
+        static_gk_en: { type: "string" },
+        static_gk_hi: { type: "string" },
+        ssc_score: { type: "number" },
+        mcq: {
+          type: "object",
+          required: ["q_en", "options", "ans"],
+          properties: {
+            q_en: { type: "string" },
+            q_hi: { type: "string" },
+            options: { type: "array", items: { type: "string" } },
+            ans: { type: "integer" },
+            note: { type: "string" },
+          },
         },
       },
     },
-  });
+    onError
+  );
 
   if (!rewrite?.title_en || !Array.isArray(rewrite.bullets_en) || rewrite.bullets_en.length === 0) {
     return null;
@@ -409,16 +437,20 @@ DRAFTED TITLE: ${rewrite.title_en}
 DRAFTED BULLETS: ${JSON.stringify(rewrite.bullets_en)}
 DRAFTED MCQ: ${mcqSnippet}`;
 
-  const verified = await callGeminiInteractionsJson<AiVerifyResult>(verifyPrompt, {
-    type: "object",
-    required: ["facts_supported", "mcq_valid", "exam_relevant", "confidence"],
-    properties: {
-      facts_supported: { type: "boolean" },
-      mcq_valid: { type: "boolean" },
-      exam_relevant: { type: "boolean" },
-      confidence: { type: "number" },
+  const verified = await callGeminiInteractionsJson<AiVerifyResult>(
+    verifyPrompt,
+    {
+      type: "object",
+      required: ["facts_supported", "mcq_valid", "exam_relevant", "confidence"],
+      properties: {
+        facts_supported: { type: "boolean" },
+        mcq_valid: { type: "boolean" },
+        exam_relevant: { type: "boolean" },
+        confidence: { type: "number" },
+      },
     },
-  });
+    onError
+  );
 
   if (!verified) {
     // Pass 2 unavailable: keep rewrite safe by dropping unverified MCQ & requiring review
@@ -463,12 +495,21 @@ export async function fetchOfficialCurrentAffairsDrafts(
   skippedDuplicate: number;
   sourcesChecked: Array<{ name: string; fetched: number; ok: boolean }>;
   usedAiRewrite: boolean;
+  aiModel: string;
+  aiLastError: string | null;
 }> {
   const crossVerify = options.crossVerify !== false;
   const strictAutoApprove = Boolean(options.strictAutoApprove);
   const minOfficialScore = Math.max(75, options.minOfficialScore ?? (autoApproveOfficialScore || 78));
   const minCrossVerifiedScore = Math.max(72, options.minCrossVerifiedScore ?? 75);
-  const maxNewPerRun = Math.max(1, Math.min(25, options.maxNewPerRun ?? 15));
+  const maxNewPerRun = Math.max(1, Math.min(20, options.maxNewPerRun ?? 6));
+  const aiModel = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  let aiLastError: string | null = null;
+  const recordAiErr = (msg: string) => {
+    if (!aiLastError) aiLastError = msg;
+  };
+  const todayIstMs = Date.parse(`${getIstTodayIso()}T00:00:00+05:30`);
+  const maxAgeDays = 4;
 
   const existingHashes = new Set(
     existingCards.map((c) => c.dedup_hash || makeTitleHash(c.title_en))
@@ -483,12 +524,11 @@ export async function fetchOfficialCurrentAffairsDrafts(
   let skippedDuplicate = 0;
   let usedAiRewrite = false;
 
-  // Phase 1: Gather items across ALL sources so we can cross-verify across independent feeds
-  for (const src of FREE_RSS_SOURCES) {
-    try {
+  // Phase 1: Fetch ALL RSS feeds in parallel (~3s total instead of ~20s)
+  const feedResults = await Promise.all(
+    FREE_RSS_SOURCES.map(async (src) => {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7500);
-      let xml = "";
+      const timer = setTimeout(() => controller.abort(), 7000);
       try {
         const r = await fetch(src.url, {
           signal: controller.signal,
@@ -496,54 +536,62 @@ export async function fetchOfficialCurrentAffairsDrafts(
             Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
           },
         });
-        if (!r.ok) {
-          sourcesChecked.push({ name: src.name, fetched: 0, ok: false });
-          continue;
-        }
-        xml = await r.text();
+        if (!r.ok) return { src, ok: false, items: [] as ReturnType<typeof parseRssItems> };
+        const xml = await r.text();
+        return { src, ok: true, items: parseRssItems(xml) };
+      } catch {
+        return { src, ok: false, items: [] as ReturnType<typeof parseRssItems> };
       } finally {
         clearTimeout(timer);
       }
+    })
+  );
 
-      const items = parseRssItems(xml);
-      sourcesChecked.push({ name: src.name, fetched: items.length, ok: true });
+  for (const fr of feedResults) {
+    sourcesChecked.push({ name: fr.src.name, fetched: fr.items.length, ok: fr.ok });
+    if (!fr.ok) continue;
 
-      for (const item of items) {
-        const hash = makeTitleHash(item.title);
-        if (existingHashes.has(hash)) {
-          skippedDuplicate += 1;
-          continue;
-        }
-
-        const tokens = extractSignificantTokens(item.title);
-        const isFuzzyDup = existingTokenSets.some((et) => {
-          const { overlap, jaccard } = jaccardAndOverlap(tokens, et);
-          return overlap >= 4 || jaccard >= 0.55;
-        });
-        if (isFuzzyDup) {
-          skippedDuplicate += 1;
-          continue;
-        }
-
-        const cls = classifyStory(item.title, item.desc, src);
-        if (cls.dropped) {
-          skippedLowScore += 1;
-          continue;
-        }
-
-        rawCandidates.push({
-          source: src,
-          title: item.title,
-          link: item.link,
-          desc: item.desc,
-          pubDate: item.pubDate,
-          hash,
-          tokens,
-          cls,
-        });
+    for (const item of fr.items) {
+      // Skip stale stories older than 4 days so daily feed stays fresh
+      const isoDate = parseDateToIso(item.pubDate);
+      const itemMs = Date.parse(`${isoDate}T00:00:00+05:30`);
+      if (Number.isFinite(itemMs) && (todayIstMs - itemMs) / 86400000 > maxAgeDays) {
+        skippedLowScore += 1;
+        continue;
       }
-    } catch {
-      sourcesChecked.push({ name: src.name, fetched: 0, ok: false });
+
+      const hash = makeTitleHash(item.title);
+      if (existingHashes.has(hash)) {
+        skippedDuplicate += 1;
+        continue;
+      }
+
+      const tokens = extractSignificantTokens(item.title);
+      const isFuzzyDup = existingTokenSets.some((et) => {
+        const { overlap, jaccard } = jaccardAndOverlap(tokens, et);
+        return overlap >= 4 || jaccard >= 0.55;
+      });
+      if (isFuzzyDup) {
+        skippedDuplicate += 1;
+        continue;
+      }
+
+      const cls = classifyStory(item.title, item.desc, fr.src);
+      if (cls.dropped) {
+        skippedLowScore += 1;
+        continue;
+      }
+
+      rawCandidates.push({
+        source: fr.src,
+        title: item.title,
+        link: item.link,
+        desc: item.desc,
+        pubDate: item.pubDate,
+        hash,
+        tokens,
+        cls,
+      });
     }
   }
 
@@ -583,8 +631,10 @@ export async function fetchOfficialCurrentAffairsDrafts(
     return rankB - rankA;
   });
 
+  // Pre-select up to maxNewPerRun unique top-ranked candidates, then process AI in parallel batches of 3
+  const selectedCands: typeof enriched = [];
   for (const cand of enriched) {
-    if (added.length >= maxNewPerRun) break;
+    if (selectedCands.length >= maxNewPerRun) break;
     if (existingHashes.has(cand.hash) || acceptedHashes.has(cand.hash)) {
       skippedDuplicate += 1;
       continue;
@@ -597,114 +647,124 @@ export async function fetchOfficialCurrentAffairsDrafts(
       skippedDuplicate += 1;
       continue;
     }
-
-    const aiBundle = await maybeRewriteAndVerifyWithGemini(
-      cand.title,
-      cand.desc,
-      cand.cls.category,
-      cand.source.name
-    );
-    if (aiBundle) usedAiRewrite = true;
-
-    // If AI Pass 2 explicitly flagged the item as not exam-relevant, drop it
-    if (aiBundle && !aiBundle.verified.exam_relevant) {
-      skippedLowScore += 1;
-      continue;
-    }
-
-    const finalScore = Math.min(
-      100,
-      Math.max(0, Number(aiBundle?.rewrite.ssc_score ?? cand.boostedScore))
-    );
-
-    const isCrossVerified = cand.corroboratedBy.length > 0;
-    const officialPasses = cand.source.official && finalScore >= minOfficialScore;
-    const crossPasses = isCrossVerified && finalScore >= minCrossVerifiedScore;
-
-    // Strict Zero-Compromise Auto-Approve Gate:
-    // - If AI ran: Pass 2 MUST confirm facts_supported=true & confidence >= 75
-    // - Plus either official source >= minOfficialScore OR corroborated across 2+ independent sources >= minCrossVerifiedScore
-    let shouldAutoApprove = false;
-    if (strictAutoApprove) {
-      const aiAllows = aiBundle
-        ? aiBundle.verified.facts_supported &&
-          aiBundle.verified.exam_relevant &&
-          aiBundle.verified.confidence >= 75
-        : true;
-      shouldAutoApprove = aiAllows && (officialPasses || crossPasses);
-    } else if (autoApproveOfficialScore > 0) {
-      shouldAutoApprove = cand.source.official && finalScore >= autoApproveOfficialScore;
-    }
-
-    // Never attach an unverified MCQ — only attach when AI Pass 2 confirms mcq_valid=true
-    let cleanMcq: CaMcq | null = null;
-    if (
-      aiBundle?.verified.mcq_valid &&
-      aiBundle.verified.facts_supported &&
-      aiBundle.rewrite.mcq &&
-      Array.isArray(aiBundle.rewrite.mcq.options) &&
-      aiBundle.rewrite.mcq.options.length === 4
-    ) {
-      const opts = aiBundle.rewrite.mcq.options.map((o) => String(o || "").trim());
-      const distinct = new Set(opts.map((o) => o.toLowerCase()));
-      const ans = Number(aiBundle.rewrite.mcq.ans);
-      if (distinct.size === 4 && opts.every(Boolean) && ans >= 0 && ans <= 3) {
-        cleanMcq = {
-          q_en: String(aiBundle.rewrite.mcq.q_en || "").trim(),
-          q_hi: aiBundle.rewrite.mcq.q_hi ? String(aiBundle.rewrite.mcq.q_hi).trim() : undefined,
-          options: opts as [string, string, string, string],
-          ans: ans as 0 | 1 | 2 | 3,
-          note: aiBundle.rewrite.mcq.note ? String(aiBundle.rewrite.mcq.note).trim() : undefined,
-        };
-      }
-    }
-
-    if (isCrossVerified) crossVerifiedCount += 1;
-    if (shouldAutoApprove) addedApproved += 1;
-    else addedDraft += 1;
-
     acceptedHashes.add(cand.hash);
     acceptedTokens.push(cand.tokens);
     existingHashes.add(cand.hash);
+    selectedCands.push(cand);
+  }
 
-    const nowIso = new Date().toISOString();
-    const bulletsEn =
-      aiBundle && aiBundle.rewrite.bullets_en.length > 0
-        ? aiBundle.rewrite.bullets_en.slice(0, 4).map((x) => String(x).trim()).filter(Boolean)
-        : makeCleanBullets(
-            cand.title,
-            cand.desc,
-            cand.source.name,
-            cand.corroboratedBy,
-            shouldAutoApprove
-          );
+  for (let b = 0; b < selectedCands.length; b += 3) {
+    const slice = selectedCands.slice(b, b + 3);
+    const aiBundles = await Promise.all(
+      slice.map((cand) =>
+        maybeRewriteAndVerifyWithGemini(
+          cand.title,
+          cand.desc,
+          cand.cls.category,
+          cand.source.name,
+          recordAiErr
+        )
+      )
+    );
 
-    added.push({
-      id: `ca_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      date: parseDateToIso(cand.pubDate),
-      category: cand.cls.category,
-      title_en: String(aiBundle?.rewrite.title_en || cand.title).slice(0, 140),
-      title_hi: aiBundle?.rewrite.title_hi ? String(aiBundle.rewrite.title_hi) : undefined,
-      bullets_en: bulletsEn,
-      bullets_hi: Array.isArray(aiBundle?.rewrite.bullets_hi)
-        ? aiBundle.rewrite.bullets_hi.slice(0, 4).map((x) => String(x))
-        : undefined,
-      static_gk_en: String(aiBundle?.rewrite.static_gk_en || cand.cls.gkHint),
-      static_gk_hi: aiBundle?.rewrite.static_gk_hi ? String(aiBundle.rewrite.static_gk_hi) : undefined,
-      source_name:
-        cand.corroboratedBy.length > 0
-          ? `${cand.source.name} + ${cand.corroboratedBy[0]}`
-          : cand.source.name,
-      source_url: cand.link || undefined,
-      ssc_score: finalScore,
-      status: shouldAutoApprove ? "approved" : "draft",
-      is_pinned: false,
-      is_high_impact: finalScore >= 85 || isCrossVerified,
-      mcq: cleanMcq,
-      dedup_hash: cand.hash,
-      created_at: nowIso,
-      updated_at: nowIso,
-    });
+    for (let i = 0; i < slice.length; i++) {
+      const cand = slice[i];
+      const aiBundle = aiBundles[i];
+      if (aiBundle) usedAiRewrite = true;
+
+      // If AI Pass 2 explicitly flagged the item as not exam-relevant, drop it
+      if (aiBundle && !aiBundle.verified.exam_relevant) {
+        skippedLowScore += 1;
+        continue;
+      }
+
+      const finalScore = Math.min(
+        100,
+        Math.max(0, Number(aiBundle?.rewrite.ssc_score ?? cand.boostedScore))
+      );
+
+      const isCrossVerified = cand.corroboratedBy.length > 0;
+      const officialPasses = cand.source.official && finalScore >= minOfficialScore;
+      const crossPasses = isCrossVerified && finalScore >= minCrossVerifiedScore;
+
+      let shouldAutoApprove = false;
+      if (strictAutoApprove) {
+        const aiAllows = aiBundle
+          ? aiBundle.verified.facts_supported &&
+            aiBundle.verified.exam_relevant &&
+            aiBundle.verified.confidence >= 75
+          : true;
+        shouldAutoApprove = aiAllows && (officialPasses || crossPasses);
+      } else if (autoApproveOfficialScore > 0) {
+        shouldAutoApprove = cand.source.official && finalScore >= autoApproveOfficialScore;
+      }
+
+      // Never attach an unverified MCQ — only attach when AI Pass 2 confirms mcq_valid=true
+      let cleanMcq: CaMcq | null = null;
+      if (
+        aiBundle?.verified.mcq_valid &&
+        aiBundle.verified.facts_supported &&
+        aiBundle.rewrite.mcq &&
+        Array.isArray(aiBundle.rewrite.mcq.options) &&
+        aiBundle.rewrite.mcq.options.length === 4
+      ) {
+        const opts = aiBundle.rewrite.mcq.options.map((o) => String(o || "").trim());
+        const distinct = new Set(opts.map((o) => o.toLowerCase()));
+        const ans = Number(aiBundle.rewrite.mcq.ans);
+        if (distinct.size === 4 && opts.every(Boolean) && ans >= 0 && ans <= 3) {
+          cleanMcq = {
+            q_en: String(aiBundle.rewrite.mcq.q_en || "").trim(),
+            q_hi: aiBundle.rewrite.mcq.q_hi ? String(aiBundle.rewrite.mcq.q_hi).trim() : undefined,
+            options: opts as [string, string, string, string],
+            ans: ans as 0 | 1 | 2 | 3,
+            note: aiBundle.rewrite.mcq.note ? String(aiBundle.rewrite.mcq.note).trim() : undefined,
+          };
+        }
+      }
+
+      if (isCrossVerified) crossVerifiedCount += 1;
+      if (shouldAutoApprove) addedApproved += 1;
+      else addedDraft += 1;
+
+      const nowIso = new Date().toISOString();
+      const bulletsEn =
+        aiBundle && aiBundle.rewrite.bullets_en.length > 0
+          ? aiBundle.rewrite.bullets_en.slice(0, 4).map((x) => String(x).trim()).filter(Boolean)
+          : makeCleanBullets(
+              cand.title,
+              cand.desc,
+              cand.source.name,
+              cand.corroboratedBy,
+              shouldAutoApprove
+            );
+
+      added.push({
+        id: `ca_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        date: parseDateToIso(cand.pubDate),
+        category: cand.cls.category,
+        title_en: String(aiBundle?.rewrite.title_en || cand.title).slice(0, 140),
+        title_hi: aiBundle?.rewrite.title_hi ? String(aiBundle.rewrite.title_hi) : undefined,
+        bullets_en: bulletsEn,
+        bullets_hi: Array.isArray(aiBundle?.rewrite.bullets_hi)
+          ? aiBundle.rewrite.bullets_hi.slice(0, 4).map((x) => String(x))
+          : undefined,
+        static_gk_en: String(aiBundle?.rewrite.static_gk_en || cand.cls.gkHint),
+        static_gk_hi: aiBundle?.rewrite.static_gk_hi ? String(aiBundle.rewrite.static_gk_hi) : undefined,
+        source_name:
+          cand.corroboratedBy.length > 0
+            ? `${cand.source.name} + ${cand.corroboratedBy[0]}`
+            : cand.source.name,
+        source_url: cand.link || undefined,
+        ssc_score: finalScore,
+        status: shouldAutoApprove ? "approved" : "draft",
+        is_pinned: false,
+        is_high_impact: finalScore >= 85 || isCrossVerified,
+        mcq: cleanMcq,
+        dedup_hash: cand.hash,
+        created_at: nowIso,
+        updated_at: nowIso,
+      });
+    }
   }
 
   return {
@@ -716,5 +776,7 @@ export async function fetchOfficialCurrentAffairsDrafts(
     skippedDuplicate,
     sourcesChecked,
     usedAiRewrite,
+    aiModel,
+    aiLastError,
   };
 }

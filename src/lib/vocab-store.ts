@@ -71,6 +71,9 @@ export interface VocabDailyQuizItem {
   options: [string, string, string, string];
   answerIndex: 0 | 1 | 2 | 3;
   explanation?: string;
+  topic?: string;
+  exam_tag?: string;
+  source_id?: number;
   active?: boolean;
   updated_at?: string;
 }

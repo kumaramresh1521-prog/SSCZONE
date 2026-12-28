@@ -21,6 +21,8 @@ import {
   BookOpen,
   LayoutGrid,
   Upload,
+  Check,
+  X,
 } from "lucide-react";
 import type {
   VocabConfig,
@@ -181,9 +183,253 @@ export default function AdminVocabPage() {
   const [items, setItems] = useState<VocabItem[]>([]);
   const [dailyQuizItems, setDailyQuizItems] = useState<VocabDailyQuizItem[]>([]);
   const [dqBulkText, setDqBulkText] = useState("");
+  const [bankTopics, setBankTopics] = useState<Array<{ id: number; title: string }>>([]);
+  const [selectedTopicIds, setSelectedTopicIds] = useState<number[]>([]);
+  const [perTopicCount, setPerTopicCount] = useState(5);
+  const [replaceExistingDq, setReplaceExistingDq] = useState(true);
+  const [randomPickDq, setRandomPickDq] = useState(true);
+  const [loadingBankTopics, setLoadingBankTopics] = useState(false);
+  const [editingDqId, setEditingDqId] = useState<string | null>(null);
+  const [dqEditDraft, setDqEditDraft] = useState<{
+    question: string;
+    options: [string, string, string, string];
+    answerIndex: 0 | 1 | 2 | 3;
+    explanation: string;
+    topic: string;
+  }>({ question: "", options: ["", "", "", ""], answerIndex: 0, explanation: "", topic: "" });
+  const [dqSingleDraft, setDqSingleDraft] = useState<{
+    question: string;
+    options: [string, string, string, string];
+    answerIndex: 0 | 1 | 2 | 3;
+    explanation: string;
+    topic: string;
+  }>({ question: "", options: ["", "", "", ""], answerIndex: 0, explanation: "", topic: "" });
+  const [showDqBulk, setShowDqBulk] = useState(false);
   const [typeFilter, setTypeFilter] = useState<"all" | VocabType>("all");
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<FormState>(() => emptyForm());
+
+  const loadBankTopics = useCallback(async () => {
+    setLoadingBankTopics(true);
+    try {
+      const res = await fetch("/api/admin/vocab?scope=bank_topics&subjectId=2", {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.topics)) {
+        setBankTopics(data.topics);
+        setSelectedTopicIds((prev) => {
+          if (prev.length > 0) return prev;
+          const defaults = data.topics
+            .filter((t: { id: number; title: string }) =>
+              /synonym|one word|idiom/i.test(t.title)
+            )
+            .slice(0, 3)
+            .map((t: { id: number }) => t.id);
+          return defaults;
+        });
+      }
+    } catch {
+      // ignore topic load error; user can retry
+    } finally {
+      setLoadingBankTopics(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "dailyquiz" && bankTopics.length === 0) {
+      void loadBankTopics();
+    }
+  }, [tab, bankTopics.length, loadBankTopics]);
+
+  const toggleTopicSelection = (topicId: number) => {
+    setSelectedTopicIds((prev) =>
+      prev.includes(topicId)
+        ? prev.filter((id) => id !== topicId)
+        : prev.length >= 6
+        ? prev
+        : [...prev, topicId]
+    );
+  };
+
+  const pullDailyQuizFromBank = async () => {
+    if (selectedTopicIds.length === 0) {
+      toast.error("Select at least 1 topic from Question Bank");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/vocab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "pull_from_bank",
+          topicIds: selectedTopicIds,
+          perTopic: perTopicCount,
+          replaceExisting: replaceExistingDq,
+          randomPick: randomPickDq,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Load failed");
+      setDailyQuizItems(Array.isArray(data.dailyQuizItems) ? data.dailyQuizItems : []);
+      toast.success(
+        `Loaded ${data.added} Question Bank Qs${data.skipped ? ` (${data.skipped} unavailable)` : ""}`
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Load failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveDailyQuizSectionSettings = async () => {
+    if (!config) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/vocab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_daily_quiz_section",
+          dailyQuizSection: config.dailyQuizSection,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Save failed");
+      setConfig(data.config);
+      toast.success("Daily Quiz section settings saved!");
+    } catch (err: any) {
+      toast.error(err?.message || "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addSingleDailyQuizItem = async () => {
+    if (!dqSingleDraft.question.trim() || dqSingleDraft.options.some((o) => !o.trim())) {
+      toast.error("Fill question and all 4 options");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/vocab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_daily_quiz",
+          quizItems: [
+            {
+              question: dqSingleDraft.question.trim(),
+              options: dqSingleDraft.options.map((o) => o.trim()),
+              answerIndex: dqSingleDraft.answerIndex,
+              explanation: dqSingleDraft.explanation.trim(),
+            },
+          ],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Save failed");
+      setDailyQuizItems(Array.isArray(data.dailyQuizItems) ? data.dailyQuizItems : []);
+      setDqSingleDraft({
+        question: "",
+        options: ["", "", "", ""],
+        answerIndex: 0,
+        explanation: "",
+        topic: "",
+      });
+      toast.success("Question added to Daily Quiz");
+    } catch (err: any) {
+      toast.error(err?.message || "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleDailyQuizItem = async (item: VocabDailyQuizItem) => {
+    try {
+      const res = await fetch("/api/admin/vocab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_daily_quiz_item",
+          id: item.id,
+          active: item.active === false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Toggle failed");
+      setDailyQuizItems(Array.isArray(data.dailyQuizItems) ? data.dailyQuizItems : []);
+      toast.success(item.active === false ? "Question shown" : "Question hidden");
+    } catch (err: any) {
+      toast.error(err?.message || "Toggle failed");
+    }
+  };
+
+  const startEditDqItem = (q: VocabDailyQuizItem) => {
+    setEditingDqId(q.id);
+    setDqEditDraft({
+      question: q.question,
+      options: [q.options[0], q.options[1], q.options[2], q.options[3]],
+      answerIndex: q.answerIndex,
+      explanation: q.explanation || "",
+      topic: q.topic || "",
+    });
+  };
+
+  const saveEditDqItem = async () => {
+    if (!editingDqId) return;
+    if (!dqEditDraft.question.trim() || dqEditDraft.options.some((o) => !o.trim())) {
+      toast.error("Fill question and all 4 options");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/vocab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_daily_quiz_item",
+          id: editingDqId,
+          question: dqEditDraft.question.trim(),
+          options: dqEditDraft.options.map((o) => o.trim()),
+          answerIndex: dqEditDraft.answerIndex,
+          explanation: dqEditDraft.explanation.trim(),
+          topic: dqEditDraft.topic.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Update failed");
+      setDailyQuizItems(Array.isArray(data.dailyQuizItems) ? data.dailyQuizItems : []);
+      setEditingDqId(null);
+      toast.success("Question updated");
+    } catch (err: any) {
+      toast.error(err?.message || "Update failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const clearAllDailyQuizItems = async () => {
+    if (dailyQuizItems.length === 0) return;
+    if (!window.confirm(`Clear all ${dailyQuizItems.length} Daily Quiz questions?`)) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/vocab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "clear_daily_quiz" }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.error || "Clear failed");
+      setDailyQuizItems([]);
+      toast.success("Daily Quiz cleared");
+    } catch (err: any) {
+      toast.error(err?.message || "Clear failed");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const parsedDqBulk = useMemo(() => {
     const raw = dqBulkText.trim();
@@ -846,62 +1092,472 @@ export default function AdminVocabPage() {
       )}
 
       {tab === "dailyquiz" && (
-        <div className="space-y-4 rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5">
-          <div>
-            <h2 className="text-base font-black text-white">Daily Quiz Section Content (Zero Fake Data!)</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Paste JSON array OR one line per question:{" "}
-              <code className="text-violet-300">Question | OptA | OptB | OptC | OptD | A/B/C/D | Explanation</code>
-            </p>
-          </div>
-          <textarea
-            value={dqBulkText}
-            onChange={(e) => setDqBulkText(e.target.value)}
-            rows={7}
-            placeholder={"Synonym of Abate | Increase | Reduce | Build | Ignore | B | Abate means to reduce or lessen."}
-            className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3 font-mono text-xs text-slate-100 placeholder-slate-500"
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={submitDailyQuizImport}
-              disabled={saving || parsedDqBulk.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-violet-500 disabled:opacity-50"
-            >
-              <Upload className="h-4 w-4" />
-              {saving ? "Saving..." : `Add ${parsedDqBulk.length} Quiz Question(s)`}
-            </button>
-            <span className="text-xs text-slate-400">{dailyQuizItems.length} live question(s) in Daily Quiz</span>
-          </div>
-
-          {dailyQuizItems.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-slate-700">
-              {dailyQuizItems.map((q, qi) => (
-                <div
-                  key={q.id}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-700 bg-slate-900/70 p-3"
-                >
-                  <div className="min-w-0 text-xs space-y-1">
-                    <p className="font-bold text-white">
-                      Q{qi + 1}. {q.question}
-                    </p>
-                    <p className="text-slate-400">
-                      {q.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(" · ")} —{" "}
-                      <span className="text-emerald-400 font-bold">Ans: {String.fromCharCode(65 + q.answerIndex)}</span>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void deleteDailyQuizItem(q.id)}
-                    className="rounded-lg border border-rose-500/40 bg-rose-950/40 p-1.5 text-rose-300 hover:bg-rose-900/50"
-                    title="Delete"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+        <div className="space-y-4">
+          {/* 1. Section Visibility & Header Controls */}
+          {config && (
+            <div className="rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-black text-white">Daily Quiz Section Controls</h2>
+                  <p className="text-xs text-slate-400">
+                    Controls visibility, title &amp; subtitle inside Daily Vocab (web + app).
+                  </p>
                 </div>
-              ))}
+                <label className="inline-flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config.dailyQuizSection?.enabled !== false}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        dailyQuizSection: {
+                          enabled: e.target.checked,
+                          title: config.dailyQuizSection?.title || "Daily Quiz",
+                          subtitle:
+                            config.dailyQuizSection?.subtitle ||
+                            "Fresh daily vocabulary & grammar practice",
+                          ctaLabel: config.dailyQuizSection?.ctaLabel || "Start Quiz",
+                        },
+                      })
+                    }
+                    className="h-4 w-4 accent-violet-500"
+                  />
+                  Show Section
+                </label>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={config.dailyQuizSection?.title || "Daily Quiz"}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      dailyQuizSection: {
+                        enabled: config.dailyQuizSection?.enabled !== false,
+                        title: e.target.value,
+                        subtitle: config.dailyQuizSection?.subtitle || "",
+                        ctaLabel: config.dailyQuizSection?.ctaLabel || "Start Quiz",
+                      },
+                    })
+                  }
+                  placeholder="Section Title"
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  value={config.dailyQuizSection?.subtitle || ""}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      dailyQuizSection: {
+                        enabled: config.dailyQuizSection?.enabled !== false,
+                        title: config.dailyQuizSection?.title || "Daily Quiz",
+                        subtitle: e.target.value,
+                        ctaLabel: config.dailyQuizSection?.ctaLabel || "Start Quiz",
+                      },
+                    })
+                  }
+                  placeholder="Short Subtitle"
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-xs text-white sm:col-span-2"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => void saveDailyQuizSectionSettings()}
+                disabled={saving}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Save Section Settings
+              </button>
             </div>
           )}
+
+          {/* 2. Load Real Questions from Question Bank (Pick 1–6 Topics) */}
+          <div className="rounded-2xl border border-indigo-500/40 bg-slate-800/70 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-black text-white">Load from Question Bank (English)</h2>
+                <p className="text-xs text-slate-400">
+                  Pick up to 6 topics (e.g. 3 topics × 5 Qs = 15 Qs) from live Supabase Question Bank.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadBankTopics()}
+                disabled={loadingBankTopics}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingBankTopics ? "animate-spin" : ""}`} />
+                Refresh Topics
+              </button>
+            </div>
+
+            {bankTopics.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                {loadingBankTopics ? "Loading Question Bank topics..." : "No topics loaded yet."}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {bankTopics.map((t) => {
+                  const picked = selectedTopicIds.includes(t.id);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => toggleTopicSelection(t.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                        picked
+                          ? "border-indigo-400 bg-indigo-600 text-white"
+                          : "border-slate-600 bg-slate-900 text-slate-300 hover:border-slate-400"
+                      }`}
+                    >
+                      {picked && <Check className="h-3 w-3" />}
+                      {t.title}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-200">
+                Questions per topic
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={perTopicCount}
+                  onChange={(e) =>
+                    setPerTopicCount(Math.max(1, Math.min(20, Number(e.target.value) || 5)))
+                  }
+                  className="w-16 rounded-lg border border-slate-600 bg-slate-950 px-2 py-1 text-xs text-white"
+                />
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={replaceExistingDq}
+                  onChange={(e) => setReplaceExistingDq(e.target.checked)}
+                  className="h-4 w-4 accent-indigo-500"
+                />
+                Replace existing
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={randomPickDq}
+                  onChange={(e) => setRandomPickDq(e.target.checked)}
+                  className="h-4 w-4 accent-indigo-500"
+                />
+                Random pick
+              </label>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void pullDailyQuizFromBank()}
+              disabled={saving || selectedTopicIds.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              <BookOpen className="h-4 w-4" />
+              {saving
+                ? "Loading..."
+                : `Load ${selectedTopicIds.length * perTopicCount} Qs (${selectedTopicIds.length} topic${
+                    selectedTopicIds.length === 1 ? "" : "s"
+                  } × ${perTopicCount})`}
+            </button>
+          </div>
+
+          {/* 3. Add Single Question & Optional Bulk Paste */}
+          <div className="rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-black text-white">Add Question Manually</h2>
+              <button
+                type="button"
+                onClick={() => setShowDqBulk((v) => !v)}
+                className="rounded-lg border border-slate-600 bg-slate-900 px-3 py-1 text-xs font-bold text-slate-300 hover:bg-slate-700"
+              >
+                {showDqBulk ? "Hide Bulk Paste" : "Bulk Paste JSON / Pipe"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <textarea
+                rows={2}
+                value={dqSingleDraft.question}
+                onChange={(e) => setDqSingleDraft({ ...dqSingleDraft, question: e.target.value })}
+                placeholder="Question text"
+                className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-xs text-white sm:col-span-2"
+              />
+              {([0, 1, 2, 3] as const).map((i) => (
+                <input
+                  key={i}
+                  type="text"
+                  value={dqSingleDraft.options[i]}
+                  onChange={(e) => {
+                    const nextOpts: [string, string, string, string] = [...dqSingleDraft.options] as [
+                      string,
+                      string,
+                      string,
+                      string,
+                    ];
+                    nextOpts[i] = e.target.value;
+                    setDqSingleDraft({ ...dqSingleDraft, options: nextOpts });
+                  }}
+                  placeholder={`Option ${String.fromCharCode(65 + i)}`}
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-xs text-white"
+                />
+              ))}
+              <select
+                value={dqSingleDraft.answerIndex}
+                onChange={(e) =>
+                  setDqSingleDraft({
+                    ...dqSingleDraft,
+                    answerIndex: Number(e.target.value) as 0 | 1 | 2 | 3,
+                  })
+                }
+                className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-xs text-white"
+              >
+                <option value={0}>Correct Answer: A</option>
+                <option value={1}>Correct Answer: B</option>
+                <option value={2}>Correct Answer: C</option>
+                <option value={3}>Correct Answer: D</option>
+              </select>
+              <input
+                type="text"
+                value={dqSingleDraft.explanation}
+                onChange={(e) =>
+                  setDqSingleDraft({ ...dqSingleDraft, explanation: e.target.value })
+                }
+                placeholder="Explanation (optional)"
+                className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-xs text-white"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => void addSingleDailyQuizItem()}
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-violet-500 disabled:opacity-50"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              Add Question
+            </button>
+
+            {showDqBulk && (
+              <div className="space-y-2 border-t border-slate-700 pt-3">
+                <p className="text-xs text-slate-400">
+                  Paste JSON array OR one line per question:{" "}
+                  <code className="text-violet-300">
+                    Question | OptA | OptB | OptC | OptD | A/B/C/D | Explanation
+                  </code>
+                </p>
+                <textarea
+                  value={dqBulkText}
+                  onChange={(e) => setDqBulkText(e.target.value)}
+                  rows={5}
+                  placeholder="Synonym of Abate | Increase | Reduce | Build | Ignore | B | Abate means to reduce or lessen."
+                  className="w-full rounded-xl border border-slate-600 bg-slate-950 p-3 font-mono text-xs text-slate-100 placeholder-slate-500"
+                />
+                <button
+                  type="button"
+                  onClick={submitDailyQuizImport}
+                  disabled={saving || parsedDqBulk.length === 0}
+                  className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-violet-500 disabled:opacity-50"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {saving ? "Saving..." : `Import ${parsedDqBulk.length} Quiz Question(s)`}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Live Daily Quiz Questions Manager */}
+          <div className="rounded-2xl border border-slate-700/70 bg-slate-800/70 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-black text-white">Live Daily Quiz Questions</h2>
+                <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-xs font-extrabold text-indigo-300">
+                  {dailyQuizItems.filter((x) => x.active !== false).length} active / {dailyQuizItems.length} total
+                </span>
+              </div>
+              {dailyQuizItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void clearAllDailyQuizItems()}
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-900/50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear All
+                </button>
+              )}
+            </div>
+
+            {dailyQuizItems.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                No questions in Daily Quiz yet. Use &ldquo;Load from Question Bank&rdquo; or add manually above.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {dailyQuizItems.map((q, qi) => {
+                  const isHidden = q.active === false;
+                  const isEditing = editingDqId === q.id;
+                  return (
+                    <div
+                      key={q.id}
+                      className={`rounded-xl border p-3 ${
+                        isHidden
+                          ? "border-slate-700/50 bg-slate-900/40 opacity-65"
+                          : "border-slate-700 bg-slate-900/70"
+                      }`}
+                    >
+                      {isEditing ? (
+                        <div className="space-y-2">
+                          <textarea
+                            rows={2}
+                            value={dqEditDraft.question}
+                            onChange={(e) =>
+                              setDqEditDraft({ ...dqEditDraft, question: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                          />
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {([0, 1, 2, 3] as const).map((i) => (
+                              <input
+                                key={i}
+                                type="text"
+                                value={dqEditDraft.options[i]}
+                                onChange={(e) => {
+                                  const nextOpts: [string, string, string, string] = [
+                                    ...dqEditDraft.options,
+                                  ] as [string, string, string, string];
+                                  nextOpts[i] = e.target.value;
+                                  setDqEditDraft({ ...dqEditDraft, options: nextOpts });
+                                }}
+                                className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                              />
+                            ))}
+                            <select
+                              value={dqEditDraft.answerIndex}
+                              onChange={(e) =>
+                                setDqEditDraft({
+                                  ...dqEditDraft,
+                                  answerIndex: Number(e.target.value) as 0 | 1 | 2 | 3,
+                                })
+                              }
+                              className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                            >
+                              <option value={0}>Ans: A</option>
+                              <option value={1}>Ans: B</option>
+                              <option value={2}>Ans: C</option>
+                              <option value={3}>Ans: D</option>
+                            </select>
+                            <input
+                              type="text"
+                              value={dqEditDraft.topic}
+                              onChange={(e) =>
+                                setDqEditDraft({ ...dqEditDraft, topic: e.target.value })
+                              }
+                              placeholder="Topic badge"
+                              className="rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={dqEditDraft.explanation}
+                            onChange={(e) =>
+                              setDqEditDraft({ ...dqEditDraft, explanation: e.target.value })
+                            }
+                            placeholder="Explanation"
+                            className="w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void saveEditDqItem()}
+                              disabled={saving}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                            >
+                              <Save className="h-3.5 w-3.5" /> Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingDqId(null)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-300"
+                            >
+                              <X className="h-3.5 w-3.5" /> Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 text-xs space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-black text-indigo-300">
+                                Q{qi + 1}
+                              </span>
+                              {q.topic && (
+                                <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                                  {q.topic}
+                                </span>
+                              )}
+                              {q.exam_tag && (
+                                <span className="text-[10px] text-slate-400">{q.exam_tag}</span>
+                              )}
+                              {isHidden && (
+                                <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
+                                  HIDDEN
+                                </span>
+                              )}
+                            </div>
+                            <p className="font-bold text-white">{q.question}</p>
+                            <p className="text-slate-400">
+                              {q.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(" · ")} —{" "}
+                              <span className="text-emerald-400 font-bold">
+                                Ans: {String.fromCharCode(65 + q.answerIndex)}
+                              </span>
+                            </p>
+                            {q.explanation && (
+                              <p className="text-[11px] text-slate-400/90 line-clamp-2">
+                                {q.explanation}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void toggleDailyQuizItem(q)}
+                              className="rounded-lg border border-slate-600 bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                              title={isHidden ? "Show" : "Hide"}
+                            >
+                              {isHidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEditDqItem(q)}
+                              className="rounded-lg border border-sky-500/40 bg-sky-950/40 p-1.5 text-sky-300 hover:bg-sky-900/50"
+                              title="Edit"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void deleteDailyQuizItem(q.id)}
+                              className="rounded-lg border border-rose-500/40 bg-rose-950/40 p-1.5 text-rose-300 hover:bg-rose-900/50"
+                              title="Delete"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

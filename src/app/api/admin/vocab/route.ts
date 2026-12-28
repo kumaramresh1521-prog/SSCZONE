@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-auth";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import {
   getVocabConfigAsync,
   saveVocabConfigAsync,
@@ -74,6 +75,24 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const denied = await requireAdmin(req);
   if (denied) return denied;
+
+  const scope = req.nextUrl.searchParams.get("scope") || "";
+  if (scope === "bank_topics") {
+    const subjectId = Number(req.nextUrl.searchParams.get("subjectId") || 2) || 2;
+    const { data: topics, error } = await supabaseAdmin
+      .from("topics")
+      .select("id,title,subject_id")
+      .eq("subject_id", subjectId)
+      .order("id", { ascending: true });
+    if (error) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
+    return NextResponse.json(
+      { success: true, topics: topics || [] },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  }
+
   const [config, items, dailyQuizItems] = await Promise.all([
     getVocabConfigAsync(),
     getVocabItemsAsync(),
@@ -103,6 +122,216 @@ export async function POST(req: NextRequest) {
       return undefined;
     };
     const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    // Pull fresh MCQs from Supabase Question Bank topics into vocab_daily_quiz
+    if (body?.action === "pull_from_bank") {
+      const topicIds: number[] = Array.isArray(body?.topicIds)
+        ? body.topicIds
+            .map((id: unknown) => Number(id))
+            .filter((id: number) => Number.isInteger(id) && id > 0)
+            .slice(0, 6)
+        : [];
+      if (topicIds.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "Select at least 1 Question Bank topic" },
+          { status: 400 }
+        );
+      }
+      const perTopic = Math.max(1, Math.min(20, Number(body?.perTopic) || 5));
+      const replaceExisting = body?.replaceExisting !== false;
+      const randomPick = body?.randomPick !== false;
+
+      const { data: topicRows } = await supabaseAdmin
+        .from("topics")
+        .select("id,title")
+        .in("id", topicIds);
+      const topicTitleMap = new Map<number, string>();
+      (topicRows || []).forEach((t: { id: number; title: string }) => {
+        topicTitleMap.set(t.id, String(t.title || "").trim());
+      });
+
+      const existing = replaceExisting ? [] : await getVocabDailyQuizAsync();
+      const seenQuestions = new Set(existing.map((q) => q.question.trim().toLowerCase()));
+      const seenSourceIds = new Set(
+        existing.map((q) => q.source_id).filter((n): n is number => typeof n === "number")
+      );
+      const ansMap: Record<string, 0 | 1 | 2 | 3> = { A: 0, B: 1, C: 2, D: 3 };
+      const nowIso = new Date().toISOString();
+      const pulled: VocabDailyQuizItem[] = [];
+      let skipped = 0;
+
+      for (const tid of topicIds) {
+        const { data: rows, error: qErr } = await supabaseAdmin
+          .from("questions")
+          .select(
+            "id,topic_id,question_text,option_a,option_b,option_c,option_d,correct_answer,explanation,exam_tag,image_url"
+          )
+          .eq("topic_id", tid)
+          .eq("is_active", true)
+          .is("image_url", null)
+          .limit(60);
+        if (qErr || !Array.isArray(rows)) continue;
+
+        const cleanRows = rows.filter((r: any) => {
+          const qt = String(r?.question_text || "").trim();
+          const ans = String(r?.correct_answer || "").trim().toUpperCase();
+          return (
+            qt &&
+            r?.option_a &&
+            r?.option_b &&
+            r?.option_c &&
+            r?.option_d &&
+            ans in ansMap &&
+            !seenSourceIds.has(Number(r.id)) &&
+            !seenQuestions.has(qt.toLowerCase())
+          );
+        });
+
+        // Prefer non-"underlined" questions when enough exist so mobile text has zero missing underline ambiguity
+        const preferred = cleanRows.filter(
+          (r: any) => !/\bunderlined\b/i.test(String(r?.question_text || ""))
+        );
+        const pool = preferred.length >= perTopic ? preferred : cleanRows;
+
+        if (randomPick) {
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = pool[i];
+            pool[i] = pool[j];
+            pool[j] = tmp;
+          }
+        }
+
+        const picked = pool.slice(0, perTopic);
+        const topicName = topicTitleMap.get(tid) || `Topic ${tid}`;
+        for (const r of picked) {
+          const qt = String(r.question_text).trim();
+          const ans = String(r.correct_answer).trim().toUpperCase();
+          seenQuestions.add(qt.toLowerCase());
+          seenSourceIds.add(Number(r.id));
+          pulled.push({
+            id: `vdq_qb_${r.id}`,
+            date: todayIst,
+            question: qt,
+            options: [
+              String(r.option_a).trim(),
+              String(r.option_b).trim(),
+              String(r.option_c).trim(),
+              String(r.option_d).trim(),
+            ],
+            answerIndex: ansMap[ans],
+            explanation: r.explanation ? String(r.explanation).trim() : undefined,
+            topic: topicName,
+            exam_tag: r.exam_tag ? String(r.exam_tag).trim() : undefined,
+            source_id: Number(r.id),
+            active: true,
+            updated_at: nowIso,
+          });
+        }
+        if (picked.length < perTopic) {
+          skipped += perTopic - picked.length;
+        }
+      }
+
+      if (pulled.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "No clean MCQ questions found in selected topics" },
+          { status: 400 }
+        );
+      }
+
+      const nextList = replaceExisting ? pulled : [...pulled, ...existing];
+      await saveVocabDailyQuizAsync(nextList);
+      return NextResponse.json({
+        success: true,
+        added: pulled.length,
+        skipped,
+        dailyQuizItems: nextList,
+      });
+    }
+
+    // Save Daily Quiz section header config directly from Daily Quiz tab
+    if (body?.action === "save_daily_quiz_section") {
+      const current = await getVocabConfigAsync();
+      const s = body?.dailyQuizSection || {};
+      const next: VocabConfig = {
+        ...current,
+        dailyQuizSection: {
+          ...DEFAULT_DAILY_QUIZ_SECTION,
+          ...current.dailyQuizSection,
+          enabled:
+            typeof s.enabled === "boolean"
+              ? s.enabled
+              : current.dailyQuizSection?.enabled ?? true,
+          title: String(s.title || current.dailyQuizSection?.title || "Daily Quiz")
+            .trim()
+            .slice(0, 60),
+          subtitle: String(s.subtitle ?? current.dailyQuizSection?.subtitle ?? "")
+            .trim()
+            .slice(0, 120),
+          ctaLabel: String(s.ctaLabel || current.dailyQuizSection?.ctaLabel || "Start Quiz")
+            .trim()
+            .slice(0, 32),
+        },
+        updatedAt: new Date().toISOString(),
+      };
+      await saveVocabConfigAsync(next);
+      return NextResponse.json({ success: true, config: next });
+    }
+
+    // Update or toggle an individual Daily Quiz question
+    if (body?.action === "update_daily_quiz_item" || body?.action === "toggle_daily_quiz_item") {
+      const id = String(body?.id || "").trim();
+      if (!id) {
+        return NextResponse.json({ success: false, error: "Missing question id" }, { status: 400 });
+      }
+      const list = await getVocabDailyQuizAsync();
+      const idx = list.findIndex((x) => x.id === id);
+      if (idx === -1) {
+        return NextResponse.json({ success: false, error: "Question not found" }, { status: 404 });
+      }
+      const prev = list[idx];
+      if (body.action === "toggle_daily_quiz_item") {
+        list[idx] = {
+          ...prev,
+          active: typeof body.active === "boolean" ? body.active : prev.active === false,
+          updated_at: new Date().toISOString(),
+        };
+      } else {
+        const opts = Array.isArray(body.options)
+          ? body.options.map((x: unknown) => String(x || "").trim())
+          : prev.options;
+        const ansIdx =
+          typeof body.answerIndex === "number" && body.answerIndex >= 0 && body.answerIndex <= 3
+            ? (body.answerIndex as 0 | 1 | 2 | 3)
+            : prev.answerIndex;
+        list[idx] = {
+          ...prev,
+          question: body.question ? String(body.question).trim() : prev.question,
+          options:
+            opts.length >= 4 && opts.slice(0, 4).every(Boolean)
+              ? [opts[0], opts[1], opts[2], opts[3]]
+              : prev.options,
+          answerIndex: ansIdx,
+          explanation:
+            body.explanation !== undefined
+              ? String(body.explanation || "").trim() || undefined
+              : prev.explanation,
+          topic:
+            body.topic !== undefined ? String(body.topic || "").trim() || undefined : prev.topic,
+          active: typeof body.active === "boolean" ? body.active : prev.active,
+          updated_at: new Date().toISOString(),
+        };
+      }
+      await saveVocabDailyQuizAsync(list);
+      return NextResponse.json({ success: true, dailyQuizItems: list });
+    }
+
+    // Clear all Daily Quiz questions
+    if (body?.action === "clear_daily_quiz") {
+      await saveVocabDailyQuizAsync([]);
+      return NextResponse.json({ success: true, dailyQuizItems: [] });
+    }
 
     // Save Daily Quiz questions (single or bulk array) into vocab_daily_quiz
     if (body?.action === "save_daily_quiz") {

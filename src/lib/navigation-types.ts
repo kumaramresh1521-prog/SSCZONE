@@ -33,7 +33,7 @@ export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
   items: [
     {
       id: "exams",
-      name: "Question Bank",
+      name: "Exams",
       href: "/exams",
       icon: "Target",
       is_dropdown: true,
@@ -50,7 +50,7 @@ export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
     },
     {
       id: "papers",
-      name: "PYQ Papers",
+      name: "Papers",
       href: "/papers",
       icon: "FileText",
       badge: "2026 Live",
@@ -80,7 +80,7 @@ export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
     },
     {
       id: "materials",
-      name: "Study Material",
+      name: "Study",
       href: "/notes",
       icon: "GraduationCap",
       is_dropdown: true,
@@ -108,7 +108,7 @@ export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
     },
     {
       id: "blog",
-      name: "Blog & Updates",
+      name: "Blog",
       href: "/blog",
       icon: "Newspaper",
       is_dropdown: false,
@@ -128,7 +128,7 @@ export const DEFAULT_NAVIGATION_CONFIG: NavigationConfig = {
     },
     {
       id: "toolkit",
-      name: "Candidate Tools",
+      name: "Tools",
       href: "/toolkit",
       icon: "Wrench",
       is_dropdown: true,

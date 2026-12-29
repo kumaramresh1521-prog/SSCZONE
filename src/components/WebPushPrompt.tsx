@@ -143,46 +143,46 @@ export default function WebPushPrompt() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-20 left-3 right-3 z-50 sm:bottom-5 sm:left-auto sm:right-5 sm:max-w-sm">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-            <Bell className="h-5 w-5" />
+    <div className="fixed bottom-20 left-3 right-3 z-50 sm:bottom-6 sm:left-auto sm:right-6 sm:w-full sm:max-w-md">
+      <div className="rounded-3xl border-2 border-blue-200 bg-white p-5 sm:p-6 shadow-2xl shadow-slate-900/20 ring-1 ring-blue-100">
+        <div className="flex items-start gap-3.5 sm:gap-4">
+          <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25">
+            <Bell className="h-6 w-6 sm:h-7 sm:w-7" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-sm font-extrabold text-slate-900">
+              <p className="text-base sm:text-lg font-black leading-snug text-slate-900">
                 Daily SSC Quiz &amp; Exam Alerts
               </p>
               <button
                 type="button"
                 onClick={handleDismiss}
                 aria-label="Dismiss notification prompt"
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer shrink-0"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
             {doneMsg ? (
-              <p className="mt-1 text-xs font-semibold text-emerald-700">{doneMsg}</p>
+              <p className="mt-2 text-sm font-bold text-emerald-700 leading-relaxed">{doneMsg}</p>
             ) : (
               <>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                  Receive free daily quizzes, new PYQ papers, and SSC exam notices right in your notification bar.
+                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600 font-medium">
+                  Get daily Current Affairs, Vocab Quizzes, new PYQ papers &amp; important SSC notices right in your notification bar.
                 </p>
-                <div className="mt-3 flex items-center gap-2">
+                <div className="mt-4 flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => void handleEnable()}
                     disabled={subscribing}
-                    className="rounded-xl bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-600 disabled:opacity-60"
+                    className="flex-1 min-h-[44px] rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-5 py-3 text-sm font-black text-white shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                   >
                     {subscribing ? "Enabling..." : "Allow Alerts"}
                   </button>
                   <button
                     type="button"
                     onClick={handleDismiss}
-                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                    className="min-h-[44px] rounded-2xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 transition-colors cursor-pointer"
                   >
                     Not Now
                   </button>

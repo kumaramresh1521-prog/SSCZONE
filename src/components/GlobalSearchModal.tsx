@@ -106,7 +106,7 @@ export default function GlobalSearchModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-start justify-center pt-16 sm:pt-24 px-3 sm:px-4"
+      className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-24 px-3 sm:px-4"
       onClick={onClose}
     >
       <div

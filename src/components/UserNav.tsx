@@ -196,7 +196,7 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
   return (
     <>
     <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_2px_20px_-4px_rgba(0,0,0,0.06)]">
-      <div className="mx-auto flex max-w-7xl w-full items-center justify-between gap-2 px-3 sm:px-5 xl:px-6 py-2.5">
+      <div className="mx-auto flex max-w-[1440px] w-full items-center justify-between gap-3 px-3 sm:px-5 xl:px-6 py-2.5">
         
         {/* Clean Professional Brand Logo */}
         <div className="shrink-0" suppressHydrationWarning>
@@ -204,7 +204,7 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
         </div>
 
         {/* Dynamic Desktop Main Navigation Bar */}
-        <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 2xl:gap-1.5 min-w-0">
+        <nav className="hidden lg:flex flex-nowrap items-center gap-0.5 xl:gap-1 2xl:gap-1.5 shrink-0">
           {activeNavItems.map((menu) => {
             if (menu.is_dropdown) {
               const isExams = menu.id === "exams";
@@ -223,20 +223,20 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
                 >
                   <button
                     onClick={() => setActiveDropdownId(isOpen ? null : menu.id)}
-                    className={`flex items-center gap-1 2xl:gap-1.5 rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] xl:text-xs 2xl:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    className={`flex items-center gap-1 rounded-xl px-2 xl:px-2.5 py-1.5 text-xs 2xl:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                       isPathActive || (isExams && pathname.startsWith("/exams"))
                         ? "bg-blue-50/90 text-blue-700 shadow-2xs border border-blue-100"
                         : "text-slate-700 hover:bg-slate-100/80 hover:text-blue-700"
                     }`}
                   >
-                    <NavigationIcon name={menu.icon} className="h-4 w-4 text-blue-600" />
+                    <NavigationIcon name={menu.icon} className="hidden 2xl:block h-3.5 w-3.5 text-blue-600 shrink-0" />
                     <span>{menu.name}</span>
                     {menu.badge && (
                       <span className="hidden 2xl:inline rounded-full bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 uppercase tracking-wide shrink-0">
                         {menu.badge}
                       </span>
                     )}
-                    <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180 text-blue-600" : ""}`} />
+                    <ChevronDown className={`h-3 w-3 text-slate-400 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180 text-blue-600" : ""}`} />
                   </button>
 
                   {isOpen && (
@@ -318,7 +318,7 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
                 href={menu.href || "#"}
                 target={menu.target || "_self"}
                 rel={menu.target === "_blank" ? "noopener noreferrer" : undefined}
-                className={`flex items-center gap-1 2xl:gap-1.5 rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] xl:text-xs 2xl:text-sm font-bold whitespace-nowrap transition-all relative cursor-pointer ${
+                className={`flex items-center gap-1 rounded-xl px-2 xl:px-2.5 py-1.5 text-xs 2xl:text-[13px] font-bold whitespace-nowrap transition-all relative cursor-pointer ${
                   isLinkActive
                     ? isPapersTab
                       ? "bg-blue-600 text-white shadow-sm shadow-blue-500/20"
@@ -328,7 +328,7 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
               >
                 <NavigationIcon
                   name={menu.icon}
-                  className={`h-4 w-4 ${isLinkActive && isPapersTab ? "text-white" : "text-blue-600"}`}
+                  className={`hidden 2xl:block h-3.5 w-3.5 shrink-0 ${isLinkActive && isPapersTab ? "text-white" : "text-blue-600"}`}
                 />
                 <span>{menu.name}</span>
                 {menu.badge && (
@@ -365,35 +365,35 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
           </button>
 
           {mounted && user ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Link
                 href="/dashboard"
-                className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs xl:text-sm font-bold transition-all ${
+                className={`flex items-center gap-1.5 rounded-xl border px-2.5 xl:px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-all ${
                   pathname?.startsWith("/dashboard")
                     ? "border-blue-600 bg-blue-600 text-white shadow-md shadow-blue-500/20"
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-2xs"
                 }`}
               >
-                <LayoutDashboard className="h-4 w-4" />
+                <LayoutDashboard className="h-3.5 w-3.5" />
                 <span>Dashboard</span>
               </Link>
 
               {isAdmin && (
                 <Link
                   href="/admin"
-                  className="flex items-center gap-1.5 rounded-xl border border-amber-300/80 bg-gradient-to-r from-amber-50 to-amber-100/80 px-3.5 py-2 text-xs xl:text-sm font-black text-amber-900 hover:from-amber-100 hover:to-amber-200 transition-all shadow-2xs"
+                  className="flex items-center gap-1 rounded-xl border border-amber-300/80 bg-gradient-to-r from-amber-50 to-amber-100/80 px-2.5 xl:px-3 py-1.5 text-xs font-black text-amber-900 hover:from-amber-100 hover:to-amber-200 transition-all shadow-2xs whitespace-nowrap"
                 >
-                  <ShieldCheck className="h-4 w-4 text-amber-600" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
                   <span>Admin</span>
                 </Link>
               )}
 
               <button
                 onClick={handleLogout}
-                className="flex items-center justify-center rounded-xl border border-slate-200 p-2 text-rose-500 hover:bg-rose-50 hover:border-rose-200 transition-all cursor-pointer shadow-2xs"
+                className="flex items-center justify-center rounded-xl border border-slate-200 p-1.5 text-rose-500 hover:bg-rose-50 hover:border-rose-200 transition-all cursor-pointer shadow-2xs"
                 title="Log Out"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : (
@@ -407,20 +407,33 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
           )}
         </div>
 
-        {/* Mobile Menu Toggle Button */}
-        <button
-          type="button"
-          aria-label="Toggle navigation menu"
-          className="flex h-11 w-11 items-center justify-center rounded-xl bg-gray-100/90 text-gray-800 lg:hidden touch-manipulation cursor-pointer active:scale-90 transition-all select-none shadow-xs border border-gray-200"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-        >
-          {mobileMenuOpen ? <X className="h-6 w-6 text-gray-900" /> : <Menu className="h-6 w-6 text-gray-900" />}
-        </button>
+        {/* Mobile Right Controls: 1-Tap Search + Menu Toggle */}
+        <div className="flex items-center gap-2 lg:hidden shrink-0">
+          <button
+            type="button"
+            aria-label="Search SSCZone"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setSearchOpen(true);
+            }}
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 active:scale-95 transition-all cursor-pointer"
+          >
+            <Search className="h-4.5 w-4.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Toggle navigation menu"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100/90 text-gray-800 touch-manipulation cursor-pointer active:scale-95 transition-all select-none shadow-xs border border-gray-200"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5 text-gray-900" /> : <Menu className="h-5 w-5 text-gray-900" />}
+          </button>
+        </div>
       </div>
 
       {/* MOBILE MENU PANE */}
       {mobileMenuOpen && (
-        <div className="fixed inset-x-0 top-[58px] z-50 max-h-[85vh] w-full overflow-y-auto bg-white/98 backdrop-blur-xl p-4 shadow-2xl lg:hidden animate-in slide-in-from-top-2 border-t border-gray-200 touch-manipulation">
+        <div className="absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-60px)] w-full overflow-y-auto bg-white/98 backdrop-blur-xl px-4 pt-4 pb-24 shadow-2xl lg:hidden animate-in slide-in-from-top-2 border-t border-slate-200 touch-manipulation">
           
           <div className="mb-3 space-y-2.5">
             <button
@@ -431,23 +444,30 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
               }}
               className="flex items-center gap-2 w-full rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-sm font-semibold text-slate-700 active:bg-indigo-100 touch-manipulation cursor-pointer text-left"
             >
-              <Search className="h-4 w-4 text-indigo-600" />
-              Search words, papers, questions, notes...
+              <Search className="h-4 w-4 text-indigo-600 shrink-0" />
+              <span className="truncate">Search words, papers, questions, notes...</span>
             </button>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               <Link
                 href="/english"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#120F2D] px-3 py-2.5 text-xs font-black text-white shadow-xs"
+                className="flex items-center justify-center rounded-xl bg-[#120F2D] px-2 py-2.5 text-[11px] font-black text-white shadow-xs whitespace-nowrap"
               >
-                <span>English Studio</span>
+                English
               </Link>
               <Link
                 href="/vocab"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-black text-white shadow-xs"
+                className="flex items-center justify-center rounded-xl bg-indigo-600 px-2 py-2.5 text-[11px] font-black text-white shadow-xs whitespace-nowrap"
               >
-                <span>Daily Vocab</span>
+                Daily Vocab
+              </Link>
+              <Link
+                href="/current-affairs"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center rounded-xl bg-emerald-600 px-2 py-2.5 text-[11px] font-black text-white shadow-xs whitespace-nowrap"
+              >
+                Current Aff.
               </Link>
             </div>
           </div>

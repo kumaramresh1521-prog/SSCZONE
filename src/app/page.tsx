@@ -345,7 +345,7 @@ export default async function Home() {
       {/* ══════════════════════════════════════════════════════════ */}
       {/* 1. COMMAND HERO (2-Column Midnight Navy → Royal Indigo)    */}
       {/* ══════════════════════════════════════════════════════════ */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0B1224] via-[#172554] to-[#312E81] text-white pt-10 pb-20 md:pt-14 md:pb-24 px-4">
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#0B1224] via-[#172554] to-[#312E81] text-white pt-7 pb-14 md:pt-14 md:pb-24 px-4">
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.12]"
           style={{
@@ -381,17 +381,17 @@ export default async function Home() {
 
             {/* Universal Search Bar (Zero-JS native GET /search) */}
             <form action="/search" method="GET" className="max-w-xl">
-              <div className="flex items-center bg-white rounded-full p-1.5 pl-4 shadow-2xl ring-4 ring-white/10">
+              <div className="flex items-center bg-white rounded-full p-1 pl-3.5 sm:p-1.5 sm:pl-4 shadow-2xl ring-4 ring-white/10">
                 <Search className="w-4 h-4 text-slate-400 shrink-0" />
                 <input
                   type="text"
                   name="q"
-                  placeholder="Search questions, chapters, formulas or exams..."
-                  className="w-full bg-transparent px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-hidden"
+                  placeholder="Search words, papers, questions, exams..."
+                  className="w-full min-w-0 bg-transparent px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-hidden"
                 />
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-colors shrink-0 cursor-pointer"
+                  className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-colors shrink-0 cursor-pointer"
                 >
                   Search
                 </button>
@@ -399,27 +399,27 @@ export default async function Home() {
             </form>
 
             {/* Quick Action CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
               <Link
                 href={`/exams/${flagshipExam.slug}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-3 text-xs sm:text-sm font-black text-slate-950 shadow-lg transition-all"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 sm:px-5 py-3 text-xs sm:text-sm font-black text-slate-950 shadow-lg transition-all whitespace-nowrap"
               >
-                <Target className="h-4 w-4" />
-                <span>Start Free Practice</span>
-                <ArrowRight className="h-4 w-4" />
+                <Target className="h-4 w-4 shrink-0" />
+                <span>Start Practice</span>
+                <ArrowRight className="h-3.5 w-3.5 hidden sm:inline shrink-0" />
               </Link>
               <Link
                 href="/papers?exam=cgl"
-                className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 px-5 py-3 text-xs sm:text-sm font-bold text-white transition-all"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 px-3.5 sm:px-5 py-3 text-xs sm:text-sm font-bold text-white transition-all whitespace-nowrap"
               >
-                <FileSpreadsheet className="h-4 w-4 text-amber-300" />
-                <span>Solve Shift Papers</span>
+                <FileSpreadsheet className="h-4 w-4 text-amber-300 shrink-0" />
+                <span>Shift Papers</span>
               </Link>
             </div>
 
-            {/* Trending Quick Links */}
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold pt-1">
-              <span className="text-slate-300">Quick Jump:</span>
+            {/* Trending Quick Links (smooth swipe strip on mobile) */}
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-2 text-[11px] font-bold pt-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+              <span className="text-slate-300 shrink-0 whitespace-nowrap">Quick Jump:</span>
               {[
                 { label: "Current Affairs", href: "/current-affairs" },
                 { label: "Daily Vocab", href: "/vocab" },
@@ -431,7 +431,7 @@ export default async function Home() {
                 <Link
                   key={q.href}
                   href={q.href}
-                  className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 transition-colors"
+                  className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 transition-colors shrink-0 whitespace-nowrap"
                 >
                   {q.label}
                 </Link>
@@ -530,18 +530,25 @@ export default async function Home() {
       {/* ══════════════════════════════════════════════════════════ */}
       {/* 2. FLOATING 4-KPI LIVE METRIC STRIP                        */}
       {/* ══════════════════════════════════════════════════════════ */}
-      <div className="max-w-6xl mx-auto px-4 -mt-10 relative z-10">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white rounded-3xl p-4 sm:p-5 shadow-lg border border-slate-200">
+      <div className="max-w-6xl mx-auto px-4 -mt-8 relative z-10">
+        <div className="grid grid-cols-2 lg:grid-cols-4 bg-white rounded-3xl p-2 sm:p-4 shadow-lg border border-slate-200 overflow-hidden">
           {[
             { num: `${totalAllQuestions.toLocaleString("en-IN")}+`, label: "Total Verified Questions", sub: `${totalTopicMcqs.toLocaleString("en-IN")} topic + ${totalPaperMcqs.toLocaleString("en-IN")} PYQ`, color: "text-blue-700" },
             { num: `${totalPapers}`, label: "Active Shift Papers", sub: "Timed CBT + solutions", color: "text-indigo-700" },
             { num: `${totalActiveTopics}+`, label: "Syllabus Chapters", sub: "Maths, Eng, Reason, GK", color: "text-emerald-700" },
             { num: "100% Free", label: "Bilingual Web & App", sub: "Zero login walls", color: "text-amber-700" },
-          ].map((stat) => (
-            <div key={stat.label} className="px-3 py-2 text-center border-r last:border-r-0 border-slate-100">
-              <div className={`text-xl sm:text-2xl font-black ${stat.color}`}>{stat.num}</div>
-              <div className="text-xs font-extrabold text-slate-800 mt-0.5">{stat.label}</div>
-              <div className="text-[10px] font-semibold text-slate-400 mt-0.5">{stat.sub}</div>
+          ].map((stat, idx) => (
+            <div
+              key={stat.label}
+              className={`px-3 py-3 text-center border-slate-100 ${
+                idx % 2 === 0 ? "border-r" : ""
+              } ${idx < 2 ? "border-b lg:border-b-0" : ""} ${
+                idx < 3 ? "lg:border-r" : "lg:border-r-0"
+              }`}
+            >
+              <div className={`text-lg sm:text-2xl font-black ${stat.color}`}>{stat.num}</div>
+              <div className="text-[11px] sm:text-xs font-extrabold text-slate-800 mt-0.5">{stat.label}</div>
+              <div className="text-[10px] font-semibold text-slate-400 mt-0.5 line-clamp-1">{stat.sub}</div>
             </div>
           ))}
         </div>

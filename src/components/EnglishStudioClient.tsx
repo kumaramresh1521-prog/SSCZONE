@@ -791,8 +791,8 @@ export default function EnglishStudioClient({
       {/* ══════════════════════════════════════════════════════════ */}
       {/* 2. STICKY 4-TAB WORKSPACE BAR                              */}
       {/* ══════════════════════════════════════════════════════════ */}
-      <div className="sticky top-[64px] z-20 bg-white/95 backdrop-blur border-b border-slate-200 shadow-2xs">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 overflow-x-auto custom-scrollbar">
+      <div className="sticky top-[56px] lg:top-[60px] z-20 bg-white/95 backdrop-blur border-b border-slate-200 shadow-2xs">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1.5 shrink-0" role="tablist" aria-label="English Studio sections">
             {visibleTabs.map((tab) => {
               const Icon = tab.icon;

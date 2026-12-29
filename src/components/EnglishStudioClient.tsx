@@ -123,6 +123,8 @@ export default function EnglishStudioClient({
   const trendingChips = uiConfig.hero.trendingChips?.length ? uiConfig.hero.trendingChips : DEFAULT_ENGLISH_UI_CONFIG.hero.trendingChips;
   const [activeTab, setActiveTab] = useState<StudioTab>("vocab");
   const [searchQuery, setSearchQuery] = useState("");
+  const [remoteHits, setRemoteHits] = useState<SearchHit[]>([]);
+  const [remoteSearching, setRemoteSearching] = useState(false);
   const [activeDay, setActiveDay] = useState(0);
   const [activePassageIdx, setActivePassageIdx] = useState(0);
   const [selectedWordPopup, setSelectedWordPopup] = useState<EditorialPassage["vocabWords"][number] | null>(null);
@@ -362,6 +364,56 @@ export default function EnglishStudioClient({
     return hits.slice(0, 10);
   }, [searchQuery, englishBlogs, vocabWords, activeIdioms, activeOws, activePhrasals, activePairs, activeRules]);
 
+  // Merge live global /api/search hits (full Cloudflare D1 Dictionary, Daily Vocab, Papers, Questions, CA, Guides)
+  useEffect(() => {
+    const clean = searchQuery.trim();
+    if (clean.length < 2) {
+      setRemoteHits([]);
+      setRemoteSearching(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setRemoteSearching(true);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(clean)}&limit=12`, {
+          signal: ctrl.signal,
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const rows = Array.isArray(data?.results) ? data.results : [];
+        const mapped: SearchHit[] = rows.map((r: { id: string; title: string; subtitle?: string; badge?: string; href: string }) => ({
+          id: `g-${r.id}`,
+          title: r.title,
+          subtitle: r.subtitle || "",
+          kind: (r.badge === "DICTIONARY" ? "Word" : r.badge === "IDIOM" ? "Idiom" : r.badge === "ONE WORD" ? "OWS" : "Guide") as SearchHit["kind"],
+          href: r.href,
+        }));
+        setRemoteHits(mapped);
+      } catch {}
+      finally {
+        if (!ctrl.signal.aborted) setRemoteSearching(false);
+      }
+    }, 240);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [searchQuery]);
+
+  const combinedSearchHits = useMemo<SearchHit[]>(() => {
+    const out: SearchHit[] = [];
+    const seen = new Set<string>();
+    for (const h of [...searchHits, ...remoteHits]) {
+      const k = `${(h.href || h.sectionId || "").toLowerCase()}:${h.title.toLowerCase().slice(0, 40)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(h);
+    }
+    return out.slice(0, 12);
+  }, [searchHits, remoteHits]);
+
   // Filtered reference lists
   const filteredIdioms = useMemo(() => {
     const q = listFilter.trim().toLowerCase();
@@ -549,7 +601,12 @@ export default function EnglishStudioClient({
                   <button
                     type="button"
                     onClick={() => {
-                      if (searchHits[0]?.sectionId) scrollToSection(searchHits[0].sectionId);
+                      const clean = searchQuery.trim();
+                      if (combinedSearchHits[0]?.sectionId && !combinedSearchHits[0]?.href) {
+                        scrollToSection(combinedSearchHits[0].sectionId);
+                      } else if (clean) {
+                        window.location.href = `/search?q=${encodeURIComponent(clean)}`;
+                      }
                     }}
                     className="px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-colors shrink-0 cursor-pointer"
                   >
@@ -557,15 +614,17 @@ export default function EnglishStudioClient({
                   </button>
                 </div>
 
-                {/* Live Search Dropdown */}
+                {/* Live Search Dropdown (Local + Global /api/search) */}
                 {searchQuery.trim().length > 0 && (
                   <div className="absolute left-0 right-0 top-full mt-2 bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-30 max-h-80 overflow-y-auto">
-                    {searchHits.length === 0 ? (
+                    {combinedSearchHits.length === 0 ? (
                       <div className="p-4 text-xs text-slate-500 font-semibold text-center">
-                        No match found for &ldquo;{searchQuery}&rdquo;. Try <b>Abate</b>, <b>Altruist</b>, or <b>Red tape</b>.
+                        {remoteSearching
+                          ? "Searching full dictionary & SSCZone..."
+                          : <>No match found for &ldquo;{searchQuery}&rdquo;. Try <b>Abate</b>, <b>Altruist</b>, or <b>Red tape</b>.</>}
                       </div>
                     ) : (
-                      searchHits.map((hit) =>
+                      combinedSearchHits.map((hit) =>
                         hit.href ? (
                           <Link
                             key={hit.id}
@@ -601,6 +660,13 @@ export default function EnglishStudioClient({
                         )
                       )
                     )}
+                    <Link
+                      href={`/search?q=${encodeURIComponent(searchQuery.trim())}`}
+                      className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs font-black text-indigo-700 hover:bg-indigo-50 transition-colors"
+                    >
+                      <span>Search all of SSCZone for &ldquo;{searchQuery.trim()}&rdquo;</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
                   </div>
                 )}
               </div>

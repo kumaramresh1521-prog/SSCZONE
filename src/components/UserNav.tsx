@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import NavigationIcon from "@/components/NavigationIcon";
+import GlobalSearchModal from "@/components/GlobalSearchModal";
 import { 
   MenuItemConfig, 
   DEFAULT_NAVIGATION_CONFIG 
@@ -32,6 +33,7 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
   const [user, setUser] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   
   // Dynamic Navigation Configuration (hydrated from Server Layout — 0ms client wait!)
   const [navItems, setNavItems] = useState<MenuItemConfig[]>(
@@ -142,6 +144,22 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
 
     window.addEventListener("ssczone-exams-changed", handleExamsChanged);
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if (
+        e.key === "/" &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLTextAreaElement) &&
+        !(e.target as HTMLElement)?.isContentEditable
+      ) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const cur = session?.user || null;
       setUser(cur);
@@ -154,6 +172,7 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
 
     return () => {
       subscription.unsubscribe();
+      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("ssczone-exams-changed", handleExamsChanged);
       window.removeEventListener("ssczone-navigation-changed", handleNavChanged);
     };
@@ -175,6 +194,7 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
   }, [navItems]);
 
   return (
+    <>
     <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_2px_20px_-4px_rgba(0,0,0,0.06)]">
       <div className="mx-auto flex max-w-7xl w-full items-center justify-between gap-2 px-3 sm:px-5 xl:px-6 py-2.5">
         
@@ -330,15 +350,19 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
 
         {/* User Auth & Quick Action Controls */}
         <div className="hidden lg:flex items-center gap-1.5 xl:gap-2 shrink-0">
-          {/* Quick Search Button */}
-          <Link
-            href="/search"
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100/90 transition-all shadow-2xs shrink-0"
-            title="Search Questions & Syllabus"
+          {/* Global Quick Search Button (Ctrl+K) */}
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 py-2 text-xs font-semibold text-slate-600 hover:text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50/60 transition-all shadow-2xs shrink-0 cursor-pointer"
+            title="Global Search (Ctrl+K or /)"
           >
-            <Search className="h-3.5 w-3.5 text-slate-400" />
-            <span className="hidden 2xl:inline">Search...</span>
-          </Link>
+            <Search className="h-3.5 w-3.5 text-indigo-500" />
+            <span className="hidden xl:inline">Search</span>
+            <kbd className="hidden 2xl:inline rounded bg-white border border-slate-200 px-1 py-0.5 text-[9px] font-black text-slate-400">
+              Ctrl K
+            </kbd>
+          </button>
 
           {mounted && user ? (
             <div className="flex items-center gap-2">
@@ -398,15 +422,34 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
       {mobileMenuOpen && (
         <div className="fixed inset-x-0 top-[58px] z-50 max-h-[85vh] w-full overflow-y-auto bg-white/98 backdrop-blur-xl p-4 shadow-2xl lg:hidden animate-in slide-in-from-top-2 border-t border-gray-200 touch-manipulation">
           
-          <div className="mb-4">
-            <Link
-              href="/search"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600 active:bg-gray-100 touch-manipulation"
+          <div className="mb-3 space-y-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setSearchOpen(true);
+              }}
+              className="flex items-center gap-2 w-full rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-sm font-semibold text-slate-700 active:bg-indigo-100 touch-manipulation cursor-pointer text-left"
             >
-              <Search className="h-4 w-4 text-gray-400" />
-              Search questions, topics, exams...
-            </Link>
+              <Search className="h-4 w-4 text-indigo-600" />
+              Search words, papers, questions, notes...
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/english"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#120F2D] px-3 py-2.5 text-xs font-black text-white shadow-xs"
+              >
+                <span>English Studio</span>
+              </Link>
+              <Link
+                href="/vocab"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-black text-white shadow-xs"
+              >
+                <span>Daily Vocab</span>
+              </Link>
+            </div>
           </div>
 
           <div className="flex flex-col gap-1 pb-4">
@@ -577,5 +620,7 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
 
       {/* End Header */}
     </header>
+    <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </>
   );
 }

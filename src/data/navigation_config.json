@@ -72,13 +72,82 @@
       "sub_items": []
     },
     {
+      "id": "english-vocab",
+      "name": "English",
+      "href": "/english",
+      "icon": "Languages",
+      "badge": "FREE",
+      "is_dropdown": true,
+      "is_active": true,
+      "sort_order": 3,
+      "sub_items": [
+        {
+          "id": "sub-eng-studio",
+          "name": "English Studio",
+          "href": "/english",
+          "icon": "Sparkles",
+          "is_active": true,
+          "sort_order": 1
+        },
+        {
+          "id": "sub-eng-vocab",
+          "name": "Daily Vocab Hub",
+          "href": "/vocab",
+          "icon": "BookOpen",
+          "badge": "Daily",
+          "is_active": true,
+          "sort_order": 2
+        },
+        {
+          "id": "sub-eng-quiz",
+          "name": "Daily Vocab Quiz",
+          "href": "/vocab/quiz",
+          "icon": "Zap",
+          "is_active": true,
+          "sort_order": 3
+        },
+        {
+          "id": "sub-eng-dict",
+          "name": "A–Z Dictionary",
+          "href": "/english/dictionary",
+          "icon": "BookMarked",
+          "is_active": true,
+          "sort_order": 4
+        },
+        {
+          "id": "sub-eng-idioms",
+          "name": "Idioms & Phrases",
+          "href": "/english?list=idioms",
+          "icon": "Languages",
+          "is_active": true,
+          "sort_order": 5
+        },
+        {
+          "id": "sub-eng-ows",
+          "name": "One-Word Substitution",
+          "href": "/english?list=ows",
+          "icon": "Layers",
+          "is_active": true,
+          "sort_order": 6
+        },
+        {
+          "id": "sub-eng-rc",
+          "name": "Editorial & RC",
+          "href": "/english?section=rc",
+          "icon": "FileText",
+          "is_active": true,
+          "sort_order": 7
+        }
+      ]
+    },
+    {
       "id": "materials",
       "name": "Study Material",
       "href": "/notes",
       "icon": "GraduationCap",
       "is_dropdown": true,
       "is_active": true,
-      "sort_order": 3,
+      "sort_order": 4,
       "sub_items": [
         {
           "id": "sub-syllabus",
@@ -139,7 +208,7 @@
       "icon": "Zap",
       "is_dropdown": true,
       "is_active": true,
-      "sort_order": 4,
+      "sort_order": 5,
       "sub_items": [
         {
           "id": "sub-prac-pyq",
@@ -200,7 +269,7 @@
       "icon": "Newspaper",
       "is_dropdown": false,
       "is_active": true,
-      "sort_order": 5,
+      "sort_order": 6,
       "sub_items": []
     },
     {
@@ -210,7 +279,7 @@
       "icon": "Keyboard",
       "is_dropdown": false,
       "is_active": true,
-      "sort_order": 6,
+      "sort_order": 7,
       "sub_items": []
     },
     {
@@ -220,7 +289,7 @@
       "icon": "Wrench",
       "is_dropdown": true,
       "is_active": true,
-      "sort_order": 7,
+      "sort_order": 8,
       "sub_items": [
         {
           "id": "sub-tool-syllabus",

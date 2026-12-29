@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  Download,
   Smartphone,
   ShieldCheck,
   BookOpen,
@@ -14,6 +13,8 @@ import {
   ArrowRight,
   Layers,
   Sparkles,
+  Search,
+  Languages,
 } from "lucide-react";
 import { getMobileAppReleaseInfo } from "@/lib/mobile-app-release";
 import AppScreenshotsGallery from "@/components/AppScreenshotsGallery";
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     "SSC CGL Preparation App",
     "SSC PYQ Mock Test App",
     "SSC Syllabus Tracker App",
-    "SSCZone APK",
+    "SSC Vocab Quiz App",
   ],
 };
 
@@ -40,10 +41,20 @@ export default async function DownloadAppPage() {
   const playStoreUrl =
     release.playStoreUrl ||
     "https://play.google.com/store/apps/details?id=com.ssczone.app";
-  const downloadHref = release.apkDownloadUrl || "/api/download-apk";
-  const downloadFilename = `SSCZone-v${release.version}.apk`;
 
   const appCapabilities = [
+    {
+      title: "Global SSC Search",
+      desc: "Search A–Z Dictionary, Daily Vocab, PYQ Papers, Questions, Grammar Guides, Notes & Current Affairs from one box.",
+      icon: Search,
+      accent: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    },
+    {
+      title: "Daily Vocab & Editorial RC",
+      desc: "Multi-paragraph Editorial RC passages, multiple daily quiz sets, flashcards, idioms & OWS with Hindi meanings.",
+      icon: Languages,
+      accent: "bg-purple-50 text-purple-700 border-purple-200",
+    },
     {
       title: "125+ Shift PYQ Papers",
       desc: "Real Tier-1 & Tier-2 shift mocks with CBT timer and detailed study mode.",
@@ -60,24 +71,12 @@ export default async function DownloadAppPage() {
       title: "3-Pillar Syllabus Tracker",
       desc: "Track Theory, 50+ PYQs, and weekly Revisions per chapter — cloud synced with Web.",
       icon: Target,
-      accent: "bg-indigo-50 text-indigo-700 border-indigo-200",
-    },
-    {
-      title: "Custom Speed Tests",
-      desc: "Solve 10, 15, or 25 randomized PYQs under exam clock across any section.",
-      icon: Zap,
       accent: "bg-blue-50 text-blue-700 border-blue-200",
     },
     {
-      title: "Exam Readiness & Pace Radar",
-      desc: "Track accuracy %, average seconds/question, strong vs weak areas & 7-test trends.",
+      title: "Speed Tests & Readiness",
+      desc: "Solve timed PYQ sets, read Notes PDFs, and track accuracy %, speed & weak areas.",
       icon: BarChart3,
-      accent: "bg-purple-50 text-purple-700 border-purple-200",
-    },
-    {
-      title: "21+ Notes PDFs & Daily Quiz",
-      desc: "Read formula PDFs in-app and solve daily timed quizzes with streak XP rewards.",
-      icon: Layers,
       accent: "bg-rose-50 text-rose-700 border-rose-200",
     },
   ];
@@ -106,8 +105,8 @@ export default async function DownloadAppPage() {
       a: `Yes! SSCZone (${release.packageName}) is officially published and verified on Google Play Store. Install directly via Google Play for Play Protect verification and automatic updates.`,
     },
     {
-      q: "Can I still download the Direct APK if my device doesn't use Play Store?",
-      a: "Yes. We keep a signed Direct APK mirror available on this page as an alternative for phones without Google Play Store.",
+      q: "What is included in the latest SSCZone update?",
+      a: "The latest release adds Global Search across A–Z Dictionary, Daily Vocab, PYQ Papers, Questions, Grammar Guides, Notes & Current Affairs, plus upgraded multi-set Editorial RC Daily Vocab Quizzes.",
     },
     {
       q: "Will my website test history and bookmarks show inside the app?",
@@ -167,7 +166,7 @@ export default async function DownloadAppPage() {
               </div>
 
               <p className="text-sm text-slate-200 leading-relaxed">
-                Practice 125+ real previous year shift papers, track every syllabus chapter with 3-pillar mastery, run custom speed tests, and check live exam readiness directly on your Android phone.
+                Search dictionary words, vocab, papers &amp; questions from one place. Practice 125+ PYQ shift papers, daily Editorial RC vocab quizzes, 3-pillar syllabus tracker, and live readiness on your Android phone.
               </p>
 
               {/* Primary CTA Buttons */}
@@ -187,15 +186,6 @@ export default async function DownloadAppPage() {
                   <span>
                     Get it on Google Play
                   </span>
-                </a>
-
-                <a
-                  href={downloadHref}
-                  download={downloadFilename}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 hover:bg-white/20 px-5 py-4 text-xs sm:text-sm font-bold text-white transition-all"
-                >
-                  <Download className="h-4 w-4 shrink-0" />
-                  <span>Direct APK ({release.sizeLabel})</span>
                 </a>
 
                 <ShareCopyButton url={playStoreUrl} />
@@ -255,15 +245,6 @@ export default async function DownloadAppPage() {
                   </div>
                   <p className="text-[11px] text-slate-200 leading-relaxed">
                     {release.releaseNotes}
-                  </p>
-                </div>
-              )}
-
-              {release.sha256 && (
-                <div className="pt-2 border-t border-white/10">
-                  <div className="text-[10px] font-bold text-slate-400">Direct APK Mirror SHA-256 ({release.sizeLabel})</div>
-                  <p className="font-mono text-[10px] text-slate-300 break-all mt-0.5">
-                    {release.sha256}
                   </p>
                 </div>
               )}
@@ -341,7 +322,7 @@ export default async function DownloadAppPage() {
                 How to Install SSCZone from Google Play
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Quick official setup on any Android smartphone (or use Direct APK if needed).
+                Quick official setup on any Android smartphone via Google Play Store.
               </p>
             </div>
             <a
@@ -417,14 +398,6 @@ export default async function DownloadAppPage() {
               >
                 <ArrowRight className="h-4 w-4 stroke-[2.5]" />
                 <span>Get it on Google Play</span>
-              </a>
-              <a
-                href={downloadHref}
-                download={downloadFilename}
-                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/25 bg-white/10 hover:bg-white/20 text-white px-4 py-3.5 text-xs font-bold transition-all"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Direct APK</span>
               </a>
             </div>
           </div>

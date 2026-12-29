@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  Download,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
@@ -103,8 +102,6 @@ export default function AppScreenshotsGallery({
   const prevSlide = APP_SCREENSHOT_SLIDES[prevIndex];
   const nextSlide = APP_SCREENSHOT_SLIDES[nextIndex];
 
-  const downloadHref = release.apkDownloadUrl || "/api/download-apk";
-  const downloadFilename = `SSCZone-v${release.version}.apk`;
   const playStoreUrl =
     release.playStoreUrl ||
     "https://play.google.com/store/apps/details?id=com.ssczone.app";
@@ -285,7 +282,7 @@ export default function AppScreenshotsGallery({
                 <span className="text-blue-600">Mobile App</span>
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl">
-                125+ real shift PYQs, 20,480+ chapter MCQs, custom speed tests, daily quizzes &amp; cloud-synced syllabus tracker right on your phone.
+                Global search, 125+ real shift PYQs, 20,480+ chapter MCQs, Daily Vocab &amp; Editorial RC quizzes, speed tests &amp; cloud-synced syllabus tracker right on your phone.
               </p>
             </div>
 
@@ -334,7 +331,7 @@ export default function AppScreenshotsGallery({
                 href="/download-app"
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-blue-300 px-4 py-3 text-xs sm:text-sm font-bold text-slate-800 transition-all whitespace-nowrap shadow-2xs"
               >
-                <span>Features &amp; Direct APK</span>
+                <span>Explore App Features</span>
                 <ArrowRight className="h-3.5 w-3.5 text-blue-600" />
               </Link>
             </div>
@@ -353,14 +350,6 @@ export default function AppScreenshotsGallery({
                 <Smartphone className="h-3.5 w-3.5 text-amber-500" />
                 {release.minAndroid}
               </span>
-              <a
-                href={downloadHref}
-                download={downloadFilename}
-                className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-bold underline underline-offset-2"
-              >
-                <Download className="h-3 w-3" />
-                Direct APK ({release.sizeLabel})
-              </a>
             </div>
           </div>
 

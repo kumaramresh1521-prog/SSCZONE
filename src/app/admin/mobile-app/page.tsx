@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import QuickGridEditor from "@/components/QuickGridEditor";
+import StudyModulesEditor from "@/components/StudyModulesEditor";
 import {
   MobileAppConfig,
   DEFAULT_MOBILE_APP_CONFIG,
@@ -1850,6 +1851,12 @@ export default function MobileAppAdminPage() {
                   />
                 </div>
               </div>
+
+              {/* Built-in Study Modules Editor (Order, Text, Color, Visibility, Width) */}
+              <StudyModulesEditor
+                config={config.studyModulesControl}
+                onChange={(next) => setConfig({ ...config, studyModulesControl: next })}
+              />
 
               {/* Custom Study Modules Builder (C) */}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">

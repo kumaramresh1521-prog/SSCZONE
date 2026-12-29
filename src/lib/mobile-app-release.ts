@@ -74,7 +74,7 @@ export async function getMobileAppReleaseInfo(): Promise<MobileAppReleaseInfo> {
   const manifest = readLocalReleaseManifest();
   let version = String(manifest.version || "1.2.0");
   let releaseNotes =
-    "SSCZone official release with 125 PYQ papers, 20,480+ MCQs, 3-pillar Syllabus Tracker, Speed Tests & KaTeX math support.";
+    "Global Search across A–Z Dictionary, Daily Vocab, PYQ Papers, Questions, Grammar Guides & Notes, plus upgraded Daily Vocab & Editorial RC Quiz sets.";
   let apkDownloadUrl = String(manifest.cdnUrl || DEFAULT_APK_CDN_URL);
   let playStoreUrl = String(
     manifest.playStoreUrl ||

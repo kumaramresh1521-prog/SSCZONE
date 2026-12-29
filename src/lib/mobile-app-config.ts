@@ -371,6 +371,45 @@ export interface CustomStudyModulesConfig {
   items: CustomStudyModuleItem[];
 }
 
+export type BuiltInStudyModuleId =
+  | "papers"
+  | "syllabus"
+  | "notes"
+  | "questionBank"
+  | "dailyQuiz"
+  | "speedTest"
+  | "focusTimer"
+  | "toolsHub"
+  | "analytics";
+
+export interface BuiltInStudyModuleConfig {
+  id: BuiltInStudyModuleId;
+  title: string;
+  subtitle: string;
+  badge?: string; // optional override; blank keeps dynamic live count/label
+  color: CustomStudyModuleColor;
+  visible: boolean;
+  fullWidth?: boolean;
+}
+
+export interface StudyModulesControlConfig {
+  enabled: boolean; // master gate; while false, app keeps default built-in order & labels
+  sectionSubtitle: string;
+  items: BuiltInStudyModuleConfig[];
+}
+
+export const DEFAULT_BUILTIN_STUDY_MODULES: BuiltInStudyModuleConfig[] = [
+  { id: "papers", title: "PYQ Papers", subtitle: "Shift papers, CBT test & study mode", badge: "", color: "green", visible: true, fullWidth: false },
+  { id: "syllabus", title: "Syllabus Tracker", subtitle: "Theory, 50+ PYQs, confidence & chapter practice", badge: "", color: "blue", visible: true, fullWidth: false },
+  { id: "notes", title: "Notes & PDFs", subtitle: "Chapter theory, formulas & downloads", badge: "", color: "purple", visible: true, fullWidth: false },
+  { id: "questionBank", title: "Question Bank", subtitle: "Topic-wise PYQs with detailed solutions", badge: "TOPIC-WISE", color: "orange", visible: true, fullWidth: false },
+  { id: "dailyQuiz", title: "Daily Quiz", subtitle: "Fresh SSC CGL shift questions every day", badge: "LIVE DAILY QUIZ", color: "teal", visible: true, fullWidth: false },
+  { id: "speedTest", title: "Speed Test", subtitle: "Targeted subject tests & timed challenges", badge: "LIVE SPEED TEST", color: "yellow", visible: true, fullWidth: false },
+  { id: "focusTimer", title: "Focus Timer", subtitle: "Pomodoro blocks & daily target log", badge: "STUDY TIMER", color: "green", visible: true, fullWidth: false },
+  { id: "toolsHub", title: "Candidate Tools", subtitle: "Rank predictor, photo resizer & typing link", badge: "IN-APP WEB", color: "blue", visible: true, fullWidth: false },
+  { id: "analytics", title: "My Analytics", subtitle: "Subject accuracy, history & saved bookmarks", badge: "", color: "pink", visible: true, fullWidth: true },
+];
+
 export interface MobileAppConfig {
   announcement: {
     enabled: boolean;
@@ -407,6 +446,7 @@ export interface MobileAppConfig {
   homeLayout: HomeLayoutConfig;
   topQuickGrid: QuickGridConfig;
   ncertQuickGrid: QuickGridConfig;
+  studyModulesControl: StudyModulesControlConfig;
   customStudyModules: CustomStudyModulesConfig;
   toolSwitches: ToolSwitchesConfig;
   syllabusSync: SyllabusSyncConfig;
@@ -542,12 +582,12 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     actionType: "daily_quiz",
   },
   version: {
-    latestVersion: "1.2.8",
+    latestVersion: "1.2.33",
     minRequiredVersion: "1.2.0",
     forceUpdate: false,
     downloadUrl: "https://doc.ssczone.com/apk/SSCZone.apk",
     playStoreUrl: "https://play.google.com/store/apps/details?id=com.ssczone.app",
-    releaseNotes: "SSCZone v1.2.8 is now LIVE on Google Play Store! Includes 125+ PYQ papers, 20,480+ MCQs, Visual Analogy Cards, 3-pillar Syllabus Tracker & KaTeX math support.",
+    releaseNotes: "SSCZone v1.2.33: Global Search across A–Z Dictionary, Daily Vocab, PYQ Papers, Questions, Grammar Guides & Notes, upgraded Editorial RC Daily Vocab Quizzes, and flexible Study Modules layout.",
   },
   homeBanners: [],
   tickerText: "🎯 SSC CGL 2026 Mock Tests & 125 Shift Papers with Detailed Solutions are Live!",
@@ -591,6 +631,11 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
   },
   topQuickGrid: DEFAULT_TOP_QUICK_GRID,
   ncertQuickGrid: DEFAULT_NCERT_QUICK_GRID,
+  studyModulesControl: {
+    enabled: false,
+    sectionSubtitle: "Live sync with SSCZone",
+    items: DEFAULT_BUILTIN_STUDY_MODULES,
+  },
   customStudyModules: {
     enabled: false,
     items: [],
@@ -1021,6 +1066,40 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
         Array.isArray(src.ncertQuickGrid?.items) && src.ncertQuickGrid.items.length > 0
           ? src.ncertQuickGrid.items
           : DEFAULT_NCERT_QUICK_GRID.items,
+    },
+    studyModulesControl: {
+      enabled: Boolean(src.studyModulesControl?.enabled),
+      sectionSubtitle:
+        typeof src.studyModulesControl?.sectionSubtitle === "string" &&
+        src.studyModulesControl.sectionSubtitle.trim()
+          ? src.studyModulesControl.sectionSubtitle
+          : "Live sync with SSCZone",
+      items: (() => {
+        const raw = Array.isArray(src.studyModulesControl?.items)
+          ? src.studyModulesControl.items
+          : [];
+        const byId = new Map(DEFAULT_BUILTIN_STUDY_MODULES.map((m) => [m.id, m]));
+        const seen = new Set<string>();
+        const merged: BuiltInStudyModuleConfig[] = [];
+        for (const item of raw) {
+          if (!item || !byId.has(item.id) || seen.has(item.id)) continue;
+          seen.add(item.id);
+          const def = byId.get(item.id)!;
+          merged.push({
+            id: def.id,
+            title: typeof item.title === "string" && item.title.trim() ? item.title : def.title,
+            subtitle: typeof item.subtitle === "string" ? item.subtitle : def.subtitle,
+            badge: typeof item.badge === "string" ? item.badge : def.badge,
+            color: item.color || def.color,
+            visible: typeof item.visible === "boolean" ? item.visible : def.visible,
+            fullWidth: typeof item.fullWidth === "boolean" ? item.fullWidth : def.fullWidth,
+          });
+        }
+        for (const def of DEFAULT_BUILTIN_STUDY_MODULES) {
+          if (!seen.has(def.id)) merged.push({ ...def });
+        }
+        return merged;
+      })(),
     },
     customStudyModules: {
       ...DEFAULT_MOBILE_APP_CONFIG.customStudyModules,

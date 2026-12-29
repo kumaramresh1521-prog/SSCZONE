@@ -68,6 +68,9 @@ export interface VocabDailyQuizItem {
   id: string;
   date?: string;
   question: string;
+  passage?: string;
+  passage_title?: string;
+  passage_source?: string;
   options: [string, string, string, string];
   answerIndex: 0 | 1 | 2 | 3;
   explanation?: string;

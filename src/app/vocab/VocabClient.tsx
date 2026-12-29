@@ -107,6 +107,58 @@ function parseSynAnt(item: VocabItem) {
   return { syns, ants, notes };
 }
 
+function extractRcParts(q: VocabDailyQuizItem): {
+  passage: string;
+  passageTitle: string;
+  passageSource: string;
+  prompt: string;
+} {
+  const raw = String(q.question || "");
+  const structuredPassage = String(q.passage || "").trim();
+  const structuredTitle = String(q.passage_title || "").trim();
+  const structuredSource = String(q.passage_source || "").trim();
+
+  const mDash = raw.match(
+    /^\s*(?:PASSAGE|Comprehension)(?:\s*\(([^)]*)\))?\s*:\s*([\s\S]+?)\n+\s*---+\s*\n+([\s\S]+)$/i
+  );
+  if (mDash) {
+    const meta = String(mDash[1] || "").trim();
+    const quoted = meta.match(/^["“]([^"”]+)["”]\s*(?:[—–-]\s*(.+))?$/);
+    return {
+      passage: structuredPassage || String(mDash[2] || "").trim(),
+      passageTitle: structuredTitle || (quoted ? quoted[1].trim() : meta),
+      passageSource: structuredSource || (quoted && quoted[2] ? quoted[2].trim() : ""),
+      prompt: String(mDash[3] || "").trim(),
+    };
+  }
+
+  // Pattern 1: Passage ("Title" — Source-inspired Editorial): <text>  |  Question: <q>
+  // or with newline breaks
+  const m = raw.match(
+    /^\s*Passage\s*(?:\(([^)]*)\))?\s*:\s*([\s\S]*?)\s*(?:\||\r?\n\r?\n)\s*Question\s*:\s*([\s\S]+)$/i
+  );
+  if (m) {
+    const meta = String(m[1] || "").trim();
+    const quoted = meta.match(/^["“]([^"”]+)["”]\s*(?:[—–-]\s*(.+))?$/);
+    const title = structuredTitle || (quoted ? quoted[1].trim() : meta);
+    const source = structuredSource || (quoted && quoted[2] ? quoted[2].trim() : "");
+    const passage = structuredPassage || String(m[2] || "").trim();
+    const prompt = String(m[3] || "").trim();
+    return { passage, passageTitle: title, passageSource: source, prompt };
+  }
+
+  if (structuredPassage) {
+    return {
+      passage: structuredPassage,
+      passageTitle: structuredTitle,
+      passageSource: structuredSource,
+      prompt: raw.trim(),
+    };
+  }
+
+  return { passage: "", passageTitle: "", passageSource: "", prompt: raw };
+}
+
 export default function VocabClient({
   items: initialItems,
   config,
@@ -1151,101 +1203,323 @@ export default function VocabClient({
                   Questions added from Admin Panel will appear here automatically.
                 </p>
               </div>
-            ) : (
+            ) : (() => {
+              const rcCount = quizQuestions.filter((it) => Boolean(extractRcParts(it).passage)).length;
+              const otherCount = Math.max(0, quizQuestions.length - rcCount);
+              const progressPct =
+                quizStats.total > 0 ? Math.round((quizStats.answered / quizStats.total) * 100) : 0;
+              const accuracyPct =
+                quizStats.answered > 0
+                  ? Math.round((quizStats.correct / quizStats.answered) * 100)
+                  : 0;
+              const perfLabel =
+                accuracyPct >= 80 ? "Excellent" : accuracyPct >= 55 ? "Good Effort" : "Keep Practicing";
+              const perfCls =
+                accuracyPct >= 80
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : accuracyPct >= 55
+                  ? "border-amber-200 bg-amber-50 text-amber-700"
+                  : "border-rose-200 bg-rose-50 text-rose-700";
+
+              const handleSubmitQuiz = () => {
+                if (quizStats.answered === 0) return;
+                setQuizSubmitted(true);
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              };
+
+              const handleRetryQuiz = () => {
+                setQuizAnswers({});
+                setQuizSubmitted(false);
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              };
+
+              return (
               <>
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                <div className={`rounded-2xl border bg-white p-4 sm:p-5 shadow-xs space-y-3 ${quizSubmitted ? "border-indigo-200" : "border-slate-200"}`}>
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
                         <Award className="h-5 w-5" />
                       </div>
                       <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">Vocab Quiz (+2 / −0.5)</h2>
-                        <p className="text-xs text-slate-500">{quizStats.answered} / {quizStats.total} answered</p>
+                        <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                          {quizSubmitted ? "Quiz Result" : "Daily Vocab Quiz"}
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                          {quizSubmitted
+                            ? `${perfLabel} · ${accuracyPct}% accuracy`
+                            : `${quizStats.total} Qs · +2 / −0.5${rcCount > 0 ? ` · ${rcCount} RC + ${otherCount} Grammar/Vocab` : ""}`}
+                        </p>
                       </div>
                     </div>
-                    {quizSubmitted ? (
-                      <button
-                        type="button"
-                        onClick={() => { setQuizAnswers({}); setQuizSubmitted(false); }}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" /> Retry
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={quizStats.answered === 0}
-                        onClick={() => setQuizSubmitted(true)}
-                        className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40 cursor-pointer"
-                      >
-                        Submit
-                      </button>
+                    {quizSubmitted && (
+                      <span className={`rounded-full border px-3 py-1 text-xs font-black ${perfCls}`}>
+                        {quizStats.score}/{quizStats.max}
+                      </span>
                     )}
                   </div>
-                  {quizSubmitted && (
-                    <div className="mt-3 grid grid-cols-4 gap-2 rounded-xl bg-slate-50 p-3 text-center">
-                      <div><p className="text-[10px] font-bold uppercase text-slate-500">Score</p><p className="text-base font-black text-indigo-600">{quizStats.score}/{quizStats.max}</p></div>
+                  {!quizSubmitted ? (
+                    <div className="space-y-1.5">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-indigo-600 transition-all"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                        <span>{quizStats.answered} of {quizStats.total} answered</span>
+                        <span className="text-indigo-600">Submit bar stays pinned below</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
                       <div><p className="text-[10px] font-bold uppercase text-slate-500">Correct</p><p className="text-base font-black text-emerald-600">{quizStats.correct}</p></div>
                       <div><p className="text-[10px] font-bold uppercase text-slate-500">Wrong</p><p className="text-base font-black text-rose-600">{quizStats.wrong}</p></div>
                       <div><p className="text-[10px] font-bold uppercase text-slate-500">Skipped</p><p className="text-base font-black text-slate-500">{quizStats.total - quizStats.answered}</p></div>
+                      <div><p className="text-[10px] font-bold uppercase text-slate-500">Accuracy</p><p className="text-base font-black text-indigo-600">{accuracyPct}%</p></div>
                     </div>
                   )}
                 </div>
 
-                {quizQuestions.map((q, qi) => {
-                  const picked = quizAnswers[q.id];
-                  const isSaved = saved.includes(q.id);
-                  return (
-                    <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-extrabold text-slate-900">Q{qi + 1}. {q.question}</p>
-                        <button
-                          type="button"
-                          onClick={() => toggleSave(q.id)}
-                          className={`rounded-lg border p-1.5 shrink-0 cursor-pointer ${
-                            isSaved ? "border-amber-300 bg-amber-50 text-amber-600" : "border-slate-200 bg-slate-50 text-slate-400"
-                          }`}
-                        >
-                          <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`} />
-                        </button>
-                      </div>
-                      <div className="space-y-1.5">
-                        {q.options.map((opt, oi) => {
-                          const chosen = picked === oi;
-                          const isAns = oi === q.answerIndex;
-                          let cls = "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100";
-                          if (quizSubmitted) {
-                            if (isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
-                            else if (chosen) cls = "border-rose-500 bg-rose-50 text-rose-900";
-                          } else if (chosen) {
-                            cls = "border-blue-600 bg-blue-50 text-blue-900";
-                          }
+                {quizSubmitted && (
+                  <div className="my-2">
+                    <AdBanner slot="vocab-quiz-result" />
+                  </div>
+                )}
+
+                {(() => {
+                  const seenPassages = new Set<string>();
+                  let shownGrammarHeading = false;
+                  return quizQuestions.map((q, qi) => {
+                    const picked = quizAnswers[q.id];
+                    const isSaved = saved.includes(q.id);
+                    const rc = extractRcParts(q);
+                    const passageKey = rc.passage
+                      ? rc.passage.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 80)
+                      : "";
+                    const isFirstOfPassage = Boolean(passageKey && !seenPassages.has(passageKey));
+                    if (passageKey) seenPassages.add(passageKey);
+
+                    const rcRangeCount = isFirstOfPassage
+                      ? quizQuestions.filter((item) => {
+                          const p = extractRcParts(item).passage;
                           return (
-                            <button
-                              key={oi}
-                              type="button"
-                              disabled={quizSubmitted}
-                              onClick={() => setQuizAnswers((p) => ({ ...p, [q.id]: oi }))}
-                              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer ${cls}`}
-                            >
-                              <span>{String.fromCharCode(65 + oi)}. {opt}</span>
-                              {quizSubmitted && isAns && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-                              {quizSubmitted && chosen && !isAns && <XCircle className="h-4 w-4 text-rose-600" />}
-                            </button>
+                            p &&
+                            p.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 80) === passageKey
                           );
-                        })}
-                      </div>
-                      {quizSubmitted && q.explanation && (
-                        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                          {q.explanation}
+                        }).length
+                      : 0;
+
+                    const showGrammarDivider =
+                      !rc.passage && seenPassages.size > 0 && !shownGrammarHeading;
+                    if (showGrammarDivider) shownGrammarHeading = true;
+                    const wordCount = rc.passage ? rc.passage.split(/\s+/).filter(Boolean).length : 0;
+                    const readMinutes = Math.max(1, Math.ceil(wordCount / 180));
+
+                    return (
+                      <React.Fragment key={q.id}>
+                        {isFirstOfPassage && (
+                          <article className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-xs space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-amber-900">
+                                📖 READING PASSAGE · Q{qi + 1}–Q{qi + rcRangeCount}
+                              </span>
+                              <span className="text-[11px] font-bold text-amber-700">
+                                ~{wordCount} words • ⏱️ {readMinutes}m read
+                              </span>
+                            </div>
+                            {(rc.passageTitle || rc.passageSource) && (
+                              <div className="space-y-0.5">
+                                {rc.passageTitle && (
+                                  <h3 className="text-[15px] font-extrabold leading-snug text-amber-950">
+                                    {rc.passageTitle}
+                                  </h3>
+                                )}
+                                {rc.passageSource && (
+                                  <p className="text-[11px] font-bold text-amber-700">
+                                    {rc.passageSource}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                            <div className="space-y-3 text-[14px] leading-7 text-slate-800 font-normal">
+                              {rc.passage
+                                .split(/\n\s*\n+/)
+                                .map((para) => para.trim())
+                                .filter(Boolean)
+                                .map((para, pi) => (
+                                  <p key={pi}>{para}</p>
+                                ))}
+                            </div>
+                          </article>
+                        )}
+
+                        {showGrammarDivider && (
+                          <div className="flex items-center gap-2.5 pt-2">
+                            <div className="h-px flex-1 bg-slate-200" />
+                            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-600">
+                              Grammar &amp; Vocabulary · Q{qi + 1}–Q{quizQuestions.length}
+                            </span>
+                            <div className="h-px flex-1 bg-slate-200" />
+                          </div>
+                        )}
+
+                        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-black text-indigo-700">
+                                Q{qi + 1}
+                              </span>
+                              {q.topic && (
+                                <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200/60">
+                                  {q.topic}
+                                </span>
+                              )}
+                              {q.date && (
+                                <span className="text-[10px] font-semibold text-slate-400">
+                                  {q.date}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => toggleSave(q.id)}
+                              className={`rounded-lg border p-1.5 shrink-0 cursor-pointer ${
+                                isSaved ? "border-amber-300 bg-amber-50 text-amber-600" : "border-slate-200 bg-slate-50 text-slate-400"
+                              }`}
+                            >
+                              <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`} />
+                            </button>
+                          </div>
+
+                          {rc.passage ? (
+                            <div className="space-y-1.5">
+                              <span className="inline-block rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-black text-indigo-700">
+                                ❓ QUESTION PROMPT
+                              </span>
+                              <p className="text-sm font-extrabold leading-relaxed text-slate-900 whitespace-pre-line">
+                                {rc.prompt}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="text-sm font-extrabold leading-relaxed text-slate-900 whitespace-pre-line">
+                              {rc.prompt}
+                            </p>
+                          )}
+
+                          {rc.passage && !isFirstOfPassage && (
+                            <details className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-slate-800">
+                              <summary className="cursor-pointer font-extrabold text-amber-900 select-none">
+                                📖 View Passage
+                              </summary>
+                              <div className="mt-2 space-y-2.5 leading-relaxed text-slate-800">
+                                {rc.passage
+                                  .split(/\n\s*\n+/)
+                                  .map((para) => para.trim())
+                                  .filter(Boolean)
+                                  .map((para, pi) => (
+                                    <p key={pi}>{para}</p>
+                                  ))}
+                              </div>
+                            </details>
+                          )}
+
+                          <div className="space-y-1.5">
+                            {q.options.map((opt, oi) => {
+                              const chosen = picked === oi;
+                              const isAns = oi === q.answerIndex;
+                              let cls = "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100";
+                              if (quizSubmitted) {
+                                if (isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                                else if (chosen) cls = "border-rose-500 bg-rose-50 text-rose-900";
+                              } else if (chosen) {
+                                cls = "border-blue-600 bg-blue-50 text-blue-900";
+                              }
+                              return (
+                                <button
+                                  key={oi}
+                                  type="button"
+                                  disabled={quizSubmitted}
+                                  onClick={() => setQuizAnswers((p) => ({ ...p, [q.id]: oi }))}
+                                  className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-semibold cursor-pointer ${cls}`}
+                                >
+                                  <span>{String.fromCharCode(65 + oi)}. {opt}</span>
+                                  {quizSubmitted && isAns && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                                  {quizSubmitted && chosen && !isAns && <XCircle className="h-4 w-4 text-rose-600" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {quizSubmitted && q.explanation && (
+                            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                              {q.explanation}
+                            </p>
+                          )}
+                        </div>
+                      </React.Fragment>
+                    );
+                  });
+                })()}
+
+                {/* Sticky Bottom Submit / Result Action Bar */}
+                <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
+                  {!quizSubmitted ? (
+                    <>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-xs font-extrabold text-slate-900">
+                          {quizStats.answered} / {quizStats.total} Answered
                         </p>
-                      )}
-                    </div>
-                  );
-                })}
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-indigo-600 transition-all"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={quizStats.answered === 0}
+                        onClick={handleSubmitQuiz}
+                        className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-40 cursor-pointer"
+                      >
+                        Submit Quiz
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                          Score: {quizStats.score}/{quizStats.max}
+                        </p>
+                        <p className="text-[11px] font-bold text-slate-500">
+                          {perfLabel} · {accuracyPct}% accuracy
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      >
+                        Top ↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRetryQuiz}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-indigo-700 cursor-pointer"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Retry
+                      </button>
+                    </>
+                  )}
+                </div>
               </>
-            )}
+              );
+            })()}
           </div>
         )}
         {/* Chapter Cross-Links for fast switching & strong internal SEO linking */}

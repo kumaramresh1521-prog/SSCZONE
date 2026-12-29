@@ -407,8 +407,8 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
           )}
         </div>
 
-        {/* Mobile Right Controls: 1-Tap Search + Menu Toggle */}
-        <div className="flex items-center gap-2 lg:hidden shrink-0">
+        {/* Mobile Right Controls: Search + Account/Login + Menu Toggle */}
+        <div className="flex items-center gap-1.5 lg:hidden shrink-0">
           <button
             type="button"
             aria-label="Search SSCZone"
@@ -416,14 +416,30 @@ export default function UserNav({ initialNavItems }: { initialNavItems?: MenuIte
               setMobileMenuOpen(false);
               setSearchOpen(true);
             }}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 active:scale-95 transition-all cursor-pointer"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 active:scale-95 transition-all cursor-pointer"
           >
-            <Search className="h-4.5 w-4.5" />
+            <Search className="h-4 w-4" />
           </button>
+          <Link
+            href={mounted && user ? "/dashboard" : "/login"}
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label={mounted && user ? "Account Dashboard" : "Login"}
+            className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border active:scale-95 transition-all ${
+              mounted && user
+                ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            {mounted && user ? (
+              <LayoutDashboard className="h-4 w-4" />
+            ) : (
+              <LogIn className="h-4 w-4" />
+            )}
+          </Link>
           <button
             type="button"
             aria-label="Toggle navigation menu"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100/90 text-gray-800 touch-manipulation cursor-pointer active:scale-95 transition-all select-none shadow-xs border border-gray-200"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-gray-100/90 text-gray-800 touch-manipulation cursor-pointer active:scale-95 transition-all select-none shadow-xs border border-gray-200"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? <X className="h-5 w-5 text-gray-900" /> : <Menu className="h-5 w-5 text-gray-900" />}

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,28 +7,11 @@ import {
   FileText,
   Target,
   Newspaper,
-  LayoutDashboard,
-  LogIn,
+  Languages,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
-  const [user, setUser] = useState<any>(null);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user || null);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user || null);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
 
   // Hide bottom nav on full-screen CBT exam pages
   if (pathname?.startsWith("/take-test/")) {
@@ -69,12 +51,12 @@ export default function MobileBottomNav() {
       isActive: Boolean(pathname?.startsWith("/current-affairs")),
     },
     {
-      key: "account",
-      label: user ? "Account" : "Login",
-      href: user ? "/dashboard" : "/login",
-      icon: user ? LayoutDashboard : LogIn,
+      key: "english",
+      label: "English",
+      href: "/english",
+      icon: Languages,
       isActive: Boolean(
-        pathname?.startsWith("/dashboard") || pathname?.startsWith("/login")
+        pathname?.startsWith("/english") || pathname?.startsWith("/vocab")
       ),
     },
   ];

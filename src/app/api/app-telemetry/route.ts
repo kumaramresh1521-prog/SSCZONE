@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { getAdsConfigAsync } from "@/lib/ads-store";
 import { getWebPushStats } from "@/lib/web-push-server";
+import { requireAdmin } from "@/lib/api-auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -303,6 +304,41 @@ export async function GET() {
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || "Failed to load mobile telemetry" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const authError = await requireAdmin(req);
+  if (authError) return authError;
+
+  try {
+    const nowIso = new Date().toISOString();
+    const emptyTelemetry = {
+      totalPings: 0,
+      byVersion: {},
+      byExam: {},
+      byDate: {},
+      seenHashesByDate: {},
+      activeNowHashes: {},
+      lastPingAt: null,
+    };
+    const { error } = await supabaseAdmin.from("site_settings").upsert(
+      {
+        key: "mobile_app_telemetry",
+        value: emptyTelemetry,
+        updated_at: nowIso,
+      },
+      { onConflict: "key" }
+    );
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, clearedAt: nowIso });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err.message || "Failed to clear telemetry pings" },
       { status: 500 }
     );
   }

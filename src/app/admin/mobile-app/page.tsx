@@ -161,6 +161,8 @@ export default function MobileAppAdminPage() {
 
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+  const [clearingTelemetry, setClearingTelemetry] = useState(false);
+  const [showAllPingVersions, setShowAllPingVersions] = useState(false);
   const [cleaningDevices, setCleaningDevices] = useState(false);
 
   // Admin-only Clear Breakdown: Installed App Devices (Logged-in vs Guest) & Total Accounts
@@ -2209,10 +2211,12 @@ export default function MobileAppAdminPage() {
                                 <option value="syllabus">Syllabus Tracker Screen</option>
                                 <option value="daily_quiz">Daily Free Quiz</option>
                                 <option value="speed_test">Speed Test Screen</option>
+                                <option value="current_affairs">Current Affairs (Native Screen)</option>
                                 <option value="progress">My Analytics Screen</option>
                                 <option value="tools">Aspirant Tools Hub (WebView Synced)</option>
                                 <option value="focus_timer">Focus Study Timer (Pomodoro)</option>
                                 <option value="url">In-App WebView URL</option>
+                                <option value="external_url">External Browser (Chrome / AdSense-safe)</option>
                               </select>
                             </div>
 
@@ -4600,24 +4604,92 @@ export default function MobileAppAdminPage() {
                 )}
 
                 {/* App Ping Version & 7-Day Breakdown */}
-                {telemetry?.pingSummary && telemetry.pingSummary.totalPings > 0 && (
+                {telemetry?.pingSummary && telemetry.pingSummary.totalPings > 0 && (() => {
+                  const sortedVersions = Object.entries(telemetry.pingSummary.byVersion || {}).sort(
+                    ([a], [b]) => {
+                      const pa = String(a).replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+                      const pb = String(b).replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+                      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+                        const d = (pb[i] || 0) - (pa[i] || 0);
+                        if (d !== 0) return d;
+                      }
+                      return 0;
+                    }
+                  );
+                  const visibleVersions = showAllPingVersions ? sortedVersions : sortedVersions.slice(0, 8);
+                  const hiddenCount = Math.max(0, sortedVersions.length - visibleVersions.length);
+
+                  const handleClearPings = async () => {
+                    if (!window.confirm("Reset all Recorded Launch Pings? (Users, devices, papers & test attempts stay completely safe.)")) {
+                      return;
+                    }
+                    try {
+                      setClearingTelemetry(true);
+                      const res = await fetch("/api/app-telemetry", { method: "DELETE" });
+                      if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        toast.error(err?.error || "Failed to clear launch pings");
+                        return;
+                      }
+                      toast.success("Launch pings reset!");
+                      await fetchTelemetry();
+                    } catch {
+                      toast.error("Failed to clear launch pings");
+                    } finally {
+                      setClearingTelemetry(false);
+                    }
+                  };
+
+                  return (
                   <div className="mt-4 rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">
-                      Recorded Launch Pings ({telemetry.pingSummary.totalPings})
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        Recorded Launch Pings ({telemetry.pingSummary.totalPings})
+                        <span className="ml-1.5 text-[10px] font-semibold text-slate-400">
+                          · auto-keeps 30d &amp; latest 10 versions
+                        </span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleClearPings()}
+                        disabled={clearingTelemetry}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        {clearingTelemetry ? "Clearing..." : "Clear Pings"}
+                      </button>
+                    </div>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {Object.entries(telemetry.pingSummary.byVersion || {}).map(([ver, cnt]) => (
+                      {visibleVersions.map(([ver, cnt]) => (
                         <span
                           key={ver}
-                          className="rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700"
+                          className="rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300"
                         >
                           v{ver}: {cnt}
                         </span>
                       ))}
+                      {hiddenCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllPingVersions(true)}
+                          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        >
+                          +{hiddenCount} older
+                        </button>
+                      )}
+                      {showAllPingVersions && sortedVersions.length > 8 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllPingVersions(false)}
+                          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        >
+                          Show less
+                        </button>
+                      )}
                       {Object.entries(telemetry.pingSummary.byExam || {}).map(([ex, cnt]) => (
                         <span
                           key={ex}
-                          className="rounded-md bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700"
+                          className="rounded-md bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
                         >
                           {ex}: {cnt}
                         </span>
@@ -4642,7 +4714,8 @@ export default function MobileAppAdminPage() {
                       </div>
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Live Firebase Analytics (GA4 Property 571491405) */}
                 <div className="mt-4 rounded-xl border border-orange-200 bg-gradient-to-br from-orange-50/60 via-white to-amber-50/50 p-4 dark:border-orange-900/40 dark:from-orange-950/20 dark:via-slate-900 dark:to-amber-950/10">

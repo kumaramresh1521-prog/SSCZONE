@@ -22,6 +22,22 @@ const CORS_HEADERS = {
 const MAX_DAYS_RETAINED = 30;
 const MAX_HASH_DAYS = 7;
 const MAX_HASHES_PER_DAY = 2000;
+const MAX_VERSIONS_RETAINED = 10;
+
+function compareSemverDesc(a: string, b: string): number {
+  const parse = (v: string) =>
+    String(v || "0.0.0")
+      .replace(/^v/i, "")
+      .split(".")
+      .map((n) => parseInt(n, 10) || 0);
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pb[i] || 0) - (pa[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
 
 function getIstDateKey(date = new Date()): string {
   // Use IST (UTC+5:30) day boundaries so Indian student traffic aligns with calendar days.
@@ -185,7 +201,11 @@ export async function POST(req: NextRequest) {
       approxUnique: Math.max(Number(prevDay.approxUnique || 0), todayHashes.length),
     };
 
-    // Prune older date buckets & daily hashes
+    // Prune older date buckets, daily hashes, and ancient app versions
+    const sortedVersions = Object.keys(byVersion).sort(compareSemverDesc);
+    for (const vk of sortedVersions.slice(MAX_VERSIONS_RETAINED)) {
+      delete byVersion[vk];
+    }
     const sortedDates = Object.keys(byDate).sort();
     for (const dk of sortedDates.slice(0, Math.max(0, sortedDates.length - MAX_DAYS_RETAINED))) {
       delete byDate[dk];

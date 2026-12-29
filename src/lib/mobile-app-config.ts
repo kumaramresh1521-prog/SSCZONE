@@ -345,13 +345,15 @@ export type CustomStudyModuleActionType =
   | "question_bank"
   | "daily_quiz"
   | "speed_test"
+  | "current_affairs"
   | "saved_vault"
   | "progress"
   | "cbt_subject"
   | "note_web"
   | "tools"
   | "focus_timer"
-  | "url";
+  | "url"
+  | "external_url";
 
 export interface CustomStudyModuleItem {
   id: string;

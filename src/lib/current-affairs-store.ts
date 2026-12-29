@@ -263,8 +263,12 @@ export function getSeedCurrentAffairs(): CurrentAffairsCard[] {
   return [];
 }
 
-export async function getCaConfigAsync(): Promise<CurrentAffairsConfig> {
-  const saved = await getSiteSettingAsync<Partial<CurrentAffairsConfig> | null>(CA_CONFIG_KEY, null);
+export async function getCaConfigAsync(options?: { fresh?: boolean }): Promise<CurrentAffairsConfig> {
+  const saved = await getSiteSettingAsync<Partial<CurrentAffairsConfig> | null>(
+    CA_CONFIG_KEY,
+    null,
+    options
+  );
   if (!saved || typeof saved !== "object") return DEFAULT_CA_CONFIG;
 
   const mergedCats =
@@ -299,8 +303,12 @@ export async function saveCaConfigAsync(config: CurrentAffairsConfig): Promise<b
   });
 }
 
-export async function getCaCardsAsync(): Promise<CurrentAffairsCard[]> {
-  const saved = await getSiteSettingAsync<CurrentAffairsCard[] | null>(CA_ITEMS_KEY, null);
+export async function getCaCardsAsync(options?: { fresh?: boolean }): Promise<CurrentAffairsCard[]> {
+  const saved = await getSiteSettingAsync<CurrentAffairsCard[] | null>(
+    CA_ITEMS_KEY,
+    null,
+    options
+  );
   if (!Array.isArray(saved)) return [];
   return saved.filter((c) => c && !String(c.id || "").startsWith("ca_seed_"));
 }

@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-auth";
 import {
@@ -117,6 +118,7 @@ export async function POST(req: NextRequest) {
     else cards.unshift(card);
 
     await saveCaCardsAsync(cards);
+    revalidatePath("/current-affairs");
     return NextResponse.json({ success: true, card });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Failed to save card" }, { status: 500 });
@@ -184,6 +186,7 @@ export async function PUT(req: NextRequest) {
     };
 
     await saveCaConfigAsync(next);
+    revalidatePath("/current-affairs");
     return NextResponse.json({ success: true, config: next });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Failed to save config" }, { status: 500 });
@@ -218,6 +221,7 @@ export async function PATCH(req: NextRequest) {
     };
 
     await saveCaCardsAsync(cards);
+    revalidatePath("/current-affairs");
     return NextResponse.json({ success: true, card: cards[idx] });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Failed to update card" }, { status: 500 });
@@ -234,5 +238,6 @@ export async function DELETE(req: NextRequest) {
   const cards = await getCaCardsAsync();
   const next = cards.filter((c) => c.id !== id);
   await saveCaCardsAsync(next);
+  revalidatePath("/current-affairs");
   return NextResponse.json({ success: true, remaining: next.length });
 }

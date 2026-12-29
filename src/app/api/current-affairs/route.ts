@@ -10,7 +10,10 @@ export async function GET(req: NextRequest) {
     const categoryFilter = (searchParams.get("category") || "").trim().toLowerCase();
     const highImpactOnly = searchParams.get("highImpact") === "1";
 
-    const [config, allCards] = await Promise.all([getCaConfigAsync(), getCaCardsAsync()]);
+    const [config, allCards] = await Promise.all([
+      getCaConfigAsync({ fresh: true }),
+      getCaCardsAsync({ fresh: true }),
+    ]);
     const enabledCatIds = new Set(
       config.categories.filter((c) => c.active).map((c) => c.id)
     );
@@ -55,7 +58,7 @@ export async function GET(req: NextRequest) {
       {
         headers: {
           "Access-Control-Allow-Origin": "*",
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );

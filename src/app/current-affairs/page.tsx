@@ -3,7 +3,8 @@ import { buildPageMetadata } from "@/lib/seo-store";
 import { getCaCardsAsync, getCaConfigAsync } from "@/lib/current-affairs-store";
 import CurrentAffairsClient from "./CurrentAffairsClient";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata("/current-affairs", {
@@ -21,15 +22,22 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CurrentAffairsPage() {
-  const [config, allCards] = await Promise.all([getCaConfigAsync(), getCaCardsAsync()]);
+  const [config, allCards] = await Promise.all([
+    getCaConfigAsync({ fresh: true }),
+    getCaCardsAsync({ fresh: true }),
+  ]);
   const enabledCats = new Set(config.categories.filter((c) => c.active).map((c) => c.id));
   const approved = allCards
     .filter((c) => c.status === "approved" && enabledCats.has(c.category))
     .sort((a, b) => {
+      const dCmp = String(b.date || "").localeCompare(String(a.date || ""));
+      if (dCmp !== 0) return dCmp;
       if (Boolean(a.is_pinned) !== Boolean(b.is_pinned)) {
         return Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
       }
-      return String(b.date || "").localeCompare(String(a.date || ""));
+      const sCmp = Number(b.ssc_score || 0) - Number(a.ssc_score || 0);
+      if (sCmp !== 0) return sCmp;
+      return String(b.created_at || "").localeCompare(String(a.created_at || ""));
     });
 
   const countsByDate: Record<string, number> = {};

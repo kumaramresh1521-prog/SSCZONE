@@ -70,6 +70,9 @@ export default function CurrentAffairsClient({
   initialCountsByDate,
   initialTab = "feed",
 }: Props) {
+  const [config, setConfig] = useState<CurrentAffairsConfig>(initialConfig);
+  const [cards, setCards] = useState<CurrentAffairsCard[]>(initialCards || []);
+  const [countsByDate, setCountsByDate] = useState<Record<string, number>>(initialCountsByDate || {});
   const [tab, setTab] = useState<"feed" | "news" | "saved" | "quiz">(initialTab);
   const [newsGroupFilter, setNewsGroupFilter] = useState<"all" | "official" | "editorial" | "economy" | "national">("all");
   const [readMode, setReadMode] = useState<"list" | "swipe">("list");
@@ -105,6 +108,35 @@ export default function CurrentAffairsClient({
       const raw = localStorage.getItem(SAVED_KEY);
       if (raw) setSavedIds(JSON.parse(raw));
     } catch {}
+  }, []);
+
+  // Keep page fresh even across browser Back/bfcache or already-open tabs
+  useEffect(() => {
+    let active = true;
+    const refreshLive = async () => {
+      try {
+        const res = await fetch("/api/current-affairs", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const data = await res.json();
+        if (!active || !data?.success) return;
+        if (data.config) setConfig(data.config);
+        if (Array.isArray(data.cards)) setCards(data.cards);
+        if (data.countsByDate && typeof data.countsByDate === "object") {
+          setCountsByDate(data.countsByDate);
+        }
+      } catch {}
+    };
+    void refreshLive();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void refreshLive();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pageshow", onVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onVisibility);
+    };
   }, []);
 
   useEffect(() => {
@@ -171,15 +203,15 @@ export default function CurrentAffairsClient({
 
   const catMap = useMemo(() => {
     const m: Record<string, { label: string; hindiLabel: string }> = {};
-    for (const c of initialConfig.categories) {
+    for (const c of config.categories) {
       m[c.id] = { label: c.label, hindiLabel: c.hindiLabel };
     }
     return m;
-  }, [initialConfig.categories]);
+  }, [config.categories]);
 
   const cleanCards = useMemo(
-    () => (initialCards || []).filter((c) => c && !String(c.id || "").startsWith("ca_seed_")),
-    [initialCards]
+    () => (cards || []).filter((c) => c && !String(c.id || "").startsWith("ca_seed_")),
+    [cards]
   );
 
   const visibleCards = useMemo(() => {
@@ -248,7 +280,7 @@ export default function CurrentAffairsClient({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                    {initialConfig.headerTitle || "Daily Current Affairs"}
+                    {config.headerTitle || "Daily Current Affairs"}
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                     3-bullet exam updates, Static GK &amp; SSC-pattern practice quiz
@@ -297,7 +329,7 @@ export default function CurrentAffairsClient({
             <div className="flex items-center justify-between gap-2 pb-3">
               <div>
                 <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                  {initialConfig.headerTitle || "Current Affairs"}
+                  {config.headerTitle || "Current Affairs"}
                 </h1>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Daily Exam Updates · SSC CGL, CHSL, CPO &amp; MTS
@@ -324,10 +356,10 @@ export default function CurrentAffairsClient({
           {/* Internal Segmented Tabs: Daily Feed | News | Saved (Quiz opens separately via ?tab=quiz) */}
           {tab !== "quiz" && (
             <div className="mb-3 flex items-center gap-2">
-              <div className={`grid flex-1 ${initialConfig.showNewsTab !== false ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-2xl bg-slate-200/80 p-1 dark:bg-slate-800`}>
+              <div className={`grid flex-1 ${config.showNewsTab !== false ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-2xl bg-slate-200/80 p-1 dark:bg-slate-800`}>
                 {[
                   { id: "feed" as const, label: "Daily Feed" },
-                  ...(initialConfig.showNewsTab !== false ? [{ id: "news" as const, label: "News" }] : []),
+                  ...(config.showNewsTab !== false ? [{ id: "news" as const, label: "News" }] : []),
                   { id: "saved" as const, label: `Saved (${savedIds.length})` },
                 ].map((item) => (
                   <button
@@ -373,7 +405,7 @@ export default function CurrentAffairsClient({
           )}
 
           {/* Compact Horizontal Date Bar + On-Demand Month Calendar */}
-          {initialConfig.showCalendar && tab !== "saved" && tab !== "news" && (
+          {config.showCalendar && tab !== "saved" && tab !== "news" && (
             <div className="mb-3 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center gap-2">
                 <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -388,7 +420,7 @@ export default function CurrentAffairsClient({
                     All
                   </button>
                   {weekDays.slice().reverse().map((iso) => {
-                    const cnt = initialCountsByDate[iso] || 0;
+                    const cnt = countsByDate[iso] || 0;
                     const active = selectedDate === iso;
                     const label = iso === today ? "Today" : formatShortDate(iso);
                     return (
@@ -469,13 +501,13 @@ export default function CurrentAffairsClient({
                           className={`relative rounded-lg py-1.5 text-xs font-bold ${
                             selectedDate === cell.iso
                               ? "bg-blue-600 text-white"
-                              : initialCountsByDate[cell.iso]
+                              : countsByDate[cell.iso]
                               ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200"
                               : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                           }`}
                         >
                           {cell.day}
-                          {initialCountsByDate[cell.iso] > 0 && (
+                          {countsByDate[cell.iso] > 0 && (
                             <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-emerald-500" />
                           )}
                         </button>
@@ -502,7 +534,7 @@ export default function CurrentAffairsClient({
               >
                 All Categories
               </button>
-              {initialConfig.categories
+              {config.categories
                 .filter((c) => c.active)
                 .map((cat) => (
                   <button
@@ -549,7 +581,7 @@ export default function CurrentAffairsClient({
               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Trusted portals &amp; newspapers · Opens in a new browser tab
               </p>
-              {(initialConfig.newsSources || [])
+              {(config.newsSources || [])
                 .filter((s) => s.active !== false && (newsGroupFilter === "all" || s.group === newsGroupFilter))
                 .map((src) => {
                   const colorMap: Record<string, string> = {
@@ -734,7 +766,7 @@ export default function CurrentAffairsClient({
                             </p>
                           )}
 
-                          {initialConfig.showBullets && bullets?.length > 0 && (
+                          {config.showBullets && bullets?.length > 0 && (
                             <ul className={`mt-3 ${readMode === "swipe" ? "space-y-2 text-[14px]" : "space-y-1.5 pl-4 list-disc text-sm"} leading-relaxed text-slate-700 dark:text-slate-200`}>
                               {bullets.slice(0, readMode === "swipe" ? 3 : bullets.length).map((b, i) => (
                                 <li
@@ -753,7 +785,7 @@ export default function CurrentAffairsClient({
                           )}
                         </div>
 
-                        {initialConfig.showStaticGk && staticGk && (
+                        {config.showStaticGk && staticGk && (
                           <div className="mt-4 rounded-xl border border-blue-200/70 bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-900 dark:border-sky-500/20 dark:bg-sky-950/40 dark:text-sky-100">
                             <span className="mr-1.5 text-[10px] font-black uppercase tracking-wider text-blue-700 dark:text-sky-300">
                               Static GK:

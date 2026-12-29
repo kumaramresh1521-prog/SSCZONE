@@ -20,10 +20,14 @@ const CACHE_TTL_MS = 60 * 1000; // 60 seconds
  * Fetch a persistent setting from Supabase site_settings table.
  * Falls back to in-memory cache or default/local file if DB is unreachable.
  */
-export async function getSiteSettingAsync<T>(key: string, fallback: T): Promise<T> {
+export async function getSiteSettingAsync<T>(
+  key: string,
+  fallback: T,
+  options?: { fresh?: boolean }
+): Promise<T> {
   const cached = memoryCache.get(key);
   const now = Date.now();
-  if (cached && now - cached.timestamp < CACHE_TTL_MS) {
+  if (!options?.fresh && cached && now - cached.timestamp < CACHE_TTL_MS) {
     return cached.value as T;
   }
 

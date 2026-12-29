@@ -198,16 +198,45 @@ export async function GET(req: NextRequest) {
     // Cached 5-min lookup so speed tests skip redundant full-paper metadata fetches
     const { validPaperIds, paperMap } = await getValidPapersCached();
 
+    function normalizeClozeForAllClients(raw: string): string {
+      const m = raw.match(
+        /^Read the following passage and (?:select|choose) the most appropriate option to fill in blank No\.?\s*\(?(\d+)\)?\s*[:.]?\s*(?:Passage\s*:\s*)?([\s\S]+)$/i
+      );
+      if (!m) return raw;
+      const blankNo = m[1];
+      const passage = m[2].trim();
+      if (!passage) return raw;
+      // Uses Comprehension (...):\n<passage>\n---\n<prompt> so both web and existing installed APKs
+      // display BOTH the passage AND the exact blank number without needing an app update.
+      return `Comprehension (Cloze Test — Blank ${blankNo}):\n${passage}\n---\nSelect the most appropriate option to fill in blank No. (${blankNo}).`;
+    }
+
     function addQuestion(q: NormalizedSpeedQuestion): boolean {
-      if (!q.question_text || !q.question_text.trim() || !q.option_a || !q.option_b) {
+      const textClean = (q.question_text || "").trim();
+      const hasOptA = Boolean((q.option_a || "").trim() || (q.option_a_image_url || "").trim());
+      const hasOptB = Boolean((q.option_b || "").trim() || (q.option_b_image_url || "").trim());
+      const hasOptC = Boolean((q.option_c || "").trim() || (q.option_c_image_url || "").trim());
+      const hasOptD = Boolean((q.option_d || "").trim() || (q.option_d_image_url || "").trim());
+      if (!textClean || !hasOptA || !hasOptB || !hasOptC || !hasOptD) {
         return false;
       }
-      const fp = getQuestionFingerprint(q);
+      // Reject corrupted empty-after-markdown-image question stubs ONLY if there's no valid image URL
+      const withoutImgTags = textClean.replace(/!\[[^\]]*\]\([^)]+\)/g, "").trim();
+      const hasAnyImg =
+        Boolean((q.image_url || "").trim()) || /!\[[^\]]*\]\(https?:\/\/[^)]+\)/i.test(textClean);
+      if (withoutImgTags.length < 3 && !hasAnyImg) {
+        return false;
+      }
+      const normalizedQ: NormalizedSpeedQuestion = {
+        ...q,
+        question_text: normalizeClozeForAllClients(textClean),
+      };
+      const fp = getQuestionFingerprint(normalizedQ);
       if (seenFingerprints.has(fp)) {
         return false;
       }
       seenFingerprints.add(fp);
-      allQuestions.push(q);
+      allQuestions.push(normalizedQ);
       return true;
     }
 

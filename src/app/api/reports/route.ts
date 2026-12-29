@@ -110,16 +110,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Description is too long" }, { status: 400 });
     }
 
-    const rawTag =
-      typeof rawQuestionId === "string" && rawQuestionId.trim()
-        ? rawQuestionId.trim().slice(0, 120)
-        : buildRawQuestionTag({
-            questionId,
-            numericQuestionId,
-            source: effectiveSource,
-            paperId: effectivePaperId,
-            questionNumber: effectiveQuestionNumber,
-          }).slice(0, 120);
+    const hasExplicitPrefix =
+      typeof rawQuestionId === "string" && /^(pyq|bank|daily)[:_]/i.test(rawQuestionId.trim());
+    const rawTag = hasExplicitPrefix
+      ? rawQuestionId.trim().slice(0, 120)
+      : buildRawQuestionTag({
+          questionId,
+          numericQuestionId,
+          source: effectiveSource,
+          paperId: effectivePaperId,
+          questionNumber: effectiveQuestionNumber,
+        }).slice(0, 120);
 
     const reportPayload = {
       id: Date.now(),

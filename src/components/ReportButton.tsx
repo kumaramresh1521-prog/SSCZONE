@@ -31,6 +31,16 @@ export default function ReportButton({
       ? questionId
       : parseInt(String(questionId || "").replace(/\D/g, ""), 10) || 1;
 
+  // Build explicit source-tagged rawQuestionId so /admin/reports never collides between questions & paper_questions IDs
+  const taggedRawId =
+    source === "pyq" || paperId
+      ? `pyq:${numericId}${paperId ? `:p${paperId}` : ""}${questionNumber ? `:q${questionNumber}` : ""}`
+      : source === "bank"
+      ? `bank:${numericId}`
+      : source === "daily"
+      ? `daily:${String(questionId).trim()}`
+      : undefined;
+
   return (
     <>
       <button
@@ -59,7 +69,7 @@ export default function ReportButton({
 
       <ReportQuestionModal
         questionId={numericId}
-        rawQuestionId={String(questionId)}
+        rawQuestionId={taggedRawId}
         questionText={questionText}
         source={source}
         paperId={paperId}

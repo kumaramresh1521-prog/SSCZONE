@@ -38,8 +38,17 @@ export function parseQuestionHeading(
     const clozeM = rest.match(CLOZE_INTRO_RE);
     const rcM = !clozeM ? rest.match(RC_INTRO_RE) : null;
     if (clozeM) {
-      directive = `${tagLabel} — Fill in the blanks`;
-      rest = rest.slice(clozeM[0].length).trim();
+      const blankMatch = clozeM[0].match(/blank\s*(?:No\.?)?\s*\(?(\d+)\)?/i);
+      const after = rest.slice(clozeM[0].length).trim();
+      if (blankMatch) {
+        const blankNum = blankMatch[1];
+        const cleanPassage = after.replace(/^Passage\s*:\s*/i, "").trim();
+        directive = `${tagLabel} — Fill in Blank No. (${blankNum})`;
+        rest = `blank No. (${blankNum}): Passage: ${cleanPassage}`;
+      } else {
+        directive = `${tagLabel} — Fill in the blanks`;
+        rest = after;
+      }
     } else if (rcM) {
       directive = `${tagLabel} — Read the passage and answer`;
       rest = rest.slice(rcM[0].length).trim();
@@ -61,9 +70,20 @@ export function parseQuestionHeading(
 
   m = text.match(CLOZE_INTRO_RE);
   if (m && text.slice(m[0].length).trim().length > 0) {
+    const rest = text.slice(m[0].length).trim();
+    const blankMatch = m[0].match(/blank\s*(?:No\.?)?\s*\(?(\d+)\)?/i);
+    if (blankMatch) {
+      const blankNum = blankMatch[1];
+      const cleanPassage = rest.replace(/^Passage\s*:\s*/i, "").trim();
+      return {
+        instruction: `Cloze Test — Fill in Blank No. (${blankNum})`,
+        mainText: `blank No. (${blankNum}): Passage: ${cleanPassage}`,
+        isPassageLike: true,
+      };
+    }
     return {
       instruction: "Cloze Test — Fill in the blank",
-      mainText: text.slice(m[0].length).trim(),
+      mainText: rest,
       isPassageLike: true,
     };
   }
@@ -304,6 +324,17 @@ function extractPassageAndPrompt(
     return {
       passageBody: explicitMatch[1].trim(),
       questionPrompt: explicitMatch[2].trim(),
+    };
+  }
+
+  // Single-line Cloze Test: "blank No. (211): Passage: ..."
+  const inlineCloze = norm.match(
+    /(?:^|[\s:])blank\s*No\.?\s*\(?(\d+)\)?\s*[:.]?\s*Passage\s*:\s*([\s\S]+)$/i
+  );
+  if (inlineCloze) {
+    return {
+      passageBody: inlineCloze[2].trim(),
+      questionPrompt: `Select the most appropriate option to fill in blank No. (${inlineCloze[1]}).`,
     };
   }
 

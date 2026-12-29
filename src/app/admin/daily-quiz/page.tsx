@@ -141,6 +141,17 @@ export default function AdminDailyQuizPage() {
   const [previewMode, setPreviewMode] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(true);
 
+  // Per-question Swap & Replace / Pick from Bank Modal State
+  const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
+  const [appendingQuick, setAppendingQuick] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerTargetIndex, setPickerTargetIndex] = useState<number | null>(null); // null = append mode
+  const [pickerSubject, setPickerSubject] = useState<string>("all");
+  const [pickerTopicId, setPickerTopicId] = useState<string>("");
+  const [pickerQuery, setPickerQuery] = useState<string>("");
+  const [pickerLoading, setPickerLoading] = useState<boolean>(false);
+  const [pickerResults, setPickerResults] = useState<DailyQuizQuestion[]>([]);
+
   // PDF upload state
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [pdfParsing, setPdfParsing] = useState(false);
@@ -338,15 +349,15 @@ export default function AdminDailyQuizPage() {
           );
           setFormSubjectKey(generatorSubject as any);
           if (generatorSubject === "mixed") {
-            setFormTitle(`Daily Free Quiz: All India SSC CGL Tier-1 Mock (${formDate})`);
+            setFormTitle(`Daily Quiz: All India SSC CGL Tier-1 Mock (${formDate})`);
           } else if (generatorSubject === "quant") {
-            setFormTitle(`Daily Free Quiz: Quantitative Aptitude Practice Test (${formDate})`);
+            setFormTitle(`Daily Quiz: Quantitative Aptitude Practice Test (${formDate})`);
           } else if (generatorSubject === "reasoning") {
-            setFormTitle(`Daily Free Quiz: Reasoning & Intelligence Practice Test (${formDate})`);
+            setFormTitle(`Daily Quiz: Reasoning & Intelligence Practice Test (${formDate})`);
           } else if (generatorSubject === "ga") {
-            setFormTitle(`Daily Free Quiz: General Awareness & Static GK Challenge (${formDate})`);
+            setFormTitle(`Daily Quiz: General Awareness & Static GK Challenge (${formDate})`);
           } else if (generatorSubject === "english") {
-            setFormTitle(`Daily Free Quiz: English Comprehension Practice Test (${formDate})`);
+            setFormTitle(`Daily Quiz: English Comprehension Practice Test (${formDate})`);
           }
           const pyqNum = data.sources?.pyq_count ?? 0;
           const bankNum = data.sources?.bank_count ?? 0;
@@ -639,6 +650,161 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
     setQuestionsList((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Infer section key cleanly so 1-click Swap replaces with same subject
+  const inferQuestionSubjectKey = (q?: DailyQuizQuestion): string => {
+    if (!q) return generatorSubject || "mixed";
+    if (q.section_key && ["quant", "reasoning", "english", "ga"].includes(q.section_key)) {
+      return q.section_key;
+    }
+    const label = String(q.section_name || "").toLowerCase();
+    if (label.includes("quant") || label.includes("math")) return "quant";
+    if (label.includes("reason") || label.includes("intel")) return "reasoning";
+    if (label.includes("eng")) return "english";
+    if (label.includes("aware") || label.includes("gk") || label.includes("ga")) return "ga";
+    if (formSubjectKey && formSubjectKey !== "mixed") return formSubjectKey;
+    return generatorSubject || "mixed";
+  };
+
+  const makeQNormKey = (text?: string) =>
+    String(text || "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120);
+
+  // 1-Click Auto Swap: replaces this exact slot with a fresh non-duplicate DB question
+  const handleSwapQuestion = async (index: number) => {
+    const target = questionsList[index];
+    if (!target) return;
+    setSwappingIndex(index);
+    try {
+      const subKey = inferQuestionSubjectKey(target);
+      const params = new URLSearchParams({
+        count: "8",
+        subject: subKey,
+        source: generatorSource || "both",
+      });
+      if (generatorTopicId && subKey === generatorSubject) {
+        params.set("topicId", generatorTopicId);
+      }
+      const res = await fetch(`/api/admin/daily-quiz/generate-100?${params.toString()}`);
+      const data = await res.json();
+      const candidates: DailyQuizQuestion[] = Array.isArray(data?.questions) ? data.questions : [];
+      const existingKeys = new Set(questionsList.map((item) => makeQNormKey(item.question_text)));
+      const fresh =
+        candidates.find((c) => !existingKeys.has(makeQNormKey(c.question_text))) || candidates[0];
+      if (!fresh) {
+        toast.error("No replacement question found for this subject. Try 'Replace' search.");
+        return;
+      }
+      const replacement: DailyQuizQuestion = {
+        ...fresh,
+        id: `q_swap_${Date.now()}_${index + 1}`,
+      };
+      setQuestionsList((prev) => {
+        const next = [...prev];
+        next[index] = replacement;
+        return next;
+      });
+      toast.success(`Q.${index + 1} replaced with a fresh ${subKey.toUpperCase()} question!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to swap question");
+    } finally {
+      setSwappingIndex(null);
+    }
+  };
+
+  // Quick 1-click Generate & Append fresh questions directly to the current quiz
+  const handleQuickAppendGenerated = async (countToAdd = 1) => {
+    setAppendingQuick(true);
+    try {
+      const subKey = formSubjectKey !== "mixed" ? formSubjectKey : generatorSubject || "mixed";
+      const params = new URLSearchParams({
+        count: String(Math.max(countToAdd * 3, 6)),
+        subject: subKey,
+        source: generatorSource || "both",
+      });
+      if (generatorTopicId) params.set("topicId", generatorTopicId);
+      const res = await fetch(`/api/admin/daily-quiz/generate-100?${params.toString()}`);
+      const data = await res.json();
+      const candidates: DailyQuizQuestion[] = Array.isArray(data?.questions) ? data.questions : [];
+      const existingKeys = new Set(questionsList.map((item) => makeQNormKey(item.question_text)));
+      const uniqueFresh = candidates
+        .filter((c) => !existingKeys.has(makeQNormKey(c.question_text)))
+        .slice(0, countToAdd)
+        .map((c, idx) => ({ ...c, id: `q_add_${Date.now()}_${idx + 1}` }));
+      if (uniqueFresh.length === 0) {
+        toast.error("No new unique question found. Try 'Add from Bank'.");
+        return;
+      }
+      setQuestionsList((prev) => [...prev, ...uniqueFresh]);
+      toast.success(`Added ${uniqueFresh.length} fresh question(s) to the quiz!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to generate question");
+    } finally {
+      setAppendingQuick(false);
+    }
+  };
+
+  const runPickerFetch = async (opts: { subject: string; topicId: string; query: string }) => {
+    setPickerLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (opts.query.trim().length >= 2) {
+        params.set("search", opts.query.trim());
+        params.set("limit", "15");
+      } else {
+        params.set("count", "8");
+        params.set("source", "both");
+      }
+      if (opts.subject && opts.subject !== "all") params.set("subject", opts.subject);
+      if (opts.topicId) params.set("topicId", opts.topicId);
+      const res = await fetch(`/api/admin/daily-quiz/generate-100?${params.toString()}`);
+      const data = await res.json();
+      setPickerResults(Array.isArray(data?.questions) ? data.questions : []);
+    } catch {
+      toast.error("Could not load questions from bank");
+      setPickerResults([]);
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  const openQuestionPicker = (targetIdx: number | null) => {
+    setPickerTargetIndex(targetIdx);
+    const initSub =
+      targetIdx !== null
+        ? inferQuestionSubjectKey(questionsList[targetIdx])
+        : formSubjectKey !== "mixed"
+        ? formSubjectKey
+        : "all";
+    const normSub = ["quant", "reasoning", "english", "ga"].includes(initSub) ? initSub : "all";
+    setPickerSubject(normSub);
+    setPickerTopicId("");
+    setPickerQuery("");
+    setPickerOpen(true);
+    void runPickerFetch({ subject: normSub, topicId: "", query: "" });
+  };
+
+  const applyPickedQuestion = (picked: DailyQuizQuestion) => {
+    const cleanCopy: DailyQuizQuestion = {
+      ...picked,
+      id: `q_pick_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    };
+    if (pickerTargetIndex !== null) {
+      setQuestionsList((prev) => {
+        const next = [...prev];
+        next[pickerTargetIndex] = cleanCopy;
+        return next;
+      });
+      toast.success(`Q.${pickerTargetIndex + 1} updated!`);
+    } else {
+      setQuestionsList((prev) => [...prev, cleanCopy]);
+      toast.success("Question added to quiz!");
+    }
+    setPickerOpen(false);
+  };
+
   // Analytical Metrics for the current question set
   const analysisData = useMemo(() => {
     const total = questionsList.length;
@@ -694,7 +860,7 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
             Admin Content & Full Mock Manager
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Daily Free Quiz & 100 Qs <span className="text-blue-600">Engine</span>
+            Daily Quiz & 100 Qs <span className="text-blue-600">Engine</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
             Generate 100-question random mega tests from PYQs, add custom questions, analyze balance, and approve before publishing live to website.
@@ -954,7 +1120,7 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg sm:text-xl font-black text-slate-900">
-                    {editingQuizId ? "Edit Daily Free Quiz" : "Create & Approve Daily Free Quiz"}
+                    {editingQuizId ? "Edit Daily Quiz" : "Create & Approve Daily Quiz"}
                   </h2>
                   <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
                     formStatus === "approved" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
@@ -985,7 +1151,7 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                     required
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
-                    placeholder="e.g. Daily Free Quiz: Quantitative Aptitude Practice Test"
+                    placeholder="e.g. Daily Quiz: Quantitative Aptitude Practice Test"
                     className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-600 font-medium"
                   />
                 </div>
@@ -1485,16 +1651,35 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                       )}
                     </div>
 
-                    {/* Actions Row: Add Custom Question, Search, Student Preview Toggle */}
+                    {/* Actions Row: Add Custom Question, Add from Bank, Quick Add 1, Preview, Search */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleAddEmptyQuestion("end")}
-                          className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>+ Add Custom Question</span>
+                          <span>Add Custom</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => openQuestionPicker(null)}
+                          className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                          <span>Add from Bank</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleQuickAppendGenerated(1)}
+                          disabled={appendingQuick}
+                          className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer disabled:opacity-60"
+                        >
+                          <RotateCcw className={`w-3.5 h-3.5 ${appendingQuick ? "animate-spin" : ""}`} />
+                          <span>{appendingQuick ? "Adding..." : "+1 Random"}</span>
                         </button>
 
                         <button
@@ -1507,7 +1692,7 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                           }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>{previewMode ? "Exit Student Preview" : "Student Preview Mode"}</span>
+                          <span>{previewMode ? "Exit Preview" : "Preview"}</span>
                         </button>
                       </div>
 
@@ -1556,7 +1741,28 @@ Exp: Mekong originates in Tibet. Amazon originates in Peru.`;
                                 </span>
                               </div>
 
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSwapQuestion(originalIndex)}
+                                  disabled={swappingIndex === originalIndex}
+                                  className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                                  title="1-click replace with a fresh random question"
+                                >
+                                  <RotateCcw
+                                    className={`w-3 h-3 ${swappingIndex === originalIndex ? "animate-spin" : ""}`}
+                                  />
+                                  <span>{swappingIndex === originalIndex ? "Swapping..." : "Swap"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openQuestionPicker(originalIndex)}
+                                  className="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                  title="Search Question Bank and pick a replacement"
+                                >
+                                  <Search className="w-3 h-3" />
+                                  <span>Replace</span>
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDuplicateQuestion(originalIndex)}
@@ -1852,6 +2058,228 @@ Exp: New Delhi has been the capital since 1911.`}
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REPLACE / ADD QUESTION FROM BANK MODAL */}
+      {pickerOpen && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  {pickerTargetIndex !== null
+                    ? `Replace Q.${pickerTargetIndex + 1} from Bank`
+                    : "Add Question from Bank"}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Search any topic or keyword, OR generate fresh random options and click &quot;Use Question&quot;.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 border-b border-slate-200 space-y-3 bg-white">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: "all", label: "All Subjects" },
+                  { id: "quant", label: "Quant" },
+                  { id: "reasoning", label: "Reasoning" },
+                  { id: "english", label: "English" },
+                  { id: "ga", label: "GA / GK" },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setPickerSubject(s.id);
+                      setPickerTopicId("");
+                      void runPickerFetch({ subject: s.id, topicId: "", query: pickerQuery });
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition ${
+                      pickerSubject === s.id
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <select
+                  value={pickerTopicId}
+                  onChange={(e) => {
+                    const tid = e.target.value;
+                    setPickerTopicId(tid);
+                    void runPickerFetch({ subject: pickerSubject, topicId: tid, query: pickerQuery });
+                  }}
+                  className="sm:col-span-4 px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 text-slate-800"
+                >
+                  <option value="">All Topics</option>
+                  {availableTopics
+                    .filter((t) => pickerSubject === "all" || t.subject_key === pickerSubject)
+                    .map((t) => (
+                      <option key={t.id} value={String(t.id)}>
+                        {t.title}
+                      </option>
+                    ))}
+                </select>
+
+                <input
+                  type="text"
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void runPickerFetch({
+                        subject: pickerSubject,
+                        topicId: pickerTopicId,
+                        query: pickerQuery,
+                      });
+                    }
+                  }}
+                  placeholder="Keyword search (e.g. synonym, ratio, Article)..."
+                  className="sm:col-span-5 px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                />
+
+                <div className="sm:col-span-3 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void runPickerFetch({
+                        subject: pickerSubject,
+                        topicId: pickerTopicId,
+                        query: pickerQuery,
+                      })
+                    }
+                    className="flex-1 px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Search
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickerQuery("");
+                      void runPickerFetch({
+                        subject: pickerSubject,
+                        topicId: pickerTopicId,
+                        query: "",
+                      });
+                    }}
+                    className="px-2.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                    title="Generate random candidates"
+                  >
+                    🎲
+                  </button>
+                </div>
+              </div>
+
+              {pickerTargetIndex !== null && (
+                <div className="flex items-center justify-between pt-0.5">
+                  <span className="text-[11px] text-slate-500">
+                    Want to write your own question instead?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuestionsList((prev) => {
+                        const next = [...prev];
+                        next[pickerTargetIndex] = {
+                          id: `q_custom_${Date.now()}_${pickerTargetIndex + 1}`,
+                          section_key: prev[pickerTargetIndex]?.section_key,
+                          section_name: prev[pickerTargetIndex]?.section_name,
+                          question_text: "",
+                          option_a: "",
+                          option_b: "",
+                          option_c: "",
+                          option_d: "",
+                          correct_answer: "A",
+                          explanation: "",
+                        };
+                        return next;
+                      });
+                      setPickerOpen(false);
+                      toast.success(`Q.${pickerTargetIndex + 1} cleared — type your custom question!`);
+                    }}
+                    className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                  >
+                    Clear Q.{pickerTargetIndex + 1} &amp; Type Manually
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-slate-50">
+              {pickerLoading ? (
+                <div className="py-12 text-center text-xs text-slate-500 font-semibold">
+                  Loading questions from database...
+                </div>
+              ) : pickerResults.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  No matching questions found. Try a different keyword, topic, or click 🎲 Random.
+                </div>
+              ) : (
+                pickerResults.map((cand, ci) => {
+                  const isDup = questionsList.some(
+                    (existing) =>
+                      makeQNormKey(existing.question_text) === makeQNormKey(cand.question_text)
+                  );
+                  return (
+                    <div
+                      key={cand.id || ci}
+                      className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 shadow-2xs"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-black uppercase">
+                            {(cand as any).source_type || "bank"}
+                          </span>
+                          {cand.section_name && (
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">
+                              {cand.section_name}
+                            </span>
+                          )}
+                          <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-black">
+                            Ans: {cand.correct_answer}
+                          </span>
+                          {isDup && (
+                            <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-bold">
+                              Already in quiz
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => applyPickedQuestion(cand)}
+                          className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+                        >
+                          {pickerTargetIndex !== null ? `Use in Q.${pickerTargetIndex + 1}` : "Add"}
+                        </button>
+                      </div>
+                      <div className="text-xs font-semibold text-slate-900 leading-relaxed">
+                        <MathText text={cand.question_text} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600">
+                        <div><strong>A)</strong> {cand.option_a}</div>
+                        <div><strong>B)</strong> {cand.option_b}</div>
+                        <div><strong>C)</strong> {cand.option_c}</div>
+                        <div><strong>D)</strong> {cand.option_d}</div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

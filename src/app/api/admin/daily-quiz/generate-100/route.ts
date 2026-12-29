@@ -31,6 +31,18 @@ const SECTION_CONFIG = [
   { key: "english", name: "English Comprehension", min: 76, max: 100, qbSubjectIds: [2, 7, 11] },
 ];
 
+function normalizeClozeForAllClients(raw: string): string {
+  const txt = (raw || "").trim();
+  const m = txt.match(
+    /^Read the following passage and (?:select|choose) the most appropriate option to fill in blank No\.?\s*\(?(\d+)\)?\s*[:.]?\s*(?:Passage\s*:\s*)?([\s\S]+)$/i
+  );
+  if (!m) return txt;
+  const blankNo = m[1];
+  const passage = m[2].trim();
+  if (!passage) return txt;
+  return `Comprehension (Cloze Test — Blank ${blankNo}):\n${passage}\n---\nSelect the most appropriate option to fill in blank No. (${blankNo}).`;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -53,6 +65,122 @@ export async function GET(req: NextRequest) {
       });
 
       return NextResponse.json({ success: true, topics });
+    }
+
+    // Targeted search endpoint for Admin Panel "Replace / Add Question from Bank" modal
+    const searchKeyword = (searchParams.get("search") || "").trim();
+    if (searchKeyword.length >= 2) {
+      const subjectFilter = (searchParams.get("subject") || "all").toLowerCase();
+      const topicIdStr = searchParams.get("topicId") || "";
+      const filterTopicId = /^\d+$/.test(topicIdStr) ? Number(topicIdStr) : null;
+      const limitNum = Math.min(25, Math.max(5, parseInt(searchParams.get("limit") || "15", 10) || 15));
+      const matchedSec = SECTION_CONFIG.find((s) => s.key === subjectFilter);
+
+      let bankQuery = supabaseAdmin
+        .from("questions")
+        .select(
+          "id, question_text, question_text_hi, image_url, option_a, option_b, option_c, option_d, option_a_image_url, option_b_image_url, option_c_image_url, option_d_image_url, correct_answer, explanation, topics!inner(id, title, subject_id)"
+        )
+        .eq("is_active", true)
+        .ilike("question_text", `%${searchKeyword}%`)
+        .limit(limitNum);
+
+      if (filterTopicId) {
+        bankQuery = bankQuery.eq("topic_id", filterTopicId);
+      } else if (matchedSec) {
+        bankQuery = bankQuery.in("topics.subject_id", matchedSec.qbSubjectIds);
+      }
+
+      const [bankRes, pyqRes] = await Promise.all([
+        bankQuery,
+        filterTopicId
+          ? Promise.resolve({ data: [] as any[] })
+          : (() => {
+              let pq = supabaseAdmin
+                .from("paper_questions")
+                .select(
+                  "id, paper_id, question_number, question_text, option_a, option_b, option_c, option_d, correct_answer, explanation"
+                )
+                .ilike("question_text", `%${searchKeyword}%`)
+                .limit(Math.ceil(limitNum / 2));
+              if (matchedSec) {
+                pq = pq.gte("question_number", matchedSec.min).lte("question_number", matchedSec.max);
+              }
+              return pq;
+            })(),
+      ]);
+
+      const results: any[] = [];
+      const seenFp = new Set<string>();
+
+      for (const q of bankRes.data || []) {
+        const topicObj: any = Array.isArray(q.topics) ? q.topics[0] : q.topics;
+        const sec = SECTION_CONFIG.find((s) => s.qbSubjectIds.includes(Number(topicObj?.subject_id)));
+        const item = {
+          id: `bank_${q.id}`,
+          original_id: q.id,
+          source_type: "bank",
+          section_key: sec?.key || "mixed",
+          section_name: sec?.name || topicObj?.title || "Question Bank",
+          topic: topicObj?.title || "",
+          question_text: normalizeClozeForAllClients(q.question_text || ""),
+          question_text_hi: q.question_text_hi || null,
+          image_url: q.image_url || null,
+          option_a: (q.option_a || "").trim(),
+          option_b: (q.option_b || "").trim(),
+          option_c: (q.option_c || "").trim(),
+          option_d: (q.option_d || "").trim(),
+          option_a_image_url: q.option_a_image_url || null,
+          option_b_image_url: q.option_b_image_url || null,
+          option_c_image_url: q.option_c_image_url || null,
+          option_d_image_url: q.option_d_image_url || null,
+          correct_answer: normalizeAnswer(q.correct_answer),
+          explanation: q.explanation || null,
+        };
+        if (
+          !item.question_text ||
+          !(item.option_a || item.option_a_image_url) ||
+          !(item.option_b || item.option_b_image_url) ||
+          !(item.option_c || item.option_c_image_url) ||
+          !(item.option_d || item.option_d_image_url)
+        ) {
+          continue;
+        }
+        const fp = getQuestionFingerprint(item);
+        if (seenFp.has(fp)) continue;
+        seenFp.add(fp);
+        results.push(item);
+      }
+
+      for (const q of pyqRes.data || []) {
+        const qNo = Number(q.question_number || 0);
+        const sec = SECTION_CONFIG.find((s) => qNo >= s.min && qNo <= s.max);
+        const item = {
+          id: `pyq_${q.id}`,
+          original_id: q.id,
+          source_type: "pyq",
+          section_key: sec?.key || "mixed",
+          section_name: sec?.name || "Shift Paper PYQ",
+          paper_id: q.paper_id,
+          question_number: q.question_number,
+          question_text: normalizeClozeForAllClients(q.question_text || ""),
+          option_a: (q.option_a || "").trim(),
+          option_b: (q.option_b || "").trim(),
+          option_c: (q.option_c || "").trim(),
+          option_d: (q.option_d || "").trim(),
+          correct_answer: normalizeAnswer(q.correct_answer),
+          explanation: q.explanation || null,
+        };
+        if (!item.question_text || !item.option_a || !item.option_b || !item.option_c || !item.option_d) {
+          continue;
+        }
+        const fp = getQuestionFingerprint(item);
+        if (seenFp.has(fp)) continue;
+        seenFp.add(fp);
+        results.push(item);
+      }
+
+      return NextResponse.json({ success: true, total_count: results.length, questions: results.slice(0, limitNum) });
     }
 
     const rawCount = parseInt(searchParams.get("count") || "100", 10);
@@ -151,15 +279,21 @@ export async function GET(req: NextRequest) {
 
           const shuffled = shuffle(pyqRows || []);
           for (const q of shuffled) {
-            if (q.question_text && q.option_a && q.option_b) {
+            if (
+              q.question_text &&
+              (q.option_a || "").trim() &&
+              (q.option_b || "").trim() &&
+              (q.option_c || "").trim() &&
+              (q.option_d || "").trim()
+            ) {
               const paperTitle = paperMap.get(q.paper_id) || `PYQ Shift #${q.paper_id}`;
               const item = {
                 id: `pyq_${q.id}`,
                 section_key: sec.key,
                 section_name: sec.name,
                 question_text: q.question_text.trim(),
-                option_a: q.option_a.trim(),
-                option_b: q.option_b.trim(),
+                option_a: (q.option_a || "").trim(),
+                option_b: (q.option_b || "").trim(),
                 option_c: (q.option_c || "").trim(),
                 option_d: (q.option_d || "").trim(),
                 correct_answer: normalizeAnswer(q.correct_answer),
@@ -238,7 +372,13 @@ export async function GET(req: NextRequest) {
 
           const shuffled = shuffle(rowsToUse);
           for (const q of shuffled) {
-            if (q.question_text && q.option_a && q.option_b) {
+            if (
+              q.question_text &&
+              ((q.option_a || "").trim() || q.option_a_image_url) &&
+              ((q.option_b || "").trim() || q.option_b_image_url) &&
+              ((q.option_c || "").trim() || q.option_c_image_url) &&
+              ((q.option_d || "").trim() || q.option_d_image_url)
+            ) {
               const topicObj: any = Array.isArray(q.topics) ? q.topics[0] : q.topics;
               const resolvedSec =
                 SECTION_CONFIG.find((s) => s.qbSubjectIds.includes(Number(topicObj?.subject_id))) || sec;
@@ -249,8 +389,8 @@ export async function GET(req: NextRequest) {
                 question_text: q.question_text.trim(),
                 question_text_hi: q.question_text_hi ? q.question_text_hi.trim() : undefined,
                 image_url: q.image_url || null,
-                option_a: q.option_a.trim(),
-                option_b: q.option_b.trim(),
+                option_a: (q.option_a || "").trim(),
+                option_b: (q.option_b || "").trim(),
                 option_c: (q.option_c || "").trim(),
                 option_d: (q.option_d || "").trim(),
                 option_a_image_url: q.option_a_image_url || null,
@@ -328,6 +468,7 @@ export async function GET(req: NextRequest) {
 
     const finalList = shuffledSet.map((q, idx) => ({
       ...q,
+      question_text: normalizeClozeForAllClients(q.question_text || ""),
       serial_number: idx + 1,
       id: `q_${Date.now()}_${idx + 1}`,
     }));

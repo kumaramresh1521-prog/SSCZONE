@@ -355,6 +355,11 @@ export type CustomStudyModuleActionType =
   | "url"
   | "external_url";
 
+export type CustomStudyModulePlacement =
+  | "before_built_in"
+  | "before_analytics"
+  | "after_built_in";
+
 export interface CustomStudyModuleItem {
   id: string;
   title: string;
@@ -365,7 +370,40 @@ export interface CustomStudyModuleItem {
   layout: "half" | "wide";
   actionType: CustomStudyModuleActionType;
   actionTarget?: string;
+  placement?: CustomStudyModulePlacement;
   visible: boolean;
+}
+
+export interface CommunityBannerConfig {
+  enabled: boolean;
+  badge?: string;
+  title: string;
+  subtitle: string;
+  buttonLabel: string;
+  url: string;
+  theme: "blue" | "emerald" | "rose" | "indigo";
+}
+
+export interface HomeHeaderControlConfig {
+  showTicker: boolean;
+  tickerActionType:
+    | "none"
+    | "papers"
+    | "vocab"
+    | "current_affairs"
+    | "daily_quiz"
+    | "url"
+    | "external_url";
+  tickerActionTarget?: string;
+  searchPlaceholderEn?: string;
+  searchPlaceholderHi?: string;
+}
+
+export interface AccountRowsControlConfig {
+  showRateUs: boolean;
+  showShareApp: boolean;
+  showSendSuggestion: boolean;
+  showOtherApps: boolean;
 }
 
 export interface CustomStudyModulesConfig {
@@ -450,6 +488,9 @@ export interface MobileAppConfig {
   ncertQuickGrid: QuickGridConfig;
   studyModulesControl: StudyModulesControlConfig;
   customStudyModules: CustomStudyModulesConfig;
+  communityBanner: CommunityBannerConfig;
+  homeHeaderControl: HomeHeaderControlConfig;
+  accountRowsControl: AccountRowsControlConfig;
   toolSwitches: ToolSwitchesConfig;
   syllabusSync: SyllabusSyncConfig;
   telemetry: TelemetryConfig;
@@ -641,6 +682,28 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
   customStudyModules: {
     enabled: false,
     items: [],
+  },
+  communityBanner: {
+    enabled: false,
+    badge: "COMMUNITY",
+    title: "Join SSCZone Telegram Channel",
+    subtitle: "Daily quizzes, notes PDFs & instant SSC exam alerts.",
+    buttonLabel: "Join Now",
+    url: "",
+    theme: "blue",
+  },
+  homeHeaderControl: {
+    showTicker: true,
+    tickerActionType: "none",
+    tickerActionTarget: "",
+    searchPlaceholderEn: "Search words, dictionary, papers, Qs, notes, CA…",
+    searchPlaceholderHi: "शब्द, पेपर, प्रश्न, नोट्स, करंट अफेयर्स खोजें…",
+  },
+  accountRowsControl: {
+    showRateUs: true,
+    showShareApp: true,
+    showSendSuggestion: true,
+    showOtherApps: true,
   },
   toolSwitches: {
     enabled: false,
@@ -1109,6 +1172,18 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
       items: Array.isArray(src.customStudyModules?.items)
         ? src.customStudyModules.items
         : DEFAULT_MOBILE_APP_CONFIG.customStudyModules.items,
+    },
+    communityBanner: {
+      ...DEFAULT_MOBILE_APP_CONFIG.communityBanner,
+      ...(src.communityBanner || {}),
+    },
+    homeHeaderControl: {
+      ...DEFAULT_MOBILE_APP_CONFIG.homeHeaderControl,
+      ...(src.homeHeaderControl || {}),
+    },
+    accountRowsControl: {
+      ...DEFAULT_MOBILE_APP_CONFIG.accountRowsControl,
+      ...(src.accountRowsControl || {}),
     },
     toolSwitches: {
       ...DEFAULT_MOBILE_APP_CONFIG.toolSwitches,

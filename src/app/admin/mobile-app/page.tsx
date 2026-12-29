@@ -34,6 +34,7 @@ import {
 import toast from "react-hot-toast";
 import QuickGridEditor from "@/components/QuickGridEditor";
 import StudyModulesEditor from "@/components/StudyModulesEditor";
+import AppExtraControlsEditor from "@/components/AppExtraControlsEditor";
 import {
   MobileAppConfig,
   DEFAULT_MOBILE_APP_CONFIG,
@@ -44,6 +45,7 @@ import {
   CustomStudyModuleColor,
   CustomStudyModuleIcon,
   CustomStudyModuleActionType,
+  CustomStudyModulePlacement,
   ExamTimerMode,
   ExamTimerRule,
   ExamMarkingRule,
@@ -1860,6 +1862,16 @@ export default function MobileAppAdminPage() {
                 onChange={(next) => setConfig({ ...config, studyModulesControl: next })}
               />
 
+              {/* Extra App Controls (Home Search/Ticker, Account Community Banner & Menu Rows) */}
+              <AppExtraControlsEditor
+                homeHeaderControl={config.homeHeaderControl}
+                communityBanner={config.communityBanner}
+                accountRowsControl={config.accountRowsControl}
+                onChangeHomeHeader={(next) => setConfig({ ...config, homeHeaderControl: next })}
+                onChangeCommunity={(next) => setConfig({ ...config, communityBanner: next })}
+                onChangeAccountRows={(next) => setConfig({ ...config, accountRowsControl: next })}
+              />
+
               {/* Custom Study Modules Builder (C) */}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2186,6 +2198,25 @@ export default function MobileAppAdminPage() {
                                 <option value="wide">Full Width Wide Card</option>
                               </select>
                             </div>
+
+                            <div>
+                              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                Placement (v1.2.34+)
+                              </label>
+                              <select
+                                value={mod.placement || "after_built_in"}
+                                onChange={(e) =>
+                                  updateMod({
+                                    placement: e.target.value as CustomStudyModulePlacement,
+                                  })
+                                }
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                              >
+                                <option value="after_built_in">After Built-in Cards</option>
+                                <option value="before_analytics">Above My Analytics</option>
+                                <option value="before_built_in">Top (Before Built-in)</option>
+                              </select>
+                            </div>
                           </div>
 
                           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -2264,7 +2295,9 @@ export default function MobileAppAdminPage() {
 
                             <div>
                               <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                                {mod.actionType === "note_web" || mod.actionType === "url"
+                                {mod.actionType === "note_web" ||
+                                mod.actionType === "url" ||
+                                mod.actionType === "external_url"
                                   ? "Target Page / PDF URL"
                                   : mod.actionType === "cbt_subject" ||
                                       mod.actionType === "question_bank"

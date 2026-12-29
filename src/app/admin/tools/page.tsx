@@ -5,7 +5,6 @@ import toast from "react-hot-toast";
 import Link from "next/link";
 import { 
   Wrench, 
-  Radio, 
   FileSpreadsheet, 
   Layers, 
   Plus, 
@@ -73,7 +72,7 @@ const BADGE_COLOR_PRESETS = [
 ];
 
 export default function AdminToolsPage() {
-  const [activeToolTab, setActiveToolTab] = useState<"candidate-tools" | "ticker" | "pdf" | "reindex">("candidate-tools");
+  const [activeToolTab, setActiveToolTab] = useState<"candidate-tools" | "pdf" | "reindex">("candidate-tools");
 
   // ==========================================
   // CANDIDATE TOOLS CMS STATE (SUPABASE)
@@ -318,90 +317,6 @@ export default function AdminToolsPage() {
   // Get current form icon component
   const FormIconComp = ICON_OPTIONS.find((o) => o.name === toolIconName)?.icon || Wrench;
 
-  // ==========================================
-  // LIVE NEWS TICKER STATE (LEGACY/STORAGE)
-  // ==========================================
-  const [tickers, setTickers] = useState<any[]>([
-    { id: 1, title: "SSC CGL Tier 2 Exam Date Announced: 28 Days Remaining!", badge: "⏳ COUNTDOWN", link: "/exams/ssc-cgl", is_active: true },
-    { id: 2, title: "SSC CHSL Tier 1 Answer Key & Response Sheet Updates", badge: "🔴 LIVE", link: "/papers", is_active: true },
-    { id: 3, title: "SSC CPO 2026 Notification Out — 4,000+ Vacancies Announced", badge: "🟢 NEW", link: "/exams/ssc-cpo", is_active: true },
-  ]);
-  const [editingTickerId, setEditingTickerId] = useState<number | null>(null);
-  const [tickerTitle, setTickerTitle] = useState("");
-  const [tickerBadge, setTickerBadge] = useState("🔴 LIVE");
-  const [tickerLink, setTickerLink] = useState("/exams/ssc-cgl");
-  const [tickerIsActive, setTickerIsActive] = useState(true);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("ssczone_live_tickers");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) setTickers(parsed);
-      } catch (e) {}
-    }
-  }, []);
-
-  function saveTickersToStorage(items: any[]) {
-    setTickers(items);
-    localStorage.setItem("ssczone_live_tickers", JSON.stringify(items));
-  }
-
-  function handleSaveTicker(e: React.FormEvent) {
-    e.preventDefault();
-    if (!tickerTitle.trim()) {
-      toast.error("Ticker title is required!");
-      return;
-    }
-
-    if (editingTickerId) {
-      const updated = tickers.map((t) =>
-        t.id === editingTickerId ? { ...t, title: tickerTitle, badge: tickerBadge, link: tickerLink, is_active: tickerIsActive } : t
-      );
-      saveTickersToStorage(updated);
-      toast.success("Live Ticker Updated!");
-      setEditingTickerId(null);
-    } else {
-      const newItem = { id: Date.now(), title: tickerTitle, badge: tickerBadge, link: tickerLink, is_active: tickerIsActive };
-      saveTickersToStorage([newItem, ...tickers]);
-      toast.success("New Live Ticker Alert Added!");
-    }
-    resetTickerForm();
-  }
-
-  function handleEditTicker(t: any) {
-    setEditingTickerId(t.id);
-    setTickerTitle(t.title);
-    setTickerBadge(t.badge);
-    setTickerLink(t.link);
-    setTickerIsActive(t.is_active);
-  }
-
-  function handleDeleteTicker(id: number) {
-    if (confirm("Delete this ticker alert?")) {
-      const updated = tickers.filter((t) => t.id !== id);
-      saveTickersToStorage(updated);
-      toast.success("Ticker Alert Deleted!");
-    }
-  }
-
-  function toggleTickerActive(id: number) {
-    const updated = tickers.map((t) =>
-      t.id === id ? { ...t, is_active: !t.is_active } : t
-    );
-    saveTickersToStorage(updated);
-    toast.success("Status Toggled!");
-  }
-
-  function resetTickerForm() {
-    setEditingTickerId(null);
-    setTickerTitle("");
-    setTickerBadge("🔴 LIVE");
-    setTickerLink("/exams/ssc-cgl");
-    setTickerIsActive(true);
-  }
-
-  const activeTickers = tickers.filter((t) => t.is_active);
   const activeCandidateTools = candidateTools.filter((t) => t.isActive !== false);
 
   return (
@@ -417,7 +332,7 @@ export default function AdminToolsPage() {
             </div>
             <h1 className="text-2xl font-black text-white tracking-tight md:text-3xl">Admin Utility Tools & Candidate Hub CMS</h1>
             <p className="mt-1 text-xs text-indigo-200/80 max-w-2xl">
-              Dynamically publish and manage candidate tools on <code className="bg-black/40 px-1 py-0.5 rounded text-amber-300">/toolkit</code> with Supabase synchronization, manage live news alerts, parse question PDFs, and configure SEO.
+              Dynamically publish and manage candidate tools on <code className="bg-black/40 px-1 py-0.5 rounded text-amber-300">/toolkit</code> with Supabase synchronization, parse question PDFs, and configure SEO.
             </p>
           </div>
 
@@ -457,18 +372,6 @@ export default function AdminToolsPage() {
             <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-black/40 font-bold text-amber-300">
               {activeCandidateTools.length}/{candidateTools.length}
             </span>
-          </button>
-
-          <button
-            onClick={() => setActiveToolTab("ticker")}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black transition-all ${
-              activeToolTab === "ticker"
-                ? "bg-red-600 text-white shadow-lg"
-                : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <Radio className="h-4 w-4 text-amber-300" />
-            <span>Live News Ticker ({tickers.length})</span>
           </button>
 
           <button
@@ -1039,158 +942,7 @@ export default function AdminToolsPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 2: LIVE NEWS TICKER & LINK CUSTOMIZER                                 */}
-      {/* ========================================================================= */}
-      {activeToolTab === "ticker" && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-blue-500/30 bg-slate-900 p-4 space-y-2">
-            <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-              <span className="text-xs font-black uppercase text-blue-400 flex items-center gap-1.5">
-                <Eye className="h-4 w-4" /> Live Homepage Ticker Bar Preview
-              </span>
-              <span className="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded-full font-bold">Auto Sync</span>
-            </div>
-
-            <div className="rounded-xl border border-gray-800 bg-slate-950 p-3 overflow-x-auto whitespace-nowrap custom-scrollbar">
-              <div className="inline-flex items-center gap-4">
-                {activeTickers.map((t) => (
-                  <div key={t.id} className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1 text-xs font-bold text-white shrink-0">
-                    <span className="rounded-md bg-red-600 px-1.5 py-0.5 text-[9px] font-black text-white">{t.badge}</span>
-                    <span>{t.title}</span>
-                    <span className="text-amber-400 font-mono text-[10px]">({t.link})</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-5">
-              <form onSubmit={handleSaveTicker} className="rounded-2xl border border-gray-800 bg-gray-900 p-5 space-y-4 shadow-xl">
-                <h3 className="text-sm font-bold text-amber-400 flex items-center gap-2 border-b border-gray-800 pb-3">
-                  <Zap className="h-4 w-4" />
-                  {editingTickerId ? "Edit Live Ticker Alert" : "➕ Add New Live Alert"}
-                </h3>
-
-                <div>
-                  <label className="text-xs font-semibold text-gray-300">Ticker Announcement Title</label>
-                  <textarea
-                    rows={3}
-                    placeholder="e.g. SSC CGL Tier 2 Exam Date Announced: 28 Days Remaining!"
-                    value={tickerTitle}
-                    onChange={(e) => setTickerTitle(e.target.value)}
-                    className="w-full rounded-xl border border-gray-700 bg-gray-800 p-3 text-xs font-semibold text-white focus:border-amber-400 focus:outline-hidden"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-gray-300">Badge Tag</label>
-                  <select
-                    value={tickerBadge}
-                    onChange={(e) => setTickerBadge(e.target.value)}
-                    className="w-full rounded-xl border border-gray-700 bg-gray-800 p-2.5 text-xs font-bold text-white focus:border-amber-400 focus:outline-hidden"
-                  >
-                    <option value="⏳ COUNTDOWN">⏳ COUNTDOWN</option>
-                    <option value="🔴 LIVE">🔴 LIVE</option>
-                    <option value="🟢 NEW">🟢 NEW</option>
-                    <option value="🔥 HOT">🔥 HOT</option>
-                    <option value="📋 ANSWER KEY">📋 ANSWER KEY</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-gray-300">Quick Select Target Page Link</label>
-                  <select
-                    onChange={(e) => { if (e.target.value) setTickerLink(e.target.value); }}
-                    className="w-full mb-2 rounded-xl border border-gray-700 bg-gray-800 p-2.5 text-xs font-bold text-amber-300 focus:border-amber-400 focus:outline-hidden"
-                  >
-                    <option value="">-- Choose Quick Target Page --</option>
-                    <option value="/exams/ssc-cgl">🎯 SSC CGL Exam Page (/exams/ssc-cgl)</option>
-                    <option value="/exams/ssc-chsl">🎯 SSC CHSL Exam Page (/exams/ssc-chsl)</option>
-                    <option value="/exams/ssc-cpo">🎯 SSC CPO Exam Page (/exams/ssc-cpo)</option>
-                    <option value="/exams/ssc-mts">🎯 SSC MTS Exam Page (/exams/ssc-mts)</option>
-                    <option value="/papers">📄 Previous Year Papers (/papers)</option>
-                    <option value="/toolkit">🛠️ Candidate Toolkit Hub (/toolkit)</option>
-                    <option value="/toolkit/photo-resizer">🖼️ Photo Resizer (/toolkit/photo-resizer)</option>
-                    <option value="/typing">⌨️ SSC Typing Test (/typing)</option>
-                  </select>
-
-                  <label className="text-xs font-semibold text-gray-300">Target Link URL (Custom)</label>
-                  <input
-                    type="text"
-                    value={tickerLink}
-                    onChange={(e) => setTickerLink(e.target.value)}
-                    className="w-full rounded-xl border border-gray-700 bg-gray-800 p-2.5 text-xs font-bold text-white focus:border-amber-400 focus:outline-hidden"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between border-t border-gray-800 pt-3">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-300">
-                    <input
-                      type="checkbox"
-                      checked={tickerIsActive}
-                      onChange={(e) => setTickerIsActive(e.target.checked)}
-                      className="h-4 w-4 rounded border-gray-700 bg-gray-800 text-amber-500"
-                    />
-                    Active on Homepage
-                  </label>
-
-                  <div className="flex gap-2">
-                    {editingTickerId && (
-                      <button type="button" onClick={resetTickerForm} className="rounded-xl border border-gray-700 bg-gray-800 px-3 py-2 text-xs font-bold text-gray-300">
-                        Cancel
-                      </button>
-                    )}
-                    <button type="submit" className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-gray-950 shadow-md hover:bg-amber-300">
-                      {editingTickerId ? "Update Ticker" : "Save Ticker"}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-
-            <div className="lg:col-span-7 space-y-3">
-              <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4">
-                <h4 className="text-xs font-black uppercase text-gray-400 tracking-wider">Manage All Tickers ({tickers.length})</h4>
-              </div>
-
-              <div className="space-y-3">
-                {tickers.map((t) => (
-                  <div key={t.id} className="rounded-2xl border border-gray-800 bg-gray-900 p-4 space-y-3 shadow-xs">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">{t.badge}</span>
-                        <span className="text-xs font-bold text-white">{t.title}</span>
-                      </div>
-                      <button
-                        onClick={() => toggleTickerActive(t.id)}
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-black border ${t.is_active ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : "bg-gray-800 text-gray-400 border-gray-700"}`}
-                      >
-                        {t.is_active ? "🟢 ON" : "⚪ OFF"}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs pt-2 border-t border-gray-800">
-                      <span className="font-mono text-[11px] text-amber-400 font-bold">Target Link: {t.link}</span>
-                      <div className="flex gap-2">
-                        <button onClick={() => handleEditTicker(t)} className="rounded-lg border border-gray-700 p-1.5 text-gray-300 hover:text-blue-400">
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => handleDeleteTicker(t.id)} className="rounded-lg border border-gray-700 p-1.5 text-gray-300 hover:text-red-400">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TAB 3: PDF QUESTION PARSER                                                */}
+      {/* TAB 2: PDF QUESTION PARSER                                                */}
       {/* ========================================================================= */}
       {activeToolTab === "pdf" && (
         <div className="rounded-2xl border border-gray-800 bg-gray-900 p-6 space-y-4">

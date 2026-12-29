@@ -4,6 +4,7 @@ import {
   getVocabConfigAsync,
   getVocabItemsAsync,
   getVocabDailyQuizAsync,
+  getVocabDailyQuizSetsAsync,
   selectDailyRotatedItems,
 } from "@/lib/vocab-store";
 import VocabClient from "./VocabClient";
@@ -28,13 +29,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function VocabPage() {
-  const [config, all, allQuiz] = await Promise.all([
+  const [config, all, allQuiz, allQuizSets] = await Promise.all([
     getVocabConfigAsync(),
     getVocabItemsAsync(),
     getVocabDailyQuizAsync(),
+    getVocabDailyQuizSetsAsync(),
   ]);
   const rotated = selectDailyRotatedItems(all, config, { mode: "auto" });
   const activeQuiz = allQuiz.filter((x) => x && x.active !== false);
+  const activeQuizSets = allQuizSets
+    .map((s) => ({ ...s, questions: s.questions.filter((x) => x && x.active !== false) }))
+    .filter((s) => s.questions.length > 0);
 
   const schema = {
     "@context": "https://schema.org",
@@ -96,6 +101,7 @@ export default async function VocabPage() {
         items={rotated.items}
         config={config}
         dailyQuizItems={activeQuiz}
+        dailyQuizSets={activeQuizSets}
         rotationMeta={{
           dateKey: rotated.dateKey,
           isRotated: rotated.isRotated,

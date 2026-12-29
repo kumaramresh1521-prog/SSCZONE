@@ -5,6 +5,7 @@ import {
   getVocabConfigAsync,
   getVocabItemsAsync,
   getVocabDailyQuizAsync,
+  getVocabDailyQuizSetsAsync,
   selectDailyRotatedItems,
 } from "@/lib/vocab-store";
 import { resolveVocabRoute, STATIC_VOCAB_ROUTES } from "@/lib/vocab-routes";
@@ -52,10 +53,11 @@ export default async function VocabChapterPage({
   params: Promise<{ tab: string }>;
 }) {
   const { tab } = await params;
-  const [config, all, allQuiz] = await Promise.all([
+  const [config, all, allQuiz, allQuizSets] = await Promise.all([
     getVocabConfigAsync(),
     getVocabItemsAsync(),
     getVocabDailyQuizAsync(),
+    getVocabDailyQuizSetsAsync(),
   ]);
 
   const route = resolveVocabRoute(tab, config);
@@ -67,6 +69,9 @@ export default async function VocabChapterPage({
     mode: route.loadFull ? "full" : "auto",
   });
   const activeQuiz = allQuiz.filter((x) => x && x.active !== false);
+  const activeQuizSets = allQuizSets
+    .map((s) => ({ ...s, questions: s.questions.filter((x) => x && x.active !== false) }))
+    .filter((s) => s.questions.length > 0);
 
   const schemaItems =
     route.view === "list" && route.listKind === "type"
@@ -129,6 +134,7 @@ export default async function VocabChapterPage({
         items={selected.items}
         config={config}
         dailyQuizItems={activeQuiz}
+        dailyQuizSets={activeQuizSets}
         rotationMeta={{
           dateKey: selected.dateKey,
           isRotated: selected.isRotated,

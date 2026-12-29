@@ -3,6 +3,7 @@ import {
   getVocabConfigAsync,
   getVocabItemsAsync,
   getVocabDailyQuizAsync,
+  getVocabDailyQuizSetsAsync,
   selectDailyRotatedItems,
 } from "@/lib/vocab-store";
 
@@ -17,10 +18,11 @@ export async function GET(req: NextRequest) {
     const offset = Math.max(0, Number(sp.get("offset") || 0) || 0);
     const limit = Math.max(0, Math.min(500, Number(sp.get("limit") || 0) || 0));
 
-    const [config, allItems, allQuiz] = await Promise.all([
+    const [config, allItems, allQuiz, allQuizSets] = await Promise.all([
       getVocabConfigAsync(),
       getVocabItemsAsync(),
       getVocabDailyQuizAsync(),
+      getVocabDailyQuizSetsAsync(),
     ]);
     const result = selectDailyRotatedItems(allItems, config, {
       typeFilter,
@@ -30,6 +32,10 @@ export async function GET(req: NextRequest) {
       limit,
     });
     const dailyQuizItems = allQuiz.filter((x) => x && x.active !== false);
+    const dailyQuizSets = allQuizSets.map((s) => ({
+      ...s,
+      questions: s.questions.filter((x) => x && x.active !== false),
+    })).filter((s) => s.questions.length > 0);
 
     return NextResponse.json(
       {
@@ -38,6 +44,7 @@ export async function GET(req: NextRequest) {
         total: result.items.length,
         items: result.items,
         dailyQuizItems,
+        dailyQuizSets,
         meta: {
           dateKey: result.dateKey,
           rotationMode: config.rotation?.mode || "daily_random",

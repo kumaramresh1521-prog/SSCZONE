@@ -34,6 +34,7 @@ import AdBanner from "@/components/AdBanner";
 import type {
   VocabConfig,
   VocabDailyQuizItem,
+  VocabDailyQuizSet,
   VocabExploreTab,
   VocabItem,
   VocabTabIcon,
@@ -163,6 +164,7 @@ export default function VocabClient({
   items: initialItems,
   config,
   dailyQuizItems = [],
+  dailyQuizSets = [],
   rotationMeta,
   initialView = "hub",
   initialListFilter,
@@ -172,6 +174,7 @@ export default function VocabClient({
   items: VocabItem[];
   config?: VocabConfig;
   dailyQuizItems?: VocabDailyQuizItem[];
+  dailyQuizSets?: VocabDailyQuizSet[];
   rotationMeta?: {
     dateKey: string;
     isRotated: boolean;
@@ -214,6 +217,29 @@ export default function VocabClient({
   const [deckOrder, setDeckOrder] = useState<string[]>([]);
 
   // Quiz state
+  const normalizedQuizSets = useMemo<VocabDailyQuizSet[]>(() => {
+    if (Array.isArray(dailyQuizSets) && dailyQuizSets.length > 0) {
+      return dailyQuizSets.filter((s) => s && Array.isArray(s.questions) && s.questions.length > 0);
+    }
+    if (Array.isArray(dailyQuizItems) && dailyQuizItems.length > 0) {
+      const firstRc = dailyQuizItems.find((x) => x.passage_title || x.passage);
+      return [
+        {
+          id: "latest",
+          title: `Quiz 1 · ${dailyQuizItems[0]?.date || "Latest"}`,
+          date: dailyQuizItems[0]?.date || "",
+          passage_title: firstRc?.passage_title || "",
+          passage_source: firstRc?.passage_source || "",
+          questionCount: dailyQuizItems.length,
+          rcCount: dailyQuizItems.filter((x) => x.topic === "Reading Comprehension" || Boolean(x.passage)).length,
+          questions: dailyQuizItems,
+        },
+      ];
+    }
+    return [];
+  }, [dailyQuizSets, dailyQuizItems]);
+
+  const [activeQuizSetId, setActiveQuizSetId] = useState<string>("");
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
 
@@ -234,6 +260,8 @@ export default function VocabClient({
       }
       const urlQ = sp.get("q");
       if (urlQ) setQuery(urlQ);
+      const urlSet = sp.get("set");
+      if (urlSet) setActiveQuizSetId(urlSet);
 
       // Legacy ?tab=... links forward cleanly to dedicated chapter URLs
       const legacyTab = sp.get("tab");
@@ -287,6 +315,7 @@ export default function VocabClient({
         setSavedCatFilter("all");
       }
       setQuery(getUrlSearchParam("q"));
+      setActiveQuizSetId(getUrlSearchParam("set"));
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -415,7 +444,19 @@ export default function VocabClient({
 
   const safeIdx = deckItems.length > 0 ? Math.min(deckIdx, deckItems.length - 1) : 0;
   const activeCard = deckItems[safeIdx] || null;
-  const quizQuestions = dailyQuizItems;
+  const activeQuizSet =
+    normalizedQuizSets.find((s) => s.id === activeQuizSetId) || normalizedQuizSets[0] || null;
+  const quizQuestions = activeQuizSet ? activeQuizSet.questions : dailyQuizItems;
+
+  const selectQuizSet = (setId: string) => {
+    setActiveQuizSetId(setId);
+    setQuizAnswers({});
+    setQuizSubmitted(false);
+    updateUrlSearchParams({ set: setId || null });
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
   const quizStats = useMemo(() => {
     let correct = 0;
     let wrong = 0;
@@ -454,7 +495,7 @@ export default function VocabClient({
     if (tab.action === "ows") return `${master ? master.ows : counts.ows}`;
     if (tab.action === "syn_ant") return `${master ? master.syn_ant : counts.syn_ant}`;
     if (tab.action === "flashcards") return `${rotationMeta?.totalMaster ?? items.length}`;
-    if (tab.action === "quiz") return `${dailyQuizItems.length}`;
+    if (tab.action === "quiz") return `${normalizedQuizSets.length || (dailyQuizItems.length > 0 ? 1 : 0)}`;
     return `${items.filter((x) => (x.category || "").toLowerCase() === (tab.categoryKey || "").toLowerCase()).length}`;
   };
 
@@ -844,13 +885,13 @@ export default function VocabClient({
                           <p className="text-xs text-slate-500">{config.dailyQuizSection.subtitle}</p>
                         )}
                       </div>
-                      {dailyQuizItems.length > 0 && (
+                      {normalizedQuizSets.length > 0 && (
                         <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-700">
-                          {dailyQuizItems.length} Qs
+                          {normalizedQuizSets.length} {normalizedQuizSets.length === 1 ? "Quiz" : "Quizzes"}
                         </span>
                       )}
                     </div>
-                    {dailyQuizItems.length === 0 ? (
+                    {normalizedQuizSets.length === 0 ? (
                       <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
                         <p className="text-sm font-bold text-slate-700">No Daily Quiz published yet</p>
                         <p className="text-xs text-slate-500 mt-1">
@@ -859,26 +900,56 @@ export default function VocabClient({
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        {dailyQuizItems.map((q, qi) => (
-                          <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
-                            <div className="flex items-center gap-2 text-[11px] font-bold text-indigo-700">
-                              <span className="rounded-full bg-indigo-50 px-2 py-0.5">Q{qi + 1}</span>
-                              {q.date && <span className="text-slate-400">{q.date}</span>}
-                            </div>
-                            <p className="text-sm font-bold text-slate-900">{q.question}</p>
-                            <div className="grid grid-cols-1 gap-1.5 text-xs text-slate-700">
-                              {q.options.map((opt, oi) => (
-                                <div
-                                  key={oi}
-                                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium"
-                                >
-                                  <strong className="mr-1.5 text-slate-500">{String.fromCharCode(65 + oi)}.</strong>
-                                  {opt}
+                        {normalizedQuizSets.map((qSet, sIdx) => {
+                          const setHref = embed
+                            ? `/vocab/quiz?set=${encodeURIComponent(qSet.id)}&embed=app`
+                            : `/vocab/quiz?set=${encodeURIComponent(qSet.id)}`;
+                          const isLatest = sIdx === 0;
+                          return (
+                            <Link
+                              key={qSet.id}
+                              href={setHref}
+                              className="group rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-sm flex flex-col gap-3"
+                            >
+                              <div className="flex items-start gap-3">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                                  <HelpCircle className="h-5 w-5" />
                                 </div>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <h3 className="text-sm font-extrabold text-slate-900">
+                                      {qSet.title}
+                                    </h3>
+                                    {isLatest && (
+                                      <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[9.5px] font-black uppercase text-emerald-700">
+                                        Latest
+                                      </span>
+                                    )}
+                                  </div>
+                                  {qSet.passage_title && (
+                                    <p className="text-xs font-semibold text-slate-600 line-clamp-1">
+                                      RC: {qSet.passage_title}
+                                    </p>
+                                  )}
+                                  {qSet.passage_source && (
+                                    <p className="text-[11px] text-slate-400">
+                                      {qSet.passage_source}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
+                                <span className="font-bold text-slate-600">
+                                  {qSet.questionCount} Qs · +2 / −0.5{qSet.rcCount > 0 ? ` · ${qSet.rcCount} RC` : ""}
+                                </span>
+                                <span className="inline-flex items-center gap-1 font-extrabold text-indigo-600 group-hover:translate-x-0.5 transition">
+                                  {config?.dailyQuizSection?.ctaLabel || "Start Quiz"}
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </span>
+                              </div>
+                            </Link>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1239,6 +1310,27 @@ export default function VocabClient({
 
               return (
               <>
+                {normalizedQuizSets.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {normalizedQuizSets.map((qSet) => {
+                      const active = activeQuizSet?.id === qSet.id;
+                      return (
+                        <button
+                          key={qSet.id}
+                          type="button"
+                          onClick={() => selectQuizSet(qSet.id)}
+                          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                            active
+                              ? "border-indigo-600 bg-indigo-600 text-white shadow-xs"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300"
+                          }`}
+                        >
+                          {qSet.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className={`rounded-2xl border bg-white p-4 sm:p-5 shadow-xs space-y-3 ${quizSubmitted ? "border-indigo-200" : "border-slate-200"}`}>
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -1247,7 +1339,7 @@ export default function VocabClient({
                       </div>
                       <div>
                         <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
-                          {quizSubmitted ? "Quiz Result" : "Daily Vocab Quiz"}
+                          {quizSubmitted ? "Quiz Result" : activeQuizSet?.title || "Daily Vocab Quiz"}
                         </h2>
                         <p className="text-xs text-slate-500">
                           {quizSubmitted

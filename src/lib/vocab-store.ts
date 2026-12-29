@@ -3,6 +3,7 @@ import { getSiteSettingAsync, saveSiteSettingAsync } from "./site-settings";
 export const VOCAB_ITEMS_KEY = "vocab_capsules";
 export const VOCAB_CONFIG_KEY = "vocab_config";
 export const VOCAB_DAILY_QUIZ_KEY = "vocab_daily_quiz";
+export const VOCAB_DAILY_QUIZ_SETS_KEY = "vocab_daily_quiz_sets";
 
 export type VocabType = "word" | "idiom" | "ows" | "syn_ant";
 
@@ -81,6 +82,19 @@ export interface VocabDailyQuizItem {
   updated_at?: string;
 }
 
+export interface VocabDailyQuizSet {
+  id: string;
+  title: string;
+  date: string;
+  slot?: "morning" | "evening";
+  passage_title?: string;
+  passage_source?: string;
+  questionCount: number;
+  rcCount: number;
+  questions: VocabDailyQuizItem[];
+  created_at?: string;
+}
+
 export type VocabRotationMode = "daily_random" | "newest" | "full";
 
 export interface VocabRotationConfig {
@@ -115,6 +129,19 @@ export interface VocabItem {
   is_pinned?: boolean;
   active?: boolean;
   updated_at?: string;
+}
+
+export interface VocabDailyQuizSet {
+  id: string;
+  title: string;
+  date: string;
+  slot?: "morning" | "evening";
+  passage_title?: string;
+  passage_source?: string;
+  questionCount: number;
+  rcCount: number;
+  questions: VocabDailyQuizItem[];
+  created_at?: string;
 }
 
 export interface VocabConfig {
@@ -474,4 +501,17 @@ export async function getVocabDailyQuizAsync(): Promise<VocabDailyQuizItem[]> {
 
 export async function saveVocabDailyQuizAsync(items: VocabDailyQuizItem[]): Promise<boolean> {
   return saveSiteSettingAsync(VOCAB_DAILY_QUIZ_KEY, items);
+}
+
+export async function getVocabDailyQuizSetsAsync(): Promise<VocabDailyQuizSet[]> {
+  const saved = await getSiteSettingAsync<VocabDailyQuizSet[] | null>(
+    VOCAB_DAILY_QUIZ_SETS_KEY,
+    null
+  );
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((s) => s && Array.isArray(s.questions) && s.questions.length > 0);
+}
+
+export async function saveVocabDailyQuizSetsAsync(sets: VocabDailyQuizSet[]): Promise<boolean> {
+  return saveSiteSettingAsync(VOCAB_DAILY_QUIZ_SETS_KEY, sets);
 }

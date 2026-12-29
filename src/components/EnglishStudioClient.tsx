@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   XCircle,
   ArrowRight,
-  Clock,
   Play,
   Pause,
   RotateCcw,
@@ -20,14 +19,11 @@ import {
   X,
   RefreshCw,
   Award,
-  Layers,
   GraduationCap,
   HelpCircle,
-  FileText,
   Languages,
   Trash2,
   Check,
-  Zap,
 } from "lucide-react";
 import {
   IDIOMS_LIST,
@@ -52,13 +48,6 @@ import {
   HERO_THEME_CLASSES,
   type EnglishStudioUiConfig,
 } from "@/lib/english-studio-config";
-import {
-  EnglishBentoGrid,
-  ExamEnglishCards,
-  FreeWordListsGrid,
-  MostSearchedWordsSection,
-  DailyHabitTimeline,
-} from "@/components/EnglishShowcaseSections";
 import { getUrlSearchParam, updateUrlSearchParams } from "@/lib/url-sync";
 
 interface SavedEntry {
@@ -103,6 +92,17 @@ const IDIOM_CATS = ["All", "Colours", "Animals", "Body Parts", "Human Nature", "
 const OWS_CATS = ["All", "People", "Government (-cracy)", "Killings (-cide)", "Phobia & Mania", "Study (-logy)"] as const;
 const PHRASAL_ROOTS = ["All", "Give", "Put", "Call", "Look", "Break", "Take", "Bring", "Get"] as const;
 
+type StudioTab = "vocab" | "rc" | "practice" | "guides";
+const STUDIO_TAB_IDS: readonly StudioTab[] = ["vocab", "rc", "practice", "guides"];
+const SECTION_TO_TAB: Record<string, StudioTab> = {
+  "today-words": "vocab",
+  "reference-lists": "vocab",
+  "editorial-rc": "rc",
+  "live-quiz": "practice",
+  "exam-topics": "practice",
+  "grammar-guides": "guides",
+};
+
 export default function EnglishStudioClient({
   vocabWords,
   editorialPassages,
@@ -121,6 +121,7 @@ export default function EnglishStudioClient({
   const activeFaqs = uiConfig.faqs?.length ? uiConfig.faqs : DEFAULT_ENGLISH_UI_CONFIG.faqs;
   const heroGradient = HERO_THEME_CLASSES[uiConfig.hero.theme] || HERO_THEME_CLASSES["royal-indigo"];
   const trendingChips = uiConfig.hero.trendingChips?.length ? uiConfig.hero.trendingChips : DEFAULT_ENGLISH_UI_CONFIG.hero.trendingChips;
+  const [activeTab, setActiveTab] = useState<StudioTab>("vocab");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeDay, setActiveDay] = useState(0);
   const [activePassageIdx, setActivePassageIdx] = useState(0);
@@ -150,13 +151,21 @@ export default function EnglishStudioClient({
   const [savedOpen, setSavedOpen] = useState(false);
   const [audioMsg, setAudioMsg] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [goalWordsDone, setGoalWordsDone] = useState(false);
 
   const editorialRef = useRef<HTMLElement | null>(null);
 
-  // Load saved revision notebook + daily goal + URL tab state
+  // Load saved revision notebook + URL tab/filter state
   useEffect(() => {
     try {
+      const resolveTab = (): StudioTab => {
+        const sp = getUrlSearchParam("section");
+        if (STUDIO_TAB_IDS.includes(sp as StudioTab)) return sp as StudioTab;
+        const hash = window.location.hash.replace(/^#/, "");
+        if (hash && SECTION_TO_TAB[hash]) return SECTION_TO_TAB[hash];
+        return "vocab";
+      };
+      setActiveTab(resolveTab());
+
       const listParam = getUrlSearchParam("list");
       if (["idioms", "ows", "phrasal", "pairs", "rules"].includes(listParam)) {
         setActiveListTab(listParam as "idioms" | "ows" | "phrasal" | "pairs" | "rules");
@@ -166,6 +175,7 @@ export default function EnglishStudioClient({
         setActiveDay(dayParam);
       }
       const onPopState = () => {
+        setActiveTab(resolveTab());
         const lp = getUrlSearchParam("list");
         if (["idioms", "ows", "phrasal", "pairs", "rules"].includes(lp)) {
           setActiveListTab(lp as "idioms" | "ows" | "phrasal" | "pairs" | "rules");
@@ -181,18 +191,9 @@ export default function EnglishStudioClient({
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setSavedItems(parsed);
       }
-      const gKey = `ssczone_eng_goal_${new Date().toISOString().slice(0, 10)}`;
-      if (localStorage.getItem(gKey) === "1") setGoalWordsDone(true);
       return () => window.removeEventListener("popstate", onPopState);
     } catch {}
   }, []);
-
-  const markWordsDone = () => {
-    setGoalWordsDone(true);
-    try {
-      localStorage.setItem(`ssczone_eng_goal_${new Date().toISOString().slice(0, 10)}`, "1");
-    } catch {}
-  };
 
   // Persist saved items
   const persistSaved = (next: SavedEntry[]) => {
@@ -298,7 +299,7 @@ export default function EnglishStudioClient({
   const rcScore = useMemo(() => {
     let answered = 0;
     let correct = 0;
-    for (const q of activePassage.questions) {
+    for (const q of activePassage?.questions || []) {
       if (rcAnswers[q.id] !== undefined) {
         answered++;
         if (rcAnswers[q.id] === q.answer) correct++;
@@ -396,7 +397,7 @@ export default function EnglishStudioClient({
 
   // Render interactive paragraph with clickable highlighted vocabulary words
   const renderInteractiveParagraph = (text: string, pIdx: number) => {
-    const wordsMap = new Map((activePassage.vocabWords || []).map((w) => [w.word.toLowerCase(), w]));
+    const wordsMap = new Map((activePassage?.vocabWords || []).map((w) => [w.word.toLowerCase(), w]));
     const keys = [...wordsMap.keys()].sort((a, b) => b.length - a.length);
     if (!keys.length) return <p key={pIdx}>{text}</p>;
     const re = new RegExp(`\\b(${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
@@ -427,7 +428,41 @@ export default function EnglishStudioClient({
     );
   };
 
+  const visibleTabs = useMemo(() => {
+    const tabs: { id: StudioTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [];
+    if (uiConfig.sections.todayWords || uiConfig.sections.referenceLists) {
+      tabs.push({ id: "vocab", label: "Words & Lists", icon: BookOpen });
+    }
+    if (uiConfig.sections.editorialRc && activePassage) {
+      tabs.push({ id: "rc", label: "Editorial & RC", icon: Languages });
+    }
+    if (uiConfig.sections.liveQuiz || uiConfig.sections.topicBanks) {
+      tabs.push({ id: "practice", label: "Quiz & Topic Banks", icon: Award });
+    }
+    if ((uiConfig.sections.grammarGuides && englishBlogs.length > 0) || uiConfig.sections.faqs) {
+      tabs.push({ id: "guides", label: "Grammar Guides", icon: GraduationCap });
+    }
+    return tabs;
+  }, [uiConfig.sections, activePassage, englishBlogs.length]);
+
+  const effectiveTab: StudioTab = visibleTabs.some((t) => t.id === activeTab)
+    ? activeTab
+    : visibleTabs[0]?.id ?? "vocab";
+
+  const selectTab = (tab: StudioTab) => {
+    setActiveTab(tab);
+    updateUrlSearchParams({ section: tab === "vocab" ? null : tab });
+  };
+
   const scrollToSection = (id: string) => {
+    const targetTab = SECTION_TO_TAB[id];
+    if (targetTab && targetTab !== effectiveTab) {
+      selectTab(targetTab);
+      window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+      return;
+    }
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -455,7 +490,7 @@ export default function EnglishStudioClient({
           )}
         </div>
       )}
-      <section className={`relative overflow-hidden bg-gradient-to-br ${heroGradient} text-white pt-10 pb-16 sm:pt-12 sm:pb-20 px-4 sm:px-6`}>
+      <section className={`relative overflow-hidden bg-gradient-to-br ${heroGradient} text-white pt-8 pb-8 sm:pt-10 sm:pb-10 px-4 sm:px-6`}>
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.14]"
           style={{
@@ -465,28 +500,28 @@ export default function EnglishStudioClient({
         />
         <div className="relative max-w-6xl mx-auto">
           {/* Breadcrumb */}
-          <nav className="flex items-center gap-2 text-xs font-bold text-indigo-200 mb-5">
+          <nav className="flex items-center gap-2 text-xs font-bold text-indigo-200 mb-4">
             <Link href="/" className="hover:text-white transition-colors">Home</Link>
             <span>/</span>
             <span className="text-white">English</span>
           </nav>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             {/* Left Copy + Search */}
-            <div className="lg:col-span-7 space-y-5">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-[11px] font-black tracking-wide">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[11px] font-black tracking-wide">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>{uiConfig.hero.badge}</span>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.12]">
+              <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-[1.15]">
                 {uiConfig.hero.titlePrefix}{" "}
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-orange-300">
                   {uiConfig.hero.titleHighlight}
                 </span>
               </h1>
 
-              <p className="text-sm sm:text-base text-indigo-100 max-w-xl leading-relaxed font-medium">
+              <p className="text-xs sm:text-sm text-indigo-100 max-w-xl leading-relaxed font-medium">
                 {uiConfig.hero.subtitle}
               </p>
 
@@ -578,17 +613,29 @@ export default function EnglishStudioClient({
                     key={chip}
                     type="button"
                     onClick={() => setSearchQuery(chip)}
-                    className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 transition-colors cursor-pointer"
                   >
                     {chip}
                   </button>
                 ))}
               </div>
+
+              {/* Compact inline stats */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-indigo-100/90 pt-0.5">
+                <span>{totalQuestions.toLocaleString("en-IN")}+ Active PYQs</span>
+                <span className="opacity-40">·</span>
+                <span>{topics.length} Topic Banks</span>
+                <span className="opacity-40">·</span>
+                <span>{englishBlogs.length || 16} Guides</span>
+                <span className="opacity-40">·</span>
+                <span>Free · Hindi + English</span>
+              </div>
             </div>
 
-            {/* Right Floating Word of the Day Card */}
+            {/* Right Word of the Day Card */}
+            {wordOfDay && (
             <div className="lg:col-span-5">
-              <div className="bg-white text-slate-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-indigo-100 space-y-3.5">
+              <div className="bg-white text-slate-900 rounded-3xl p-4 sm:p-5 shadow-2xl border border-indigo-100 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
                     <Sparkles className="w-3 h-3 text-amber-500" /> Word of the Day
@@ -600,7 +647,7 @@ export default function EnglishStudioClient({
 
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                    <h2 className="text-2xl font-black text-slate-900 tracking-tight">
                       {wordOfDay.word}
                     </h2>
                     <div className="text-xs font-semibold text-slate-500 mt-0.5">
@@ -644,19 +691,19 @@ export default function EnglishStudioClient({
                   <p className="text-xs text-slate-700 font-medium">{wordOfDay.definition}</p>
                 </div>
 
-                <div className="rounded-2xl bg-amber-50 border border-amber-200/80 p-3 text-xs text-amber-950 font-semibold">
+                <div className="rounded-2xl bg-amber-50 border border-amber-200/80 px-3 py-2 text-xs text-amber-950 font-semibold">
                   <span className="font-black text-amber-800">Memory Trick:</span> {wordOfDay.hinglishTrick}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
                     {wordOfDay.synonyms.slice(0, 3).map((s) => (
-                      <span key={s} className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span key={s} className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                         ≈ {s}
                       </span>
                     ))}
                     {wordOfDay.antonyms.slice(0, 2).map((a) => (
-                      <span key={a} className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                      <span key={a} className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                         ≠ {a}
                       </span>
                     ))}
@@ -670,164 +717,80 @@ export default function EnglishStudioClient({
                 </div>
               </div>
             </div>
+            )}
           </div>
         </div>
       </section>
 
       {/* ══════════════════════════════════════════════════════════ */}
-      {/* 2. FLOATING 4-METRIC TRUST BAR (Real DB counts)            */}
+      {/* 2. STICKY 4-TAB WORKSPACE BAR                              */}
       {/* ══════════════════════════════════════════════════════════ */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-8 relative z-10">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white rounded-3xl p-4 sm:p-5 shadow-lg border border-slate-200">
-          {[
-            { num: `${totalQuestions.toLocaleString("en-IN")}+`, label: "Active English PYQs & MCQs", color: "text-indigo-700" },
-            { num: `${topics.length}`, label: "Topic-Wise Practice Banks", color: "text-emerald-700" },
-            { num: `${englishBlogs.length || 16}`, label: "Grammar & Vocab Master Guides", color: "text-amber-700" },
-            { num: "100% Free", label: "Zero Login · Hindi + English", color: "text-purple-700" },
-          ].map((m) => (
-            <div key={m.label} className="px-3 py-2 text-center border-r last:border-r-0 border-slate-100">
-              <div className={`text-xl sm:text-2xl font-black ${m.color}`}>{m.num}</div>
-              <div className="text-[11px] font-bold text-slate-500 mt-0.5">{m.label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════════════════════════ */}
-      {/* 3. STICKY QUICK-NAV BAR                                    */}
-      {/* ══════════════════════════════════════════════════════════ */}
-      <div className="sticky top-[64px] z-20 mt-6 bg-[#F6F7FB]/95 backdrop-blur border-y border-slate-200/80">
+      <div className="sticky top-[64px] z-20 bg-white/95 backdrop-blur border-b border-slate-200 shadow-2xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 overflow-x-auto custom-scrollbar">
+          <div className="flex items-center gap-1.5 shrink-0" role="tablist" aria-label="English Studio sections">
+            {visibleTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = effectiveTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => selectTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
+                    isActive
+                      ? "bg-[#120F2D] text-white shadow-xs"
+                      : "text-slate-700 bg-slate-50 border border-slate-200 hover:border-indigo-400 hover:text-indigo-700"
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 ${isActive ? "text-amber-300" : "text-indigo-600"}`} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <Link
+              href="/english/dictionary"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-black whitespace-nowrap bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-slate-800 hover:text-indigo-700 transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
+              <span>A–Z Dictionary</span>
+            </Link>
+            <Link
               href="/vocab"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-black whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
               <span>Daily Vocab Hub</span>
             </Link>
-            {[
-              { id: "today-words", label: "Today's Words" },
-              { id: "editorial-rc", label: "Editorial & RC" },
-              { id: "live-quiz", label: "5-Q Live Quiz" },
-              { id: "reference-lists", label: "Idioms · OWS · Rules" },
-              { id: "exam-topics", label: "Topic Banks" },
-              { id: "grammar-guides", label: "Grammar Guides" },
-            ].map((nav) => (
-              <button
-                key={nav.id}
-                type="button"
-                onClick={() => scrollToSection(nav.id)}
-                className="px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap text-slate-700 bg-white border border-slate-200 hover:border-indigo-400 hover:text-indigo-700 transition-colors cursor-pointer"
-              >
-                {nav.label}
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => setSavedOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-black whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BookmarkCheck className="w-3.5 h-3.5 text-amber-600" />
+              <span>Saved ({savedItems.length})</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setSavedOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#120F2D] hover:bg-indigo-950 text-amber-300 text-xs font-black whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <BookmarkCheck className="w-3.5 h-3.5" />
-            <span>Saved ({savedItems.length})</span>
-          </button>
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12 mt-8">
-        {/* Daily 15-Min Goal Progress Strip */}
-        {(() => {
-          const rcDone = rcScore.answered > 0;
-          const qzDone = quizScore.answered > 0;
-          const doneCount = (goalWordsDone ? 1 : 0) + (rcDone ? 1 : 0) + (qzDone ? 1 : 0);
-          return (
-            <div className="rounded-2xl bg-white border border-slate-200 px-4 sm:px-5 py-3.5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className={`w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${doneCount === 3 ? "bg-emerald-600 text-white" : "bg-indigo-50 text-indigo-700"}`}>
-                  {doneCount}/3
-                </div>
-                <div>
-                  <div className="text-xs font-black text-slate-900">
-                    {doneCount === 3 ? "Today's 15-Min English Goal Complete!" : "Today's 15-Min English Goal"}
-                  </div>
-                  <div className="text-[11px] text-slate-500 font-semibold">
-                    Complete all 3 quick steps daily to lock in vocab &amp; RC speed.
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-black">
-                <button
-                  type="button"
-                  onClick={() => {
-                    markWordsDone();
-                    scrollToSection("today-words");
-                  }}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border cursor-pointer ${goalWordsDone ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400"}`}
-                >
-                  {goalWordsDone && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                  1. Words
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection("editorial-rc")}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border cursor-pointer ${rcDone ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400"}`}
-                >
-                  {rcDone && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                  2. Editorial RC
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection("live-quiz")}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border cursor-pointer ${qzDone ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400"}`}
-                >
-                  {qzDone && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                  3. 5-Q Quiz
-                </button>
-              </div>
-            </div>
-          );
-        })()}
-
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8 mt-6">
         {/* ══════════════════════════════════════════════════════════ */}
-        {/* 4. TODAY ON SSCZONE ENGLISH (60/40 Split)                  */}
+        {/* TAB 1: WORDS & LISTS                                       */}
         {/* ══════════════════════════════════════════════════════════ */}
-        {uiConfig.sections.todayWords && <section id="today-words" className="scroll-mt-32 space-y-5">
-          <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div>
-                <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600">
-                  Fresh Daily Vocabulary
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-0.5">
-                  {uiConfig.headings.todayWordsTitle}
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-1">{uiConfig.headings.todayWordsSubtitle}</p>
-              </div>
-              <Link
-                href="/vocab"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm transition-colors shrink-0 self-start sm:self-auto"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>Open Daily Vocab Hub</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+        {effectiveTab === "vocab" && uiConfig.sections.todayWords && <section id="today-words" className="scroll-mt-32 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                {uiConfig.headings.todayWordsTitle}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">{uiConfig.headings.todayWordsSubtitle}</p>
             </div>
-            {/* Compact Vocab Hub Cross-Link Banner */}
-            <div className="rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-amber-50 border border-indigo-200/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-slate-700 font-semibold">
-                <strong className="text-indigo-900 font-black">Looking for the full Vocabulary Workspace?</strong> Explore Illustrated Words, Idioms, One-Word Substitution, Synonyms/Antonyms, 3D Flashcards, Quiz &amp; Saved Revision.
-              </div>
-              <Link
-                href="/vocab"
-                className="text-xs font-black text-indigo-700 hover:text-indigo-900 inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
-              >
-                <span>Go to /vocab</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-            {/* Day Strip (unclipped, wraps cleanly on narrow screens) */}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Day Strip */}
+            <div className="flex flex-wrap items-center gap-1.5">
               {DAY_LABELS.map((lbl, idx) => (
                 <button
                   key={lbl}
@@ -836,7 +799,7 @@ export default function EnglishStudioClient({
                     setActiveDay(idx);
                     updateUrlSearchParams({ day: idx === 0 ? null : String(idx) });
                   }}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
                     activeDay === idx
                       ? "bg-indigo-600 text-white shadow-sm"
                       : "bg-white text-slate-600 border border-slate-200 hover:border-indigo-300"
@@ -848,16 +811,20 @@ export default function EnglishStudioClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left 60%: Vocab Cards Grid */}
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {dayWords.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-bold text-slate-500">
+              No words available for {DAY_LABELS[activeDay]}. Switch to Today or visit{" "}
+              <Link href="/vocab" className="text-indigo-600 underline">Daily Vocab Hub</Link>.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {dayWords.map((w) => {
                 const isSaved = savedIdSet.has(w.id);
                 const wordSlug = w.slug || getWordSlug(w.word);
                 return (
                   <div
                     key={w.id}
-                    className="bg-white rounded-3xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                    className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
                   >
                     {/* Illustrated 16:9 Flashcard Top */}
                     {w.imageUrl ? (
@@ -874,17 +841,17 @@ export default function EnglishStudioClient({
                         className="aspect-[16/7] w-full bg-gradient-to-br from-indigo-50 via-purple-50 to-amber-50 px-4 flex flex-col items-center justify-center text-center border-b border-slate-100"
                       >
                         <span className="text-[9px] font-black uppercase tracking-widest text-indigo-500">
-                          Illustrated Card · {w.examTag}
+                          {w.examTag}
                         </span>
-                        <span className="text-xl font-black text-slate-900">{w.word}</span>
+                        <span className="text-lg font-black text-slate-900">{w.word}</span>
                       </Link>
                     )}
 
-                    <div className="p-5 flex-1 flex flex-col justify-between gap-3">
-                    <div className="space-y-2.5">
+                    <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
+                    <div className="space-y-2">
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <Link href={`/english/dictionary/${wordSlug}`} className="text-lg font-black text-slate-900 hover:text-indigo-700 leading-tight truncate">
+                          <Link href={`/english/dictionary/${wordSlug}`} className="text-base font-black text-slate-900 hover:text-indigo-700 leading-tight truncate">
                             {w.word}
                           </Link>
                           <div className="flex items-center gap-1 shrink-0">
@@ -906,16 +873,15 @@ export default function EnglishStudioClient({
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                markWordsDone();
+                              onClick={() =>
                                 toggleSave({
                                   id: w.id,
                                   label: w.word,
                                   hindi: w.hindiMeaning,
                                   kind: "Word",
                                   detail: w.definition,
-                                });
-                              }}
+                                })
+                              }
                               className={`p-1.5 rounded-lg border cursor-pointer ${
                                 isSaved
                                   ? "bg-amber-50 border-amber-300 text-amber-600"
@@ -936,13 +902,13 @@ export default function EnglishStudioClient({
                         </div>
                       </div>
 
-                      <div className="text-xs font-black text-indigo-800 bg-indigo-50/70 rounded-xl px-3 py-2 border border-indigo-100">
+                      <div className="text-xs font-black text-indigo-800 bg-indigo-50/70 rounded-xl px-3 py-1.5 border border-indigo-100">
                         {w.hindiMeaning}
                       </div>
 
                       <p className="text-xs text-slate-600 leading-relaxed">{w.definition}</p>
 
-                      <div className="text-[11px] text-amber-950 bg-amber-50/90 border border-amber-200/70 rounded-xl px-3 py-2 font-medium">
+                      <div className="text-[11px] text-amber-950 bg-amber-50/90 border border-amber-200/70 rounded-xl px-3 py-1.5 font-medium">
                         <strong className="text-amber-800">Trick:</strong> {w.hinglishTrick}
                       </div>
 
@@ -951,7 +917,7 @@ export default function EnglishStudioClient({
                       </p>
                     </div>
 
-                    <div className="pt-2.5 border-t border-slate-100 space-y-2">
+                    <div className="pt-2 border-t border-slate-100 space-y-1.5">
                       <div className="flex flex-wrap gap-1">
                         {w.synonyms.slice(0, 2).map((s) => (
                           <span key={s} className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
@@ -979,96 +945,13 @@ export default function EnglishStudioClient({
                 );
               })}
             </div>
-
-            {/* Right 40%: Dark Quiz Card + Today's Editorials List */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-3xl bg-gradient-to-br from-[#120F2D] via-[#1E194D] to-[#2E1A7A] text-white p-6 shadow-xl space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-black uppercase">
-                    <Zap className="w-3 h-3" /> Free Daily Quiz
-                  </span>
-                  <span className="text-[11px] font-bold text-indigo-200">Real SSC PYQs</span>
-                </div>
-                <div>
-                  <h3 className="text-xl font-black">Test Today&apos;s English Speed &amp; Accuracy</h3>
-                  <p className="text-xs text-indigo-200 mt-1.5 leading-relaxed">
-                    Try our instant 5-question inline quiz right below — or jump into the full timed daily quiz and topic-wise PYQ practice.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection("live-quiz")}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition-colors cursor-pointer"
-                  >
-                    <span>Try 5-Q Quick Quiz</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <Link
-                    href="/daily-quiz"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-black transition-colors"
-                  >
-                    <span>Full Daily Quiz</span>
-                  </Link>
-                </div>
-              </div>
-
-              {/* Today's Editorials Card */}
-              <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-indigo-600" />
-                    Today&apos;s Editorial &amp; RC Passages
-                  </h3>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                    {editorialPassages.length} Free
-                  </span>
-                </div>
-                <div className="divide-y divide-slate-100">
-                  {editorialPassages.map((p, idx) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => handleSelectPassage(idx, true)}
-                      className={`w-full text-left py-3 px-2 -mx-2 rounded-xl transition-colors flex items-start justify-between gap-3 cursor-pointer ${
-                        activePassageIdx === idx ? "bg-indigo-50" : "hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                          <span className="text-[10px] font-black text-indigo-600 uppercase">{p.category}</span>
-                          <span className="text-[10px] font-semibold text-slate-400">· {p.readTime}</span>
-                        </div>
-                        <div className="text-xs font-black text-slate-900">{p.title}</div>
-                        <div className="text-[10px] font-semibold text-slate-500 mt-0.5">{p.examFit}</div>
-                      </div>
-                      <span className="text-[10px] font-black px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 shrink-0">
-                        Read
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
         </section>}
 
-        {/* Vocab24-inspired Bento Grid + Exam Cards */}
-        {uiConfig.sections.bento && (
-          <EnglishBentoGrid
-            totalQuestions={totalQuestions}
-            topicCount={topics.length}
-            blogCount={englishBlogs.length}
-            onJump={scrollToSection}
-          />
-        )}
-
-        {uiConfig.sections.examCards && <ExamEnglishCards onJump={scrollToSection} />}
-
         {/* ══════════════════════════════════════════════════════════ */}
-        {/* 5. INTERACTIVE TAP-ANY-WORD EDITORIAL & RC STUDIO          */}
+        {/* TAB 2: EDITORIAL & RC STUDIO                               */}
         {/* ══════════════════════════════════════════════════════════ */}
-        {uiConfig.sections.editorialRc && activePassage && (
+        {effectiveTab === "rc" && uiConfig.sections.editorialRc && activePassage && (
         <section id="editorial-rc" ref={editorialRef} className="scroll-mt-32 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
@@ -1355,10 +1238,10 @@ export default function EnglishStudioClient({
         )}
 
         {/* ══════════════════════════════════════════════════════════ */}
-        {/* 6. INSTANT INLINE 5-QUESTION LIVE PYQ QUIZ                 */}
+        {/* TAB 3: LIVE 5-QUESTION QUIZ                                */}
         {/* ══════════════════════════════════════════════════════════ */}
-        {uiConfig.sections.liveQuiz && (
-        <section id="live-quiz" className="scroll-mt-32 rounded-3xl bg-gradient-to-br from-[#120F2D] via-[#1B1646] to-[#2B1A72] text-white p-6 sm:p-8 shadow-xl space-y-6">
+        {effectiveTab === "practice" && uiConfig.sections.liveQuiz && (
+        <section id="live-quiz" className="scroll-mt-32 rounded-3xl bg-gradient-to-br from-[#120F2D] via-[#1B1646] to-[#2B1A72] text-white p-5 sm:p-6 shadow-xl space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-300 text-[10px] font-black uppercase">
@@ -1459,9 +1342,9 @@ export default function EnglishStudioClient({
         )}
 
         {/* ══════════════════════════════════════════════════════════ */}
-        {/* 7. FREE EXAM REFERENCE LISTS EXPLORER                      */}
+        {/* REFERENCE LISTS EXPLORER (Inside Tab 1: Words & Lists)     */}
         {/* ══════════════════════════════════════════════════════════ */}
-        {uiConfig.sections.referenceLists && (
+        {effectiveTab === "vocab" && uiConfig.sections.referenceLists && (
         <section id="reference-lists" className="scroll-mt-32 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
@@ -1717,31 +1600,10 @@ export default function EnglishStudioClient({
         </section>
         )}
 
-        {uiConfig.sections.freeWordLists && (
-          <FreeWordListsGrid
-            vocabCount={vocabWords.length}
-            idiomCount={activeIdioms.length}
-            owsCount={activeOws.length}
-            phrasalCount={activePhrasals.length}
-            pairCount={activePairs.length}
-            ruleCount={activeRules.length}
-            onOpenList={(tab, sectionId) => {
-              setActiveListTab(tab);
-              setListFilter("");
-              updateUrlSearchParams({ list: tab === "idioms" ? null : tab });
-              scrollToSection(sectionId || "reference-lists");
-            }}
-          />
-        )}
-
-        {uiConfig.sections.mostSearched && <MostSearchedWordsSection words={vocabWords} />}
-
-        {uiConfig.sections.habitTimeline && <DailyHabitTimeline onJump={scrollToSection} />}
-
         {/* ══════════════════════════════════════════════════════════ */}
-        {/* 8. EXAM ENGLISH TOPIC BANKS (LIVE SUPABASE COUNTS!)        */}
+        {/* TOPIC BANKS (Inside Tab 3: Quiz & Topic Banks)             */}
         {/* ══════════════════════════════════════════════════════════ */}
-        {uiConfig.sections.topicBanks && (
+        {effectiveTab === "practice" && uiConfig.sections.topicBanks && (
         <section id="exam-topics" className="scroll-mt-32 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
@@ -1850,9 +1712,9 @@ export default function EnglishStudioClient({
         )}
 
         {/* ══════════════════════════════════════════════════════════ */}
-        {/* 9. ALL 16 PUBLISHED GRAMMAR & VOCAB MASTER GUIDES          */}
+        {/* TAB 4: GRAMMAR & VOCAB MASTER GUIDES                       */}
         {/* ══════════════════════════════════════════════════════════ */}
-        {uiConfig.sections.grammarGuides && englishBlogs.length > 0 && (
+        {effectiveTab === "guides" && uiConfig.sections.grammarGuides && englishBlogs.length > 0 && (
           <section id="grammar-guides" className="scroll-mt-32 space-y-5">
             <div className="flex items-end justify-between gap-3">
               <div>
@@ -1893,19 +1755,19 @@ export default function EnglishStudioClient({
         )}
 
         {/* ══════════════════════════════════════════════════════════ */}
-        {/* 10. FAQ ACCORDION                                          */}
+        {/* COMPACT FAQ (Inside Tab 4: Grammar Guides)                 */}
         {/* ══════════════════════════════════════════════════════════ */}
-        {uiConfig.sections.faqs && (
-        <section className="max-w-4xl mx-auto space-y-5">
+        {effectiveTab === "guides" && uiConfig.sections.faqs && (
+        <section className="max-w-4xl mx-auto space-y-4">
           <div className="text-center">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-black uppercase">
               <HelpCircle className="w-3.5 h-3.5" /> FAQ
             </span>
-            <h2 className="text-2xl font-black text-slate-900 mt-2">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">
               {uiConfig.headings.faqTitle}
             </h2>
           </div>
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {activeFaqs.map((f, i) => {
               const open = openFaq === i;
               return (
@@ -1913,13 +1775,13 @@ export default function EnglishStudioClient({
                   <button
                     type="button"
                     onClick={() => setOpenFaq(open ? null : i)}
-                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 text-xs sm:text-sm font-black text-slate-900 hover:text-indigo-700 cursor-pointer"
+                    className="w-full px-5 py-3.5 text-left flex items-center justify-between gap-4 text-xs sm:text-sm font-black text-slate-900 hover:text-indigo-700 cursor-pointer"
                   >
                     <span>{f.q}</span>
                     <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${open ? "rotate-180 text-indigo-600" : ""}`} />
                   </button>
                   {open && (
-                    <div className="px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
+                    <div className="px-5 pb-3.5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
                       {f.a}
                     </div>
                   )}
@@ -1930,30 +1792,29 @@ export default function EnglishStudioClient({
         </section>
         )}
 
-        {/* Bottom Ecosystem Strip */}
-        {uiConfig.sections.bottomCta && (
-        <section className="rounded-3xl bg-[#120F2D] text-white p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-          <div className="space-y-1.5">
-            <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-              Keep Practicing on SSCZone
-            </span>
-            <h3 className="text-xl sm:text-2xl font-black">
-              {uiConfig.bottomCta.title}
-            </h3>
-            <p className="text-xs text-indigo-200 max-w-xl">
-              {uiConfig.bottomCta.subtitle}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2.5 shrink-0">
-            <Link href={uiConfig.bottomCta.buttonHref || "/english/dictionary"} className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black">
-              {uiConfig.bottomCta.buttonLabel || "Open A–Z Dictionary"}
-            </Link>
-            <Link href="/papers" className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-black">
-              PYQ Papers
-            </Link>
+        {/* Compact Quick Links Row (Internal SEO & Cross-Navigation) */}
+        <section className="rounded-2xl bg-white border border-slate-200 px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+            Explore More
+          </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+            {[
+              { href: "/vocab", label: "Daily Vocab Hub" },
+              { href: "/vocab/quiz", label: "Daily Vocab Quiz" },
+              { href: "/english/dictionary", label: "A–Z Dictionary" },
+              { href: "/practice", label: "Practice Banks" },
+              { href: "/notes", label: "Study Notes" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="px-3 py-1.5 rounded-full bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 transition-colors"
+              >
+                {item.label} →
+              </Link>
+            ))}
           </div>
         </section>
-        )}
       </div>
 
       {/* ══════════════════════════════════════════════════════════ */}

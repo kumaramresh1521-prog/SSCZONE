@@ -96,6 +96,16 @@ export async function POST(request: Request) {
       revalidatePath("/notes");
       revalidatePath("/speed-test");
       revalidatePath("/daily-quiz");
+      revalidatePath("/vocab");
+      revalidatePath("/vocab/[tab]", "page");
+      revalidatePath("/current-affairs");
+      revalidatePath("/ncert");
+      revalidatePath("/english");
+      revalidatePath("/english/dictionary");
+      revalidatePath("/books");
+      revalidatePath("/mocks");
+      revalidatePath("/practice");
+      revalidatePath("/download-app");
       revalidatePath("/typing");
       revalidatePath("/about");
       revalidatePath("/blog");

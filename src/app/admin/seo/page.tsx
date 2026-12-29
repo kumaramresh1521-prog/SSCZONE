@@ -235,10 +235,115 @@ const PRESET_PAGES = [
   },
   {
     path: "/daily-quiz",
-    name: "Daily Free Quiz & Mock Test (/daily-quiz)",
-    defaultTitle: "Daily Free Quiz & Mock Test | SSC CGL, CHSL, MTS, CPO Practice | SSCZONE",
-    defaultDesc: "Practice daily free subject-wise mini quizzes for SSC CGL, CHSL, CPO, MTS and GD exams. High-yield questions with KaTeX formulas and instant scorecards.",
-    defaultKeywords: ["SSC Daily Free Quiz", "Daily 10 Questions SSC Quiz", "Free SSC Mini Mock Test", "SSC Daily GK Quiz"]
+    name: "Daily Quiz & Mock Test (/daily-quiz)",
+    defaultTitle: "Daily Quiz & Mock Test | SSC CGL, CHSL, MTS, CPO Practice | SSCZONE",
+    defaultDesc: "Practice daily subject-wise mini quizzes for SSC CGL, CHSL, CPO, MTS and GD exams. High-yield questions with KaTeX formulas and instant scorecards.",
+    defaultKeywords: ["SSC Daily Quiz", "Daily 10 Questions SSC Quiz", "SSC Mini Mock Test", "SSC Daily GK Quiz"]
+  },
+  {
+    path: "/vocab",
+    name: "Daily Vocabulary Hub (/vocab)",
+    defaultTitle: "Daily SSC Vocabulary — Words, Idioms, OWS, Flashcards & Quiz | SSCZone",
+    defaultDesc: "Master SSC CGL, CHSL, CPO, MTS & Steno vocabulary with Hindi meanings, memory tricks, One-Word Substitutions, idioms, flashcards, and +2/-0.5 daily quiz.",
+    defaultKeywords: ["Daily SSC Vocabulary", "SSC CGL Vocabulary Hindi", "One Word Substitution SSC", "SSC Idioms and Phrases"]
+  },
+  {
+    path: "/vocab/words",
+    name: "Vocab — Today's Words (/vocab/words)",
+    defaultTitle: "SSC Daily Vocabulary Words with Hindi Meaning & Tricks | SSCZone",
+    defaultDesc: "High-frequency SSC CGL, CHSL, CPO & MTS vocabulary words with Hindi meanings, pronunciation, synonyms, antonyms, examples, and memory tricks.",
+    defaultKeywords: ["SSC Daily Vocabulary Words", "SSC CGL Vocabulary with Hindi Meaning", "High Frequency SSC Words"]
+  },
+  {
+    path: "/vocab/idioms",
+    name: "Vocab — Idioms & Phrases (/vocab/idioms)",
+    defaultTitle: "SSC Idioms & Phrases List with Hindi Meaning & Examples | SSCZone",
+    defaultDesc: "Most repeated SSC CGL, CHSL, CPO & Steno idioms and phrases with clear Hindi meanings, usage examples, and exam memory tricks.",
+    defaultKeywords: ["SSC Idioms and Phrases", "SSC CGL Idioms with Hindi Meaning", "Most Repeated Idioms SSC"]
+  },
+  {
+    path: "/vocab/one-word-substitution",
+    name: "Vocab — One-Word Substitution (/vocab/one-word-substitution)",
+    defaultTitle: "SSC One-Word Substitution (OWS) Complete List with Hindi Meaning | SSCZone",
+    defaultDesc: "Complete exam-repeated One-Word Substitution (OWS) collection for SSC CGL, CHSL, CPO, MTS & Steno with Hindi meanings and memory tricks.",
+    defaultKeywords: ["SSC One Word Substitution", "OWS List for SSC CGL", "One Word Substitution Hindi"]
+  },
+  {
+    path: "/vocab/synonyms-antonyms",
+    name: "Vocab — Synonyms & Antonyms (/vocab/synonyms-antonyms)",
+    defaultTitle: "SSC Synonyms & Antonyms List with Hindi Meaning & Tricks | SSCZone",
+    defaultDesc: "High-yield SSC CGL, CHSL & CPO synonyms and antonyms pairs with Hindi meanings, exam usage, and quick revision tricks.",
+    defaultKeywords: ["SSC Synonyms and Antonyms", "SSC CGL Synonyms List Hindi", "Most Repeated Antonyms SSC"]
+  },
+  {
+    path: "/vocab/flashcards",
+    name: "Vocab — 3D Flashcards (/vocab/flashcards)",
+    defaultTitle: "SSC Vocabulary 3D Flashcards — Active Recall Deck | SSCZone",
+    defaultDesc: "Revise SSC vocabulary words, idioms, one-word substitutions, and synonyms/antonyms faster using flip flashcards.",
+    defaultKeywords: ["SSC Vocabulary Flashcards", "English Flashcards for SSC CGL", "Active Recall Vocab Deck"]
+  },
+  {
+    path: "/vocab/quiz",
+    name: "Vocab — Daily Quiz (/vocab/quiz)",
+    defaultTitle: "SSC Vocabulary Quiz (+2 / -0.5 Pattern) — Daily Practice | SSCZone",
+    defaultDesc: "Attempt SSC-pattern (+2 / -0.5) daily vocabulary MCQs covering synonyms, antonyms, idioms, and one-word substitutions.",
+    defaultKeywords: ["SSC Vocabulary Quiz", "Daily English Vocab Quiz SSC", "OWS Quiz"]
+  },
+  {
+    path: "/current-affairs",
+    name: "Daily Current Affairs & Quiz (/current-affairs)",
+    defaultTitle: "Daily Current Affairs & Quiz (EN/HI) — SSC CGL, CHSL & CPO | SSCZone",
+    defaultDesc: "Daily exam-focused current affairs in crisp bilingual bullets with Static GK, 1-tap MCQs, calendar archive, and SSC +2/-0.5 practice quiz.",
+    defaultKeywords: ["Daily Current Affairs SSC", "SSC CGL Current Affairs 2026", "Current Affairs Hindi English", "PIB RBI Current Affairs"]
+  },
+  {
+    path: "/ncert",
+    name: "NCERT Books & MCQs (/ncert)",
+    defaultTitle: "NCERT Books & MCQs for SSC — Class 6–12 Foundation Guides | SSCZone",
+    defaultDesc: "SSC Foundation NCERT Class 6–12 summary guides and chapter-wise practice MCQs for History, Polity, Geography & Science.",
+    defaultKeywords: ["NCERT Books for SSC", "NCERT MCQs for SSC CGL", "Class 6 to 12 NCERT Notes SSC"]
+  },
+  {
+    path: "/english",
+    name: "English Studio Hub (/english)",
+    defaultTitle: "SSCZone English — Daily Vocabulary, Editorial RC & Hindi Meaning",
+    defaultDesc: "Free daily English hub for SSC: vocabulary with Hindi meaning & tricks, interactive editorial RC passages, idioms, OWS, grammar & PYQs.",
+    defaultKeywords: ["SSC English Preparation", "Daily Reading Comprehension", "Editorial Vocabulary SSC"]
+  },
+  {
+    path: "/english/dictionary",
+    name: "English-Hindi Dictionary (/english/dictionary)",
+    defaultTitle: "English to Hindi Dictionary for SSC Exams | SSCZone",
+    defaultDesc: "Search SSC exam-focused English words with Hindi meanings, synonyms, antonyms, pronunciation, and real sentence usage.",
+    defaultKeywords: ["English to Hindi Dictionary SSC", "SSC Vocabulary Dictionary"]
+  },
+  {
+    path: "/mocks",
+    name: "Full Mock Tests Hub (/mocks)",
+    defaultTitle: "SSC Mock Tests Series 2026 — CGL, CHSL, CPO & MTS | SSCZone",
+    defaultDesc: "Attempt full-length bilingual SSC mock tests in real CBT exam interface with instant scorecard and solutions.",
+    defaultKeywords: ["SSC Mock Test Series 2026", "SSC CGL CBT Mock Test", "Bilingual SSC Mock"]
+  },
+  {
+    path: "/practice",
+    name: "Topic-Wise Practice Bank (/practice)",
+    defaultTitle: "SSC Chapter-Wise MCQ Question Bank — Maths, Reasoning, English & GK | SSCZone",
+    defaultDesc: "Practice topic-wise SSC PYQs and high-yield MCQs across Quant, Reasoning, English, and General Awareness with bilingual solutions.",
+    defaultKeywords: ["SSC Question Bank", "Chapter Wise SSC MCQs", "SSC Topic Wise Practice"]
+  },
+  {
+    path: "/books",
+    name: "Recommended Books (/books)",
+    defaultTitle: "Best Books for SSC CGL, CHSL, CPO & MTS Preparation | SSCZone",
+    defaultDesc: "Topper-recommended SSC books and chapter guides for Quantitative Aptitude, Reasoning, English & General Studies.",
+    defaultKeywords: ["Best Books for SSC CGL", "SSC Study Books", "SSC Booklist"]
+  },
+  {
+    path: "/download-app",
+    name: "Download Android App (/download-app)",
+    defaultTitle: "Download SSCZone Android App — PYQ Papers, Quizzes & Tracker",
+    defaultDesc: "Install the official SSCZone Android app from Google Play Store for SSC PYQ shift papers, daily quizzes, current affairs, and syllabus tracking.",
+    defaultKeywords: ["SSCZone Android App", "SSC CGL Prep App", "SSC PYQ App"]
   },
   {
     path: "/about",

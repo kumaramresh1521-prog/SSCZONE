@@ -49,6 +49,7 @@ import { translateSingleQuestion } from "@/lib/translator";
 import { promptGuestLoginGate } from "@/components/GuestSessionGateModal";
 import type { DailyQuiz, DailyQuizQuestion } from "@/lib/daily-quiz-store";
 import SscZoneLoader from "@/components/SscZoneLoader";
+import { getUrlSearchParam, updateUrlSearchParams } from "@/lib/url-sync";
 
 // Audio chime using Web Audio API (Zero external dependencies)
 function playChime(type: "tick" | "warning" | "finish" | "select") {
@@ -344,6 +345,7 @@ export default function DailyQuizClient() {
         setTranslations({});
         setReviewFilter("all");
         setQuizState("testing");
+        updateUrlSearchParams({ quiz: quizId });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         alert("This quiz doesn't have any questions yet. Please try another one!");
@@ -355,6 +357,23 @@ export default function DailyQuizClient() {
       setQuizState("browse");
     }
   }
+
+  // Sync URL ?subject= and ?quiz= with browser Back/Forward
+  useEffect(() => {
+    const initialSub = getUrlSearchParam("subject");
+    if (initialSub) setSelectedSubject(initialSub);
+    const onPopState = () => {
+      const qid = getUrlSearchParam("quiz");
+      const sub = getUrlSearchParam("subject") || "all";
+      setSelectedSubject(sub);
+      if (!qid) {
+        setQuizState("browse");
+        setActiveQuiz(null);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // ── Timer Effect ──
   useEffect(() => {
@@ -1099,7 +1118,11 @@ export default function DailyQuizClient() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setQuizState("browse")}
+                onClick={() => {
+                  setQuizState("browse");
+                  setActiveQuiz(null);
+                  updateUrlSearchParams({ quiz: null });
+                }}
                 className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
                 <Home className="w-3.5 h-3.5" />
@@ -1709,7 +1732,10 @@ export default function DailyQuizClient() {
                 <button
                   key={sub.key}
                   type="button"
-                  onClick={() => setSelectedSubject(sub.key)}
+                  onClick={() => {
+                    setSelectedSubject(sub.key);
+                    updateUrlSearchParams({ subject: sub.key === "all" ? null : sub.key });
+                  }}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                     isSelected
                       ? "bg-indigo-600 text-white shadow-2xs font-bold"
@@ -1753,6 +1779,7 @@ export default function DailyQuizClient() {
                 setSelectedSubject("all");
                 setDateFilter("all");
                 setSearchQuery("");
+                updateUrlSearchParams({ subject: null, quiz: null });
               }}
               className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
             >

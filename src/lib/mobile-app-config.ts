@@ -420,6 +420,10 @@ export interface MobileAppConfig {
   shareApp: ShareAppConfig;
   moreApps: MoreAppsConfig;
   pushNotifications: PushNotificationConfig;
+  badgesControl: {
+    showLatestPaperYearBadge: boolean;
+    latestPaperBadgeText: string;
+  };
   updatedAt?: string;
 }
 
@@ -774,6 +778,10 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     projectId: "ssczone-app-push",
     defaultChannelName: "SSCZone Alerts & Quizzes",
     askPermissionAfterOnboarding: true,
+  },
+  badgesControl: {
+    showLatestPaperYearBadge: false,
+    latestPaperBadgeText: "Latest {year}",
   },
 };
 
@@ -1139,6 +1147,17 @@ export function mergeMobileAppConfig(raw: any): MobileAppConfig {
         typeof src.pushNotifications?.enabled === "boolean"
           ? src.pushNotifications.enabled
           : DEFAULT_MOBILE_APP_CONFIG.pushNotifications.enabled,
+    },
+    badgesControl: {
+      showLatestPaperYearBadge:
+        typeof src.badgesControl?.showLatestPaperYearBadge === "boolean"
+          ? src.badgesControl.showLatestPaperYearBadge
+          : DEFAULT_MOBILE_APP_CONFIG.badgesControl.showLatestPaperYearBadge,
+      latestPaperBadgeText:
+        typeof src.badgesControl?.latestPaperBadgeText === "string" &&
+        src.badgesControl.latestPaperBadgeText.trim()
+          ? src.badgesControl.latestPaperBadgeText.trim().slice(0, 24)
+          : DEFAULT_MOBILE_APP_CONFIG.badgesControl.latestPaperBadgeText,
     },
   };
 }

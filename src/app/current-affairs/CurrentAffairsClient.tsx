@@ -24,6 +24,7 @@ import type {
   CurrentAffairsCard,
   CurrentAffairsConfig,
 } from "@/lib/current-affairs-store";
+import { getUrlSearchParam, updateUrlSearchParams } from "@/lib/url-sync";
 
 interface Props {
   initialConfig: CurrentAffairsConfig;
@@ -94,11 +95,51 @@ export default function CurrentAffairsClient({
       if (sp.get("embed") === "app") setEmbed(true);
       if (sp.get("theme") === "dark") setDark(true);
       const t = sp.get("tab");
-      if (t === "saved" || t === "quiz" || t === "feed") setTab(t);
+      if (t === "saved" || t === "quiz" || t === "feed" || t === "news") setTab(t);
+      const d = sp.get("date");
+      if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setSelectedDate(d);
+      const c = sp.get("cat");
+      if (c) setCatFilter(c);
+      const m = sp.get("mode");
+      if (m === "list" || m === "swipe") setReadMode(m);
       const raw = localStorage.getItem(SAVED_KEY);
       if (raw) setSavedIds(JSON.parse(raw));
     } catch {}
   }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const t = getUrlSearchParam("tab");
+      setTab(t === "saved" || t === "quiz" || t === "news" || t === "feed" ? t : initialTab);
+      const d = getUrlSearchParam("date");
+      setSelectedDate(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "");
+      setCatFilter(getUrlSearchParam("cat") || "all");
+      const m = getUrlSearchParam("mode");
+      setReadMode(m === "swipe" ? "swipe" : "list");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [initialTab]);
+
+  const navigateTab = (next: "feed" | "news" | "saved" | "quiz") => {
+    setTab(next);
+    updateUrlSearchParams({ tab: next === "feed" ? null : next });
+  };
+
+  const navigateDate = (next: string) => {
+    setSelectedDate(next);
+    updateUrlSearchParams({ date: next || null });
+  };
+
+  const navigateCat = (next: string) => {
+    setCatFilter(next);
+    updateUrlSearchParams({ cat: next === "all" ? null : next });
+  };
+
+  const navigateMode = (next: "list" | "swipe") => {
+    setReadMode(next);
+    updateUrlSearchParams({ mode: next === "list" ? null : next });
+  };
 
   const toggleSave = (id: string) => {
     setSavedIds((prev) => {
@@ -216,7 +257,7 @@ export default function CurrentAffairsClient({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setTab((cur) => (cur === "quiz" ? "feed" : "quiz"))}
+                    onClick={() => navigateTab(tab === "quiz" ? "feed" : "quiz")}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold border transition cursor-pointer ${
                       tab === "quiz"
                         ? "bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
@@ -291,7 +332,7 @@ export default function CurrentAffairsClient({
                 ].map((item) => (
                   <button
                     key={item.id}
-                    onClick={() => setTab(item.id)}
+                    onClick={() => navigateTab(item.id)}
                     className={`rounded-xl py-2 text-xs font-extrabold transition ${
                       tab === item.id
                         ? "bg-white text-blue-700 shadow-sm dark:bg-slate-950 dark:text-sky-300"
@@ -305,7 +346,7 @@ export default function CurrentAffairsClient({
               {tab !== "news" && (
                 <div className="flex items-center gap-1 rounded-2xl bg-slate-200/80 p-1 dark:bg-slate-800">
                   <button
-                    onClick={() => setReadMode("list")}
+                    onClick={() => navigateMode("list")}
                     aria-label="List mode"
                     className={`rounded-xl p-2 transition ${
                       readMode === "list"
@@ -316,7 +357,7 @@ export default function CurrentAffairsClient({
                     <ListIcon className="h-4 w-4" />
                   </button>
                   <button
-                    onClick={() => setReadMode("swipe")}
+                    onClick={() => navigateMode("swipe")}
                     aria-label="Scroll card mode"
                     className={`rounded-xl p-2 transition ${
                       readMode === "swipe"
@@ -337,7 +378,7 @@ export default function CurrentAffairsClient({
               <div className="flex items-center gap-2">
                 <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   <button
-                    onClick={() => setSelectedDate("")}
+                    onClick={() => navigateDate("")}
                     className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold border whitespace-nowrap cursor-pointer ${
                       selectedDate === ""
                         ? "border-blue-600 bg-blue-600 text-white"
@@ -353,7 +394,7 @@ export default function CurrentAffairsClient({
                     return (
                       <button
                         key={iso}
-                        onClick={() => setSelectedDate(active ? "" : iso)}
+                        onClick={() => navigateDate(active ? "" : iso)}
                         className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer ${
                           active
                             ? "border-blue-600 bg-blue-600 text-white"
@@ -422,7 +463,7 @@ export default function CurrentAffairsClient({
                         <button
                           key={cell.iso}
                           onClick={() => {
-                            setSelectedDate(cell.iso!);
+                            navigateDate(cell.iso!);
                             setShowMonth(false);
                           }}
                           className={`relative rounded-lg py-1.5 text-xs font-bold ${
@@ -452,7 +493,7 @@ export default function CurrentAffairsClient({
           {tab !== "quiz" && tab !== "news" && (
             <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
               <button
-                onClick={() => setCatFilter("all")}
+                onClick={() => navigateCat("all")}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold ${
                   catFilter === "all"
                     ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -466,7 +507,7 @@ export default function CurrentAffairsClient({
                 .map((cat) => (
                   <button
                     key={cat.id}
-                    onClick={() => setCatFilter(cat.id)}
+                    onClick={() => navigateCat(cat.id)}
                     className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${
                       catFilter === cat.id
                         ? "bg-blue-600 text-white"

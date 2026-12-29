@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { getUrlSearchParam, updateUrlSearchParams } from "@/lib/url-sync";
 import AdBannerSlot from "@/components/AdBannerSlot";
 import {
   BookOpen,
@@ -42,6 +43,29 @@ export default function NotesClient({
   const [selectedExam, setSelectedExam] = useState<string>("all");
   const [selectedSubject, setSelectedSubject] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+
+  useEffect(() => {
+    const e = getUrlSearchParam("exam");
+    const s = getUrlSearchParam("subject");
+    if (e) setSelectedExam(e);
+    if (s) setSelectedSubject(s);
+    const onPopState = () => {
+      setSelectedExam(getUrlSearchParam("exam") || "all");
+      setSelectedSubject(getUrlSearchParam("subject") || "all");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const navigateExam = (next: string) => {
+    setSelectedExam(next);
+    updateUrlSearchParams({ exam: next === "all" ? null : next });
+  };
+
+  const navigateSubject = (next: string) => {
+    setSelectedSubject(next);
+    updateUrlSearchParams({ subject: next === "all" ? null : next });
+  };
 
   const effectiveCategories = useMemo<ResolvedNoteCategory[]>(() => {
     const map = new Map<string, ResolvedNoteCategory>();
@@ -170,6 +194,7 @@ export default function NotesClient({
   const resetFilters = () => {
     setSelectedExam("all");
     setSelectedSubject("all");
+    updateUrlSearchParams({ exam: null, subject: null });
     setSearchQuery("");
   };
 
@@ -438,7 +463,7 @@ export default function NotesClient({
             <div>
               <select
                 value={selectedExam}
-                onChange={(e) => setSelectedExam(e.target.value)}
+                onChange={(e) => navigateExam(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-xs sm:text-sm text-slate-800 font-semibold focus:bg-white focus:border-blue-600 focus:outline-none transition-all cursor-pointer"
               >
                 {EXAMS_FILTER_OPTIONS.map((ex) => (
@@ -451,7 +476,7 @@ export default function NotesClient({
             <div>
               <select
                 value={selectedSubject}
-                onChange={(e) => setSelectedSubject(e.target.value)}
+                onChange={(e) => navigateSubject(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-xs sm:text-sm text-slate-800 font-semibold focus:bg-white focus:border-blue-600 focus:outline-none transition-all cursor-pointer"
               >
                 <option value="all">All Categories ({initialNotes.length})</option>
@@ -468,7 +493,7 @@ export default function NotesClient({
           {/* Dynamic Category Filter Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-xs">
             <button
-              onClick={() => setSelectedSubject("all")}
+              onClick={() => navigateSubject("all")}
               className={`rounded-xl px-3 py-1.5 font-bold whitespace-nowrap transition-all cursor-pointer ${
                 selectedSubject === "all"
                   ? "bg-slate-900 text-white shadow-xs"
@@ -480,7 +505,7 @@ export default function NotesClient({
             {effectiveCategories.map((sub) => (
               <button
                 key={sub.id}
-                onClick={() => setSelectedSubject(sub.id)}
+                onClick={() => navigateSubject(sub.id)}
                 className={`rounded-xl px-3 py-1.5 font-bold whitespace-nowrap transition-all cursor-pointer ${
                   selectedSubject === sub.id
                     ? "bg-slate-900 text-white shadow-xs"
@@ -559,7 +584,7 @@ export default function NotesClient({
                     </div>
                   </div>
                   <button
-                    onClick={() => setSelectedSubject(category.id)}
+                    onClick={() => navigateSubject(category.id)}
                     className="inline-flex items-center gap-1 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
                   >
                     <span>View Only ({catNotes.length})</span>

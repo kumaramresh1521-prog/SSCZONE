@@ -1794,6 +1794,63 @@ export default function MobileAppAdminPage() {
                 onChange={(next) => setConfig({ ...config, ncertQuickGrid: next })}
               />
 
+              {/* Paper Year Badge Control (Zero-APK toggle for Latest YYYY badge) */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                      PYQ Paper Year Badge Control
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Turn the &ldquo;Latest {'{year}'}&rdquo; pill ON/OFF anytime without rebuilding the app. When ON, it highlights only the highest available paper year automatically.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfig({
+                        ...config,
+                        badgesControl: {
+                          showLatestPaperYearBadge: !config.badgesControl?.showLatestPaperYearBadge,
+                          latestPaperBadgeText:
+                            config.badgesControl?.latestPaperBadgeText || "Latest {year}",
+                        },
+                      })
+                    }
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                      config.badgesControl?.showLatestPaperYearBadge
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                    }`}
+                  >
+                    {config.badgesControl?.showLatestPaperYearBadge ? "ON (LIVE)" : "OFF (HIDDEN)"}
+                  </button>
+                </div>
+                <div className="mt-4 max-w-sm">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Badge Label (use <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{'{year}'}</code> placeholder)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={config.badgesControl?.latestPaperBadgeText ?? "Latest {year}"}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        badgesControl: {
+                          showLatestPaperYearBadge: Boolean(
+                            config.badgesControl?.showLatestPaperYearBadge
+                          ),
+                          latestPaperBadgeText: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="Latest {year}"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                </div>
+              </div>
+
               {/* Custom Study Modules Builder (C) */}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-3">

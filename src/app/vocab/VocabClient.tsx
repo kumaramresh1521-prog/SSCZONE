@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -38,6 +39,8 @@ import type {
   VocabTabIcon,
   VocabType,
 } from "@/lib/vocab-store";
+import { getVocabTabHref, STATIC_VOCAB_ROUTES } from "@/lib/vocab-routes";
+import { getUrlSearchParam, updateUrlSearchParams } from "@/lib/url-sync";
 
 type ViewMode = "hub" | "list" | "flashcard" | "quiz";
 type RecallStatus = "again" | "hard" | "know";
@@ -109,6 +112,10 @@ export default function VocabClient({
   config,
   dailyQuizItems = [],
   rotationMeta,
+  initialView = "hub",
+  initialListFilter,
+  initialRouteSlug,
+  initialFullLoaded = false,
 }: {
   items: VocabItem[];
   config?: VocabConfig;
@@ -119,19 +126,26 @@ export default function VocabClient({
     totalMaster: number;
     countsByType: Record<VocabType, number>;
   };
+  initialView?: ViewMode;
+  initialListFilter?: { kind: "type" | "custom" | "saved" | "review"; value: string; title: string };
+  initialRouteSlug?: string;
+  initialFullLoaded?: boolean;
 }) {
+  const router = useRouter();
   const [items, setItems] = useState<VocabItem[]>(initialItems);
   const [fullLoaded, setFullLoaded] = useState(
-    !rotationMeta || initialItems.length >= rotationMeta.totalMaster
+    initialFullLoaded || !rotationMeta || initialItems.length >= rotationMeta.totalMaster
   );
   const [loadingFull, setLoadingFull] = useState(false);
   const [embed, setEmbed] = useState(false);
-  const [view, setView] = useState<ViewMode>("hub");
-  const [listFilter, setListFilter] = useState<{ kind: "type" | "custom" | "saved" | "review"; value: string; title: string }>({
-    kind: "type",
-    value: "word",
-    title: "Today's Words",
-  });
+  const [view, setView] = useState<ViewMode>(initialView);
+  const [listFilter, setListFilter] = useState<{ kind: "type" | "custom" | "saved" | "review"; value: string; title: string }>(
+    initialListFilter || {
+      kind: "type",
+      value: "word",
+      title: "Today's Words",
+    }
+  );
   const [savedCatFilter, setSavedCatFilter] = useState<"all" | VocabType>("all");
   const [query, setQuery] = useState("");
   const [saved, setSaved] = useState<string[]>([]);
@@ -155,6 +169,42 @@ export default function VocabClient({
     try {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get("embed") === "app") setEmbed(true);
+      const urlDeck = sp.get("deck") as DeckFilter | null;
+      if (
+        urlDeck &&
+        ["all", "word", "idiom", "ows", "syn_ant", "saved", "review"].includes(urlDeck)
+      ) {
+        setDeckFilter(urlDeck);
+      }
+      const urlCat = sp.get("cat") as ("all" | VocabType) | null;
+      if (urlCat && ["all", "word", "idiom", "ows", "syn_ant"].includes(urlCat)) {
+        setSavedCatFilter(urlCat);
+      }
+      const urlQ = sp.get("q");
+      if (urlQ) setQuery(urlQ);
+
+      // Legacy ?tab=... links forward cleanly to dedicated chapter URLs
+      const legacyTab = sp.get("tab");
+      if (!initialRouteSlug && legacyTab) {
+        const legacyMap: Record<string, string> = {
+          word: "words",
+          words: "words",
+          idiom: "idioms",
+          idioms: "idioms",
+          ows: "one-word-substitution",
+          syn_ant: "synonyms-antonyms",
+          flashcard: "flashcards",
+          flashcards: "flashcards",
+          quiz: "quiz",
+          saved: "saved",
+        };
+        const targetSlug = legacyMap[legacyTab.toLowerCase()];
+        if (targetSlug) {
+          const suffix = sp.get("embed") === "app" ? "?embed=app" : "";
+          router.replace(`/vocab/${targetSlug}${suffix}`);
+        }
+      }
+
       const rs = localStorage.getItem(SAVED_KEY);
       if (rs) {
         const p = JSON.parse(rs);
@@ -166,7 +216,29 @@ export default function VocabClient({
         if (p && typeof p === "object") setRecall(p);
       }
     } catch {}
-  }, []);
+  }, [initialRouteSlug, router]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const nextDeck = getUrlSearchParam("deck") as DeckFilter;
+      if (nextDeck && ["all", "word", "idiom", "ows", "syn_ant", "saved", "review"].includes(nextDeck)) {
+        setDeckFilter(nextDeck);
+        setDeckIdx(0);
+        setDeckFlipped(false);
+      } else if (initialView === "flashcard") {
+        setDeckFilter((config?.flashcards?.defaultDeck as DeckFilter) || "all");
+      }
+      const nextCat = getUrlSearchParam("cat") as "all" | VocabType;
+      if (nextCat && ["all", "word", "idiom", "ows", "syn_ant"].includes(nextCat)) {
+        setSavedCatFilter(nextCat);
+      } else if (initialListFilter?.kind === "saved") {
+        setSavedCatFilter("all");
+      }
+      setQuery(getUrlSearchParam("q"));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [initialView, initialListFilter?.kind, config?.flashcards?.defaultDeck]);
 
   const loadFullMasterList = async () => {
     if (fullLoaded || loadingFull) return;
@@ -319,28 +391,19 @@ export default function VocabClient({
     ctaLabel: "Open Topic Bank",
   };
 
-  const openTab = (tab: VocabExploreTab) => {
-    setQuery("");
-    if (tab.action === "flashcards") {
-      setDeckFilter((config?.flashcards?.defaultDeck as DeckFilter) || "all");
-      setDeckIdx(0);
-      setDeckFlipped(false);
-      setDeckOrder([]);
-      setView("flashcard");
-      return;
-    }
-    if (tab.action === "quiz") {
-      setQuizAnswers({});
-      setQuizSubmitted(false);
-      setView("quiz");
-      return;
-    }
-    if (tab.action === "custom" && tab.categoryKey) {
-      setListFilter({ kind: "custom", value: tab.categoryKey, title: tab.title });
-    } else {
-      setListFilter({ kind: "type", value: tab.action, title: tab.title });
-    }
-    setView("list");
+  const openTabHref = (tab: VocabExploreTab) => getVocabTabHref(tab, embed);
+  const hubHref = embed ? "/vocab?embed=app" : "/vocab";
+  const savedHref = embed ? "/vocab/saved?embed=app" : "/vocab/saved";
+
+  const getTabCount = (tab: VocabExploreTab): string => {
+    const master = rotationMeta?.countsByType;
+    if (tab.action === "word") return `${master ? master.word : counts.word}`;
+    if (tab.action === "idiom") return `${master ? master.idiom : counts.idiom}`;
+    if (tab.action === "ows") return `${master ? master.ows : counts.ows}`;
+    if (tab.action === "syn_ant") return `${master ? master.syn_ant : counts.syn_ant}`;
+    if (tab.action === "flashcards") return `${rotationMeta?.totalMaster ?? items.length}`;
+    if (tab.action === "quiz") return `${dailyQuizItems.length}`;
+    return `${items.filter((x) => (x.category || "").toLowerCase() === (tab.categoryKey || "").toLowerCase()).length}`;
   };
 
   const renderWordCard = (item: VocabItem, idx: number) => {
@@ -475,10 +538,26 @@ export default function VocabClient({
       {!embed && (
         <section className="bg-white border-b border-slate-200/80 py-5 px-4">
           <div className="mx-auto max-w-5xl">
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-2">
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-2 flex-wrap">
               <Link href="/" className="hover:text-blue-600 transition-colors">Home</Link>
               <span>/</span>
-              <span className="text-slate-800 font-semibold">Daily Vocabulary</span>
+              {view === "hub" ? (
+                <span className="text-slate-800 font-semibold">Daily Vocabulary</span>
+              ) : (
+                <>
+                  <Link href={hubHref} className="hover:text-blue-600 transition-colors">
+                    Daily Vocabulary
+                  </Link>
+                  <span>/</span>
+                  <span className="text-slate-800 font-semibold">
+                    {view === "list"
+                      ? listFilter.title
+                      : view === "flashcard"
+                      ? "Flashcards"
+                      : "Vocab Quiz"}
+                  </span>
+                </>
+              )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -502,27 +581,20 @@ export default function VocabClient({
               </div>
               <div className="flex items-center gap-2">
                 {view !== "hub" && (
-                  <button
-                    type="button"
-                    onClick={() => { setView("hub"); setQuery(""); }}
+                  <Link
+                    href={hubHref}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" /> Explore
-                  </button>
+                  </Link>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSavedCatFilter("all");
-                    setQuery("");
-                    setListFilter({ kind: "saved", value: "saved", title: "Saved Vocabulary" });
-                    setView("list");
-                  }}
+                <Link
+                  href={savedHref}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs font-extrabold text-amber-800 hover:bg-amber-100 cursor-pointer"
                 >
                   <Bookmark className={`h-3.5 w-3.5 ${counts.saved > 0 ? "fill-amber-500 text-amber-500" : ""}`} />
                   Saved ({counts.saved})
-                </button>
+                </Link>
               </div>
             </div>
           </div>
@@ -562,17 +634,12 @@ export default function VocabClient({
               </div>
 
               <div className="shrink-0 sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSavedCatFilter("all");
-                    setListFilter({ kind: "saved", value: "saved", title: "Saved Vocabulary" });
-                    setView("list");
-                  }}
+                <Link
+                  href={savedHref}
                   className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-extrabold text-amber-800 hover:bg-amber-100 cursor-pointer"
                 >
                   <Bookmark className="h-3.5 w-3.5" /> Saved ({counts.saved})
-                </button>
+                </Link>
               </div>
             </div>
 
@@ -606,25 +673,11 @@ export default function VocabClient({
                   >
                     {row1Tabs.map((tab) => {
                     const Icon = getIcon(tab.icon);
-                    const countText =
-                      tab.action === "word"
-                        ? `${counts.word}`
-                        : tab.action === "idiom"
-                        ? `${counts.idiom}`
-                        : tab.action === "ows"
-                        ? `${counts.ows}`
-                        : tab.action === "syn_ant"
-                        ? `${counts.syn_ant}`
-                        : tab.action === "flashcards"
-                        ? `${items.length}`
-                        : tab.action === "quiz"
-                        ? `${dailyQuizItems.length}`
-                        : `${items.filter((x) => (x.category || "").toLowerCase() === (tab.categoryKey || "").toLowerCase()).length}`;
+                    const countText = getTabCount(tab);
                     return (
-                      <button
+                      <Link
                         key={tab.id}
-                        type="button"
-                        onClick={() => openTab(tab)}
+                        href={openTabHref(tab)}
                         className="group rounded-2xl border bg-white p-3 sm:p-4 text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm cursor-pointer flex flex-col gap-2"
                         style={{ borderColor: `${tab.accentColor}35` }}
                       >
@@ -643,7 +696,7 @@ export default function VocabClient({
                           </span>
                         </div>
                         <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug line-clamp-2">{tab.title}</h3>
-                      </button>
+                      </Link>
                     );
                   })}
                   </div>
@@ -687,25 +740,11 @@ export default function VocabClient({
                     {row2Tabs.map((tab) => {
                       const Icon = getIcon(tab.icon);
                       const isWide = row2Tabs.length <= 2;
-                      const countText =
-                        tab.action === "word"
-                          ? `${counts.word}`
-                          : tab.action === "idiom"
-                          ? `${counts.idiom}`
-                          : tab.action === "ows"
-                          ? `${counts.ows}`
-                          : tab.action === "syn_ant"
-                          ? `${counts.syn_ant}`
-                          : tab.action === "flashcards"
-                          ? `${items.length}`
-                          : tab.action === "quiz"
-                          ? `${dailyQuizItems.length}`
-                          : `${items.filter((x) => (x.category || "").toLowerCase() === (tab.categoryKey || "").toLowerCase()).length}`;
+                      const countText = getTabCount(tab);
                       return (
-                        <button
+                        <Link
                           key={tab.id}
-                          type="button"
-                          onClick={() => openTab(tab)}
+                          href={openTabHref(tab)}
                           className="group overflow-hidden rounded-2xl border bg-white shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm cursor-pointer flex"
                           style={{ borderColor: `${tab.accentColor}38` }}
                         >
@@ -734,7 +773,7 @@ export default function VocabClient({
                               {countText}
                             </span>
                           </div>
-                        </button>
+                        </Link>
                       );
                     })}
                   </div>
@@ -814,7 +853,10 @@ export default function VocabClient({
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setSavedCatFilter(c.id)}
+                    onClick={() => {
+                      setSavedCatFilter(c.id);
+                      updateUrlSearchParams({ cat: c.id === "all" ? null : c.id });
+                    }}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${
                       savedCatFilter === c.id
                         ? "bg-amber-500 text-white"
@@ -900,6 +942,7 @@ export default function VocabClient({
                     setDeckIdx(0);
                     setDeckFlipped(false);
                     setDeckOrder([]);
+                    updateUrlSearchParams({ deck: c.id === "all" ? null : c.id });
                   }}
                   className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${
                     deckFilter === c.id
@@ -1204,6 +1247,36 @@ export default function VocabClient({
               </>
             )}
           </div>
+        )}
+        {/* Chapter Cross-Links for fast switching & strong internal SEO linking */}
+        {view !== "hub" && !embed && (
+          <nav
+            aria-label="Vocabulary chapters"
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"
+          >
+            <Link
+              href={hubHref}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            >
+              Vocab Hub
+            </Link>
+            {STATIC_VOCAB_ROUTES.filter((r) => r.indexable).map((r) => {
+              const active = initialRouteSlug === r.slug;
+              return (
+                <Link
+                  key={r.slug}
+                  href={`/vocab/${r.slug}`}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? "bg-indigo-600 text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
+                  }`}
+                >
+                  {r.label}
+                </Link>
+              );
+            })}
+          </nav>
         )}
       </div>
 

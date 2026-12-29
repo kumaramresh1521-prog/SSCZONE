@@ -59,6 +59,7 @@ import {
   MostSearchedWordsSection,
   DailyHabitTimeline,
 } from "@/components/EnglishShowcaseSections";
+import { getUrlSearchParam, updateUrlSearchParams } from "@/lib/url-sync";
 
 interface SavedEntry {
   id: string;
@@ -153,9 +154,28 @@ export default function EnglishStudioClient({
 
   const editorialRef = useRef<HTMLElement | null>(null);
 
-  // Load saved revision notebook + daily goal from localStorage (client-only)
+  // Load saved revision notebook + daily goal + URL tab state
   useEffect(() => {
     try {
+      const listParam = getUrlSearchParam("list");
+      if (["idioms", "ows", "phrasal", "pairs", "rules"].includes(listParam)) {
+        setActiveListTab(listParam as "idioms" | "ows" | "phrasal" | "pairs" | "rules");
+      }
+      const dayParam = Number(getUrlSearchParam("day"));
+      if (Number.isInteger(dayParam) && dayParam >= 0 && dayParam < DAY_LABELS.length) {
+        setActiveDay(dayParam);
+      }
+      const onPopState = () => {
+        const lp = getUrlSearchParam("list");
+        if (["idioms", "ows", "phrasal", "pairs", "rules"].includes(lp)) {
+          setActiveListTab(lp as "idioms" | "ows" | "phrasal" | "pairs" | "rules");
+        } else {
+          setActiveListTab("idioms");
+        }
+        const dp = Number(getUrlSearchParam("day") || 0);
+        setActiveDay(Number.isInteger(dp) && dp >= 0 && dp < DAY_LABELS.length ? dp : 0);
+      };
+      window.addEventListener("popstate", onPopState);
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -163,6 +183,7 @@ export default function EnglishStudioClient({
       }
       const gKey = `ssczone_eng_goal_${new Date().toISOString().slice(0, 10)}`;
       if (localStorage.getItem(gKey) === "1") setGoalWordsDone(true);
+      return () => window.removeEventListener("popstate", onPopState);
     } catch {}
   }, []);
 
@@ -811,7 +832,10 @@ export default function EnglishStudioClient({
                 <button
                   key={lbl}
                   type="button"
-                  onClick={() => setActiveDay(idx)}
+                  onClick={() => {
+                    setActiveDay(idx);
+                    updateUrlSearchParams({ day: idx === 0 ? null : String(idx) });
+                  }}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
                     activeDay === idx
                       ? "bg-indigo-600 text-white shadow-sm"
@@ -1472,6 +1496,7 @@ export default function EnglishStudioClient({
                 onClick={() => {
                   setActiveListTab(tab.id);
                   setListFilter("");
+                  updateUrlSearchParams({ list: tab.id === "idioms" ? null : tab.id });
                 }}
                 className={`px-4 py-2 rounded-2xl text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
                   activeListTab === tab.id
@@ -1703,6 +1728,7 @@ export default function EnglishStudioClient({
             onOpenList={(tab, sectionId) => {
               setActiveListTab(tab);
               setListFilter("");
+              updateUrlSearchParams({ list: tab === "idioms" ? null : tab });
               scrollToSection(sectionId || "reference-lists");
             }}
           />

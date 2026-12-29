@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { BookOpen, CheckCircle2, HelpCircle, XCircle, Layers } from "lucide-react";
+import { getUrlSearchParam, updateUrlSearchParams } from "@/lib/url-sync";
 
 export interface NcertBookItem {
   id: string;
@@ -39,8 +40,31 @@ export default function NcertClient({ books, mcqs }: Props) {
       if (sp.get("theme") === "dark") setDark(true);
       const t = sp.get("tab");
       if (t === "books" || t === "mcqs") setTab(t);
+      const c = Number(sp.get("class") || 0);
+      if (c > 0) setCls(c);
     } catch {}
   }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const t = getUrlSearchParam("tab");
+      setTab(t === "mcqs" ? "mcqs" : "books");
+      const c = Number(getUrlSearchParam("class") || 0);
+      setCls(c > 0 ? c : 0);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const navigateTab = (next: "books" | "mcqs") => {
+    setTab(next);
+    updateUrlSearchParams({ tab: next === "books" ? null : next });
+  };
+
+  const navigateClass = (next: number) => {
+    setCls(next);
+    updateUrlSearchParams({ class: next === 0 ? null : String(next) });
+  };
 
   const classLevels = useMemo(() => {
     const s = new Set<number>([...books.map((b) => b.classLevel), ...mcqs.map((m) => m.classLevel)]);
@@ -72,7 +96,7 @@ export default function NcertClient({ books, mcqs }: Props) {
 
           <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/80 p-1 dark:bg-slate-800">
             <button
-              onClick={() => setTab("books")}
+              onClick={() => navigateTab("books")}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold ${
                 tab === "books"
                   ? "bg-white text-emerald-700 shadow-sm dark:bg-slate-950 dark:text-emerald-300"
@@ -82,7 +106,7 @@ export default function NcertClient({ books, mcqs }: Props) {
               <BookOpen className="h-3.5 w-3.5" /> NCERT Books ({filteredBooks.length})
             </button>
             <button
-              onClick={() => setTab("mcqs")}
+              onClick={() => navigateTab("mcqs")}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold ${
                 tab === "mcqs"
                   ? "bg-white text-emerald-700 shadow-sm dark:bg-slate-950 dark:text-emerald-300"
@@ -95,7 +119,7 @@ export default function NcertClient({ books, mcqs }: Props) {
 
           <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
             <button
-              onClick={() => setCls(0)}
+              onClick={() => navigateClass(0)}
               className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${
                 cls === 0
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -107,7 +131,7 @@ export default function NcertClient({ books, mcqs }: Props) {
             {classLevels.map((lvl) => (
               <button
                 key={lvl}
-                onClick={() => setCls(lvl)}
+                onClick={() => navigateClass(lvl)}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${
                   cls === lvl
                     ? "bg-emerald-600 text-white"

@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo-store";
 import { getSiteSettingAsync } from "@/lib/site-settings";
 import NcertClient, { type NcertBookItem, type NcertMcqItem } from "./NcertClient";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "NCERT Books & MCQs for SSC | SSCZone",
-  description:
-    "SSC Foundation NCERT Class 6–12 summary guides and chapter-wise practice MCQs for History, Polity, Geography & Science.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return buildPageMetadata("/ncert", {
+    title: "NCERT Books & MCQs for SSC — Class 6–12 Foundation Guides",
+    description:
+      "SSC Foundation NCERT Class 6–12 summary guides and chapter-wise practice MCQs for History, Polity, Geography & Science.",
+    keywords: [
+      "NCERT Books for SSC",
+      "NCERT MCQs for SSC CGL",
+      "Class 6 to 12 NCERT Notes SSC",
+      "SSC GS Foundation NCERT",
+    ],
+  });
+}
 
 const SEED_BOOKS: NcertBookItem[] = [
   {
@@ -83,5 +92,33 @@ export default async function NcertPage() {
 
   const books = Array.isArray(remote?.books) && remote.books.length > 0 ? remote.books : SEED_BOOKS;
   const mcqs = Array.isArray(remote?.mcqs) && remote.mcqs.length > 0 ? remote.mcqs : SEED_MCQS;
-  return <NcertClient books={books} mcqs={mcqs} />;
+  const schema = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://ssczone.com" },
+          { "@type": "ListItem", position: 2, name: "NCERT Books & MCQs", item: "https://ssczone.com/ncert" },
+        ],
+      },
+      {
+        "@type": "CollectionPage",
+        name: "NCERT Books & MCQs for SSC Foundation",
+        url: "https://ssczone.com/ncert",
+        inLanguage: "en-IN",
+        description:
+          "Class 6–12 NCERT summaries and chapter-wise SSC GS practice MCQs.",
+      },
+    ],
+  };
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      />
+      <NcertClient books={books} mcqs={mcqs} />
+    </>
+  );
 }

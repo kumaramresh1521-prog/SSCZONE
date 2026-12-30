@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import type { SubjectNote, ResolvedNoteCategory } from "@/lib/subject-notes-store";
+import { getNoteSlug } from "@/lib/subject-notes-types";
 
 const EXAMS_FILTER_OPTIONS = [
   { id: "all", name: "All Target Exams" },
@@ -231,7 +232,12 @@ export default function NotesClient({
 
           {/* Title & Topic */}
           <h3 className="text-base font-bold text-slate-900 line-clamp-2 leading-snug">
-            {note.title}
+            <Link
+              href={`/notes/${getNoteSlug(note)}`}
+              className="hover:text-blue-700 hover:underline transition-colors"
+            >
+              {note.title}
+            </Link>
           </h3>
           {note.hindi_title && (
             <p className="text-xs font-medium text-slate-500 mt-0.5 line-clamp-1">
@@ -255,9 +261,12 @@ export default function NotesClient({
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>📄 {note.page_count || 12} Pages</span>
             <span>💾 {note.file_size || "PDF"}</span>
-            <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md text-[10px]">
-              FREE ACCESS
-            </span>
+            <Link
+              href={`/notes/${getNoteSlug(note)}`}
+              className="text-blue-700 hover:text-blue-800 hover:underline font-bold text-[11px]"
+            >
+              Details &amp; Preview →
+            </Link>
           </div>
 
           {/* Online Reader Button if available */}

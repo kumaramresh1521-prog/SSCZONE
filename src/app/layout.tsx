@@ -69,7 +69,7 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: "SSCZone",
       images: [
         {
-          url: seo.openGraph?.imageUrl || "/icon-512.png",
+          url: seo.openGraph?.imageUrl || "/og-banner.png",
           width: 1200,
           height: 630,
           alt: seo.siteTitle,
@@ -82,7 +82,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: seo.openGraph?.description || seo.metaDescription,
       site: seo.twitter?.site || "@ssczone",
       creator: seo.twitter?.creator || "@ssczone",
-      images: [seo.openGraph?.imageUrl || "/icon-512.png"]
+      images: [seo.openGraph?.imageUrl || "/og-banner.png"]
     },
     robots: {
       index: seo.indexing?.index ?? true,

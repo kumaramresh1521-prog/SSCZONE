@@ -3,6 +3,7 @@ import NotesClient from "./NotesClient";
 import {
   getSubjectNotesAsync,
   getResolvedNoteCategoriesAsync,
+  getNoteSlug,
 } from "@/lib/subject-notes-store";
 import { buildPageMetadata } from "@/lib/seo-store";
 
@@ -51,7 +52,8 @@ export default async function NotesPage() {
       "name": n.title,
       "alternateName": n.hindi_title,
       "description": n.description,
-      "url": n.pdf_url,
+      "url": `https://ssczone.com/notes/${getNoteSlug(n)}`,
+      "contentUrl": n.pdf_url,
       "fileFormat": "application/pdf",
       "educationalLevel": "Competitive Exams (SSC CGL, CHSL, CPO, MTS)",
       "isAccessibleForFree": true,

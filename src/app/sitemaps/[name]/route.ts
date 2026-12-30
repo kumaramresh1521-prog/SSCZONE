@@ -5,6 +5,7 @@ import { getQuestionCanonicalPath, getPyqQuestionCanonicalPath } from "@/lib/que
 import { getPaperSlug } from "@/lib/paper-slugs";
 import { EXAM_RESIZER_PRESETS } from "@/lib/exam-resizer-presets";
 import { fetchAllDictionarySlugsFromCF } from "@/lib/english-cf-client";
+import { getSubjectNotesAsync, getNoteSlug } from "@/lib/subject-notes-store";
 
 export const revalidate = 86400; // 24h cache to protect Supabase egress
 
@@ -135,8 +136,8 @@ async function buildMainSitemap(baseUrl: string): Promise<SitemapEntry[]> {
     })),
   ];
 
-  // Fetch exams, topics, blogs, papers, and Cloudflare D1 dictionary slugs in parallel
-  const [examsRes, topicsRes, blogsRes, papersRes, cfSlugs] = await Promise.allSettled([
+  // Fetch exams, topics, blogs, papers, notes, and Cloudflare D1 dictionary slugs in parallel
+  const [examsRes, topicsRes, blogsRes, papersRes, notesRes, cfSlugs] = await Promise.allSettled([
     supabaseAdmin.from("exams").select("slug").eq("is_active", true).order("id", { ascending: true }),
     supabaseAdmin.from("topics").select("id, slug").eq("is_active", true).order("id", { ascending: true }).limit(1000),
     supabaseAdmin
@@ -153,8 +154,20 @@ async function buildMainSitemap(baseUrl: string): Promise<SitemapEntry[]> {
       .eq("is_active", true)
       .order("id", { ascending: true })
       .limit(1000),
+    getSubjectNotesAsync(true),
     fetchAllDictionarySlugsFromCF(),
   ]);
+
+  if (notesRes.status === "fulfilled" && Array.isArray(notesRes.value)) {
+    for (const n of notesRes.value) {
+      entries.push({
+        url: `${baseUrl}/notes/${getNoteSlug(n)}`,
+        lastmod: toIsoDate(n.updated_at || n.created_at),
+        changefreq: "monthly",
+        priority: 0.8,
+      });
+    }
+  }
 
   if (cfSlugs.status === "fulfilled" && Array.isArray(cfSlugs.value)) {
     for (const item of cfSlugs.value) {

@@ -62,3 +62,47 @@ export function slugifyNoteCategoryId(input: string): string {
       .replace(/^-+|-+$/g, "") || `cat-${Date.now()}`
   );
 }
+
+/**
+ * Deterministic SEO URL slug for a study note PDF landing page (`/notes/[slug]`).
+ * Reuses `note.slug` when already set (e.g. Biology & English notes), otherwise derives
+ * a clean readable slug from the note title.
+ */
+export function getNoteSlug(
+  note: Pick<SubjectNote, "id" | "slug" | "title">
+): string {
+  if (note.slug && String(note.slug).trim()) {
+    return String(note.slug)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  const titlePart = String(note.title || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/g, "");
+  return (
+    titlePart ||
+    String(note.id || "study-note")
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+  );
+}
+
+/**
+ * Finds a note by canonical slug first, falling back to exact ID match.
+ */
+export function findNoteBySlug(
+  notes: SubjectNote[],
+  rawSlug: string
+): SubjectNote | undefined {
+  const normalized = decodeURIComponent(rawSlug || "").trim().toLowerCase();
+  if (!normalized) return undefined;
+  return (
+    notes.find((n) => getNoteSlug(n) === normalized) ||
+    notes.find((n) => (n.id || "").toLowerCase() === normalized)
+  );
+}

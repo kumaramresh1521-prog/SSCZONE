@@ -67,7 +67,7 @@ export const DEFAULT_SEO_CONFIG: SeoConfigData = {
   openGraph: {
     title: "SSCZone — Syllabus-Wise SSC MCQ Practice & Test Series Portal",
     description: "Crack SSC CGL, CHSL, CPO, MTS & Railways Exams with chapter-by-chapter MCQ practice and previous year test series.",
-    imageUrl: "https://ssczone.com/icon-512.png",
+    imageUrl: "https://ssczone.com/og-banner.png",
     type: "website"
   },
   twitter: {
@@ -262,7 +262,7 @@ export async function buildPageMetadata(
   ]);
   const finalKeywords = Array.from(keywordsSet);
 
-  const ogImage = defaults?.imageUrl || seo.openGraph?.imageUrl || "/icon-512.png";
+  const ogImage = defaults?.imageUrl || seo.openGraph?.imageUrl || "/og-banner.png";
 
   return {
     title: finalTitle,

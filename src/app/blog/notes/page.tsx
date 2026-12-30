@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { getChapterNotesAsync, ALL_SUBJECTS } from "@/lib/chapter-notes-store";
 import ChapterNotesReaderClient from "./ChapterNotesReaderClient";
 import { buildPageMetadata } from "@/lib/seo-store";
@@ -42,7 +43,15 @@ export default async function ChapterNotesPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredSchema) }}
       />
-      <ChapterNotesReaderClient initialNotes={notes} subjects={ALL_SUBJECTS} />
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-500 font-bold text-sm">
+            Loading Chapter Notes...
+          </div>
+        }
+      >
+        <ChapterNotesReaderClient initialNotes={notes} subjects={ALL_SUBJECTS} />
+      </Suspense>
     </>
   );
 }

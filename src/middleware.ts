@@ -26,6 +26,14 @@ export async function middleware(request: NextRequest) {
   });
 
   const path = request.nextUrl.pathname;
+
+  // Canonicalize trailing slashes (e.g. /notes/ -> 301 /notes) except root and API routes
+  if (path.length > 1 && path.endsWith("/") && !path.startsWith("/api/")) {
+    const cleanUrl = request.nextUrl.clone();
+    cleanUrl.pathname = path.replace(/\/+$/, "") || "/";
+    return NextResponse.redirect(cleanUrl, 301);
+  }
+
   const isProtectedAdmin = path.startsWith("/admin");
   const isProtectedAdminApi = path.startsWith("/api/admin");
   const isProtectedDashboard = path.startsWith("/dashboard");
@@ -246,6 +254,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sitemap\\.xml|sitemaps/|robots\\.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

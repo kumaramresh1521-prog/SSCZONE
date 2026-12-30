@@ -23,9 +23,26 @@ import ShareCopyButton from "./ShareCopyButton";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Download SSCZone Android App on Google Play | SSC CGL, CHSL & PYQ",
+  title: "Download SSCZone Android App on Google Play — SSC CGL, CHSL & PYQ",
   description:
-    "Install the official SSCZone Android App from Google Play Store (com.ssczone.app). Practice 125+ SSC PYQ shift papers, 20,480+ chapter MCQs, speed tests, daily free quizzes, and cloud-synced syllabus tracker.",
+    "Install the official SSCZone Android App from Google Play Store (com.ssczone.app). Practice 194+ SSC PYQ shift papers, 20,480+ chapter MCQs, speed tests, daily free quizzes, and cloud-synced syllabus tracker.",
+  alternates: {
+    canonical: "https://ssczone.com/download-app",
+  },
+  openGraph: {
+    title: "Download SSCZone Android App on Google Play — SSC CGL, CHSL & PYQ",
+    description:
+      "Install the official SSCZone Android App from Google Play Store. Practice 194+ SSC PYQ shift papers, 20,480+ chapter MCQs, speed tests, daily quizzes, and cloud-synced syllabus tracker.",
+    url: "https://ssczone.com/download-app",
+    siteName: "SSCZone",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Download SSCZone Android App on Google Play",
+    description:
+      "Practice 194+ SSC PYQ shift papers, 20,480+ chapter MCQs, and cloud-synced syllabus tracker on Android.",
+  },
   keywords: [
     "SSCZone Google Play App",
     "SSCZone Android App Download",
@@ -56,7 +73,7 @@ export default async function DownloadAppPage() {
       accent: "bg-purple-50 text-purple-700 border-purple-200",
     },
     {
-      title: "125+ Shift PYQ Papers",
+      title: "194+ Shift PYQ Papers",
       desc: "Real Tier-1 & Tier-2 shift mocks with CBT timer and detailed study mode.",
       icon: FileSpreadsheet,
       accent: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -166,7 +183,7 @@ export default async function DownloadAppPage() {
               </div>
 
               <p className="text-sm text-slate-200 leading-relaxed">
-                Search dictionary words, vocab, papers &amp; questions from one place. Practice 125+ PYQ shift papers, daily Editorial RC vocab quizzes, 3-pillar syllabus tracker, and live readiness on your Android phone.
+                Search dictionary words, vocab, papers &amp; questions from one place. Practice 194+ PYQ shift papers, daily Editorial RC vocab quizzes, 3-pillar syllabus tracker, and live readiness on your Android phone.
               </p>
 
               {/* Primary CTA Buttons */}

@@ -7,12 +7,42 @@ import ExamSubjectsClient from "./ExamSubjectsClient";
 
 export const revalidate = 3600; // 1-hour ISR cache
 
+function formatExamSlugTitle(slug: string): string {
+  const acronyms = new Set(["ssc", "cgl", "chsl", "cpo", "mts", "gd", "je", "rrb", "ntpc", "ibps", "sbi", "upsc", "cds", "nda", "capf", "pet", "pst"]);
+  return slug
+    .replace(/-/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => (acronyms.has(w.toLowerCase()) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+    .join(" ");
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const title = slug.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-  return { 
-    title: `${title} Syllabus & Chapters — SSCZone`, 
-    description: `Syllabus-wise MCQ practice for ${title}. Practice chapter by chapter with step solutions.` 
+  const supabase = await createClient();
+  const { data: exam } = await supabase.from("exams").select("title, description").eq("slug", slug).maybeSingle();
+  const examName = exam?.title?.trim() || formatExamSlugTitle(slug);
+  const title = `${examName} Syllabus & Chapters`;
+  const description =
+    exam?.description?.trim() ||
+    `Syllabus-wise bilingual MCQ practice for ${examName}. Practice chapter by chapter with instant explanations and PYQs.`;
+  const canonical = `https://ssczone.com/exams/${slug}`;
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: "SSCZone",
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
   };
 }
 

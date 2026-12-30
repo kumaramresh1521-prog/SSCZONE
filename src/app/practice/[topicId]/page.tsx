@@ -8,14 +8,13 @@ import { fetchAllQuestionsByTopics } from "@/lib/question-queries";
 export async function generateMetadata({ params }: { params: Promise<{ topicId: string }> }): Promise<Metadata> {
   const { topicId } = await params;
   const isNumeric = /^\d+$/.test(topicId);
-  let topicTitle = "Practice MCQs";
-
+  let topicBaseTitle = "SSC Topic";
   let canonicalSlug = topicId;
   try {
     const supabase = await createClient();
     if (isNumeric) {
       const { data } = await supabase.from("topics").select("title, slug").eq("id", topicId).maybeSingle();
-      if (data?.title) topicTitle = `${data.title} MCQs Practice`;
+      if (data?.title) topicBaseTitle = data.title;
       if (data?.slug) canonicalSlug = data.slug;
     } else {
       let { data } = await supabase.from("topics").select("title, slug").eq("slug", topicId).maybeSingle();
@@ -40,14 +39,15 @@ export async function generateMetadata({ params }: { params: Promise<{ topicId: 
           .maybeSingle();
         data = fallbackData;
       }
-      if (data?.title) topicTitle = `${data.title} MCQs Practice`;
+      if (data?.title) topicBaseTitle = data.title;
       if (data?.slug) canonicalSlug = data.slug;
     }
   } catch {}
 
+  const topicHeading = topicBaseTitle === "SSC Topic" ? "Practice MCQs" : `${topicBaseTitle} MCQs Practice`;
   return buildPageMetadata(`/practice/${canonicalSlug}`, {
-    title: `${topicTitle} — Bilingual Online Test & Solutions | SSCZone`,
-    description: `Practice ${topicTitle} topic-by-topic for SSC CGL, CHSL, CPO, MTS & Railways with instant explanations, formulas, and timed practice.`,
+    title: `${topicHeading} — Bilingual Test & Solutions`,
+    description: `Practice ${topicBaseTitle} MCQs topic-by-topic for SSC CGL, CHSL, CPO, MTS & Railways with instant bilingual explanations, formulas, and timed tests.`,
   });
 }
 

@@ -3,8 +3,8 @@
 > Independent, free, bilingual (English & Hindi) exam preparation platform for SSC CGL, SSC CHSL, and Indian competitive exams. SSCZone is not affiliated with the Staff Selection Commission (SSC) or any government organization.
 
 ## Snapshot
-- **Total verified questions:** 39,880+ (20,480+ topic-wise MCQs + 19,400+ previous year shift paper questions)
-- **Active timed shift papers:** 194+ (SSC CGL 2023–2026)
+- **Total verified questions:** 39,879+ (20,479+ active topic-wise MCQs + 19,400+ previous year shift paper questions)
+- **Active timed shift papers:** 194 (SSC CGL 2023–2026 & SSC CHSL 2024–2025)
 - **Syllabus chapters (CGL):** 76+ across Mathematics, English, Reasoning, and General Knowledge
 - **Master study guides:** 22+ published articles
 - **Access:** 100% free website & Android app, no login wall for practice tools

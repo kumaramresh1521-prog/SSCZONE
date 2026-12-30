@@ -185,6 +185,11 @@ export default async function QuestionPage({ params }: PageProps) {
             </span>
           </nav>
 
+          {/* Semantic H1 for SEO & accessibility */}
+          <h1 className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            {paper?.title || "SSC PYQ Shift"} — Question #{pq.question_number || pq.id}
+          </h1>
+
           {/* Client Interactive Question Card */}
           <QuestionClientView
             question={pq}
@@ -356,6 +361,12 @@ export default async function QuestionPage({ params }: PageProps) {
             Question #{question.id}
           </span>
         </nav>
+
+        {/* Semantic H1 for SEO & accessibility */}
+        <h1 className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+          {topic?.title ? `${topic.title} — ` : ""}Question #{question.id}
+          {exam?.title ? ` (${exam.title})` : ""}
+        </h1>
 
         {/* Client Interactive Question Card */}
         <QuestionClientView

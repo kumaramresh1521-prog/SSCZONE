@@ -21,7 +21,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function SpeedTestPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-500 font-bold">Loading Speed Test...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-2 px-4 text-center">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+            SSC Speed Test Challenge
+          </h1>
+          <p className="text-sm font-semibold text-slate-500">Loading Speed Test...</p>
+        </div>
+      }
+    >
       <SpeedTestClient />
     </Suspense>
   );

@@ -82,14 +82,14 @@ export function buildQuestionMetadata(
   let description: string;
 
   if (isPyqPaper || paperTitle) {
-    titleString = `${cleanPrompt.slice(0, 55)}... — ${pyqTag} PYQ Solution | SSCZone`;
+    titleString = `${cleanPrompt.slice(0, 42).trim()}... — ${pyqTag} Q&A`;
     description = `PYQ Solution [${pyqTag}]: Read verified answer and step-by-step explanation for: "${cleanPrompt.slice(0, 130)}...". Practice thousands of SSC previous year questions online on SSCZone.`;
   } else if (pyqTag) {
-    titleString = `${cleanPrompt.slice(0, 55)}... — ${pyqTag} Solution | SSCZone`;
+    titleString = `${cleanPrompt.slice(0, 42).trim()}... — ${pyqTag}`;
     description = `PYQ [${pyqTag}]: Read verified answer and step-by-step explanation for: "${cleanPrompt.slice(0, 130)}...". Practice thousands of SSC previous year questions online on SSCZone.`;
   } else {
-    const contextName = topicTitle ? `${topicTitle} - ${examTitle || "SSC"}` : "SSC Question";
-    titleString = `${cleanPrompt.slice(0, 70)}... — ${contextName} Solution | SSCZone`;
+    const contextName = topicTitle ? `${topicTitle}` : "SSC MCQ";
+    titleString = `${cleanPrompt.slice(0, 45).trim()}... — ${contextName}`;
     description = `Read verified answer and detailed explanation for: "${cleanPrompt.slice(0, 140)}...". Practice thousands of syllabus-wise SSC MCQs online for free on SSCZone.`;
   }
 

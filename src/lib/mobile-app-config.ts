@@ -867,7 +867,7 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
     enabled: true,
     shareTitle: "SSCZone — SSC PYQs, Mock Tests & Tracker",
     shareMessage:
-      "Prepare smarter for SSC CGL, CHSL, CPO & MTS with 125+ real PYQ shift papers, 20,480+ MCQs & syllabus tracker on SSCZone!",
+      "Prepare smarter for SSC CGL, CHSL, CPO & MTS with 194+ real PYQ shift papers, 20,480+ MCQs & syllabus tracker on SSCZone!",
     shareUrl: "https://play.google.com/store/apps/details?id=com.ssczone.app",
     showInAccount: true,
     showInHomeHeader: true,

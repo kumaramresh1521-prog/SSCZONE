@@ -1336,9 +1336,14 @@ export default function PracticeClient({
   if (!mounted) {
     return (
       <div className="min-h-screen bg-slate-50 p-4 sm:p-6 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-3 text-center max-w-md">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
-          <p className="text-xs font-bold text-gray-500 animate-pulse">Loading Practice Questions...</p>
+          <h1 className="text-base sm:text-xl font-black text-gray-900 tracking-tight">
+            {topic.title} MCQs Practice
+          </h1>
+          <p className="text-xs font-bold text-gray-500 animate-pulse">
+            Loading {questions.length > 0 ? `${questions.length} ` : ""}Practice Questions...
+          </p>
         </div>
       </div>
     );

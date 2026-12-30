@@ -23,7 +23,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ChapterNotesPage() {
-  const notes = await getChapterNotesAsync({ active_only: true });
+  const rawNotes = await getChapterNotesAsync({ active_only: true });
+  // Strip full HTML bodies from initial SSR payload (keeps HTML ~120 KB instead of 6.2 MB).
+  // ChapterNotesReaderClient already fetches full chapter HTML on demand via /api/chapter-notes?slug=...
+  const notes = rawNotes.map((n) => ({
+    ...n,
+    content: "",
+    hindi_content: undefined,
+    english_content: undefined,
+  }));
 
   const structuredSchema = {
     "@context": "https://schema.org",
@@ -45,8 +53,11 @@ export default async function ChapterNotesPage() {
       />
       <Suspense
         fallback={
-          <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-500 font-bold text-sm">
-            Loading Chapter Notes...
+          <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4 text-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+              SSC Chapter-Wise Subject Notes &amp; Theory
+            </h1>
+            <p className="text-sm font-semibold text-slate-500">Loading Chapter Notes...</p>
           </div>
         }
       >

@@ -239,7 +239,7 @@ export async function buildPageMetadata(
 
   // Strip duplicate branding suffix if not on homepage, because layout.tsx applies titleTemplate (%s | SSCZone)
   if (normalizedPath !== "/") {
-    finalTitle = finalTitle.replace(/\s*(\||\-)\s*SSCZONE?\s*$/i, "").trim();
+    finalTitle = finalTitle.replace(/\s*([|\-–—])\s*SSCZONE?\s*$/i, "").trim();
   }
 
   // Description calculation:

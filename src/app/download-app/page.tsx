@@ -74,8 +74,8 @@ export default async function DownloadAppPage() {
       accent: "bg-blue-50 text-blue-700 border-blue-200",
     },
     {
-      title: "Speed Tests & Readiness",
-      desc: "Solve timed PYQ sets, read Notes PDFs, and track accuracy %, speed & weak areas.",
+      title: "Speed Tests & Analytics",
+      desc: "Solve timed PYQ sets, read Notes PDFs, and track accuracy %, question breakdown & pace trends.",
       icon: BarChart3,
       accent: "bg-rose-50 text-rose-700 border-rose-200",
     },
@@ -106,7 +106,7 @@ export default async function DownloadAppPage() {
     },
     {
       q: "What is included in the latest SSCZone update?",
-      a: "The latest release adds Global Search across A–Z Dictionary, Daily Vocab, PYQ Papers, Questions, Grammar Guides, Notes & Current Affairs, plus upgraded multi-set Editorial RC Daily Vocab Quizzes.",
+      a: "The latest release adds upgraded Analytics with Question Breakdown and accurate score trends, smoother Current Affairs swipe and List reading, faster Daily Vocab list with sticky search, cleaner Shift Paper reader, and improved startup performance.",
     },
     {
       q: "Will my website test history and bookmarks show inside the app?",

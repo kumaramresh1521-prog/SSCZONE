@@ -282,7 +282,7 @@ export default function AppScreenshotsGallery({
                 <span className="text-blue-600">Mobile App</span>
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl">
-                Global search, 125+ real shift PYQs, 20,480+ chapter MCQs, Daily Vocab &amp; Editorial RC quizzes, speed tests &amp; cloud-synced syllabus tracker right on your phone.
+                Global search, real shift PYQ papers, chapter-wise MCQs, Daily Vocab &amp; Editorial RC quizzes, custom speed tests &amp; cloud-synced syllabus tracker right on your phone.
               </p>
             </div>
 

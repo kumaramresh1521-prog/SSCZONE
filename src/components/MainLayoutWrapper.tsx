@@ -8,6 +8,7 @@ import MobileBottomNav from "@/components/MobileBottomNav";
 import GuestSessionGateModal from "@/components/GuestSessionGateModal";
 import AnnouncementModal from "@/components/AnnouncementModal";
 import TopGovernmentDisclaimer from "@/components/TopGovernmentDisclaimer";
+import AppAnnouncementStrip from "@/components/AppAnnouncementStrip";
 import AdBannerSlot from "@/components/AdBannerSlot";
 import WebPushPrompt from "@/components/WebPushPrompt";
 import { TopDisclaimerConfig } from "@/lib/static-pages-store";
@@ -54,6 +55,7 @@ export default function MainLayoutWrapper({
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 text-slate-900 antialiased font-sans flex flex-col justify-between">
       <TopGovernmentDisclaimer config={topDisclaimer} />
+      <AppAnnouncementStrip />
       <AdBannerSlot slotKey="global_top_bar" />
       <UserNav initialNavItems={initialNavItems} />
       <GuestSessionGateModal />

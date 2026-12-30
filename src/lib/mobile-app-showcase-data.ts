@@ -12,84 +12,105 @@ export interface AppScreenshotSlide {
 
 export const APP_SCREENSHOT_SLIDES: AppScreenshotSlide[] = [
   {
-    id: "hub",
-    src: "/app-showcase/01-one-app-hub.jpg",
+    id: "home-hub",
+    src: "/app-showcase/01-home-hub.jpg",
     tabLabel: "Home Hub",
-    headline: "Everything for SSC CGL. One App.",
-    subheadline: "Resume where you left off with 125 PYQ Papers, 21 Notes PDFs, 20,480+ MCQs & Timed Speed Tests.",
-    badge: "All-in-One Prep",
+    headline: "All-in-One SSC Preparation",
+    subheadline:
+      "Access Daily Quizzes, Current Affairs, Daily Vocab, Notes & PDFs, and Timed Speed Tests from one clean dashboard.",
+    badge: "Official App",
     highlights: [
-      "125+ Real Shift PYQ Papers with CBT & Study modes",
-      "20,480+ Verified Chapter-Wise MCQs",
-      "Continue where you left off + Daily Streak XP",
+      "Global search across words, dictionary, papers, questions & notes",
+      "Weekly study streak tracker and quick exam switcher",
+      "100% free preparation synced with SSCZone web",
     ],
   },
   {
-    id: "syllabus",
-    src: "/app-showcase/02-syllabus-checklist.jpg",
-    tabLabel: "Syllabus",
-    headline: "Track Every Chapter of the Syllabus",
-    subheadline: "Mark Theory, PYQs & Revisions for every chapter across Quant, Reasoning, English & General Awareness.",
-    badge: "3-Pillar Mastery",
+    id: "study-modules",
+    src: "/app-showcase/02-study-modules.jpg",
+    tabLabel: "Study Hub",
+    headline: "Complete Study Modules Hub",
+    subheadline:
+      "Jump straight into Question Bank, Current Affairs, Blog & Guides, Notes & PDFs, PYQ Papers, Speed Tests, Focus Timer & Tools.",
+    badge: "Study Modules",
     highlights: [
-      "High-weightage chapters highlighted automatically",
-      "Tag each chapter as Weak, Medium, or Strong",
-      "1-Tap jump from syllabus chapter straight to Topic Practice",
+      "Clean 2-column grid for instant one-tap navigation",
+      "Built-in Focus Timer and Candidate Tools inside the app",
+      "Live remote updates without waiting for app rebuilds",
     ],
   },
   {
-    id: "speed",
-    src: "/app-showcase/03-speed-test-drills.jpg",
+    id: "pyq-papers",
+    src: "/app-showcase/03-pyq-papers.jpg",
+    tabLabel: "PYQ Papers",
+    headline: "Real Shift PYQ Papers",
+    subheadline:
+      "Filter by exam year and tier, attempt papers in authentic CBT test mode, or read solutions in Study mode.",
+    badge: "Previous Years",
+    highlights: [
+      "Year and tier filters across SSC CGL, CHSL, CPO & MTS",
+      "Authentic timer, question palette & instant score analysis",
+      "Study mode with bilingual explanations and bookmark vault",
+    ],
+  },
+  {
+    id: "current-affairs",
+    src: "/app-showcase/04-current-affairs.jpg",
+    tabLabel: "Current Affairs",
+    headline: "Daily Current Affairs & GK",
+    subheadline:
+      "Exam-focused daily summaries with bullet notes, static GK highlights, and smooth card-by-card swipe reading.",
+    badge: "Daily Updates",
+    highlights: [
+      "Crisp vertical swipe view and fast virtualized List view",
+      "Bilingual English & Hindi toggle with category filters",
+      "Dedicated daily Current Affairs practice quiz tab",
+    ],
+  },
+  {
+    id: "vocab-studio",
+    src: "/app-showcase/05-vocab-studio.jpg",
+    tabLabel: "Vocab Studio",
+    headline: "Master SSC Vocabulary & RC",
+    subheadline:
+      "Daily rotated words, idioms, one-word substitutions, synonyms/antonyms, flashcards, and Editorial RC quizzes.",
+    badge: "Daily Vocab",
+    highlights: [
+      "Fresh daily vocabulary rotation every midnight (IST)",
+      "Multi-set Reading Comprehension + Grammar quizzes",
+      "Interactive flashcards with pronunciation & saved deck",
+    ],
+  },
+  {
+    id: "speed-tests",
+    src: "/app-showcase/06-speed-tests.jpg",
     tabLabel: "Speed Tests",
-    headline: "Beat the Clock with Custom Speed Tests",
-    subheadline: "Pick your subject (Mixed, Quant, Reasoning, English, GK/GA) and question count (10 / 15 / 25 Qs).",
-    badge: "Timed Sprints",
+    headline: "Custom Speed Tests",
+    subheadline:
+      "Pick your subject (Mixed, Quant, Reasoning, English, GK/GA) and question count for targeted timed practice.",
+    badge: "Timed Practice",
     highlights: [
-      "Custom 10 Qs, 15 Qs (12 min) & 25 Qs speed tests",
-      "Fresh randomized PYQs on every attempt",
-      "Instant accuracy % & score history tracking",
+      "Choose 10, 15, or 25 questions with instant scoring",
+      "Fresh randomized PYQs & topic questions every attempt",
+      "Track accuracy, average pace per question & score trends",
     ],
   },
   {
-    id: "readiness",
-    src: "/app-showcase/04-exam-readiness.jpg",
-    tabLabel: "Readiness",
-    headline: "Know Your Exam Readiness & Mastery",
-    subheadline: "Track live accuracy, seconds-per-question pace, subject mastery bars, and 7-test progression.",
-    badge: "Smart Analytics",
-    highlights: [
-      "Overall Readiness % + Best Accuracy & Speed (s/Q)",
-      "Identifies strongest section & weak subjects to boost",
-      "Suggested next practice set based on your score gaps",
-    ],
-  },
-  {
-    id: "daily-quiz",
-    src: "/app-showcase/05-daily-quiz-streak.jpg",
-    tabLabel: "Daily Quiz",
-    headline: "Daily Free Quiz & Step-by-Step Solutions",
-    subheadline: "Fresh CGL-style timed quizzes every day with detailed explanations, Save option & daily streaks.",
-    badge: "Daily Habit +XP",
-    highlights: [
-      "10 fresh exam-pattern questions every single day",
-      "Clear shortcut solutions right below every answer",
-      "Save tricky questions directly to your Cloud Vault",
-    ],
-  },
-  {
-    id: "tracker-live",
-    src: "/app-showcase/06-syllabus-tracker-live.jpg",
-    tabLabel: "Live Tracker",
-    headline: "Cloud-Synced 3-Pillar Syllabus Tracker",
-    subheadline: "Filter Pending, High-Weightage, or Mastered topics across SSC CGL, CHSL, CPO & MTS — synced with Web.",
+    id: "syllabus-tracker",
+    src: "/app-showcase/07-syllabus-tracker.jpg",
+    tabLabel: "Syllabus",
+    headline: "Smart Syllabus Tracker",
+    subheadline:
+      "Track Theory, PYQs, and Revisions chapter by chapter across every subject — synced with your web account.",
     badge: "Cloud Synced",
     highlights: [
-      "Track Theory, 50+ PYQs, High-Yield & Revision counts",
-      "Add custom chapters or subjects tailored to your plan",
-      "Arithmetic & Advance Maths instant section filters",
+      "High-weightage chapters highlighted automatically",
+      "Filter Pending, High-Yield & Completed chapters instantly",
+      "Add custom chapters and sync across phone and web",
     ],
-    isRawScreen: true,
   },
 ];
 
+export const APP_BANNER_CRACK_SSC = "/app-showcase/banner-crack-ssc.jpg";
+export const APP_BANNER_WEB_APP = "/app-showcase/banner-web-app.jpg";
 export const DEFAULT_APK_CDN_URL = "https://doc.ssczone.com/apk/SSCZone.apk";

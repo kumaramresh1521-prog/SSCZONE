@@ -14,6 +14,7 @@ import {
   Layers,
   Newspaper,
   Search,
+  Smartphone,
   Sparkles,
   Target,
   Trophy,
@@ -415,6 +416,13 @@ export default async function Home() {
                 <FileSpreadsheet className="h-4 w-4 text-amber-300 shrink-0" />
                 <span>Shift Papers</span>
               </Link>
+              <Link
+                href="/download-app"
+                className="col-span-2 sm:col-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 sm:px-5 py-3 text-xs sm:text-sm font-black text-slate-950 shadow-lg transition-all whitespace-nowrap"
+              >
+                <Smartphone className="h-4 w-4 shrink-0" />
+                <span>Get Android App (Free)</span>
+              </Link>
             </div>
 
             {/* Trending Quick Links (smooth swipe strip on mobile) */}
@@ -553,6 +561,9 @@ export default async function Home() {
           ))}
         </div>
       </div>
+
+      {/* 2.5. OFFICIAL ANDROID APP SHOWCASE (Moved up for immediate visibility) */}
+      <MobileAppShowcaseSection release={appRelease} />
 
       {/* 3. COMPLETE PLATFORM OVERVIEW (8-Card Bento) */}
       <PlatformBentoSection
@@ -764,9 +775,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* 10. OFFICIAL ANDROID APP SHOWCASE */}
-      <MobileAppShowcaseSection release={appRelease} />
-
       {/* 11. PROVEN 4-STAGE PREPARATION BLUEPRINT */}
       <PreparationRoadmapSection />
 
@@ -825,6 +833,13 @@ export default async function Home() {
               >
                 <span>{homeConfig.ctaBanner?.buttonText || "Start Free Practice"}</span>
                 <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/download-app"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-5 py-3 text-xs font-black text-slate-950 transition-colors"
+              >
+                <Smartphone className="w-4 h-4" />
+                <span>Get Android App</span>
               </Link>
               <Link
                 href="/current-affairs"

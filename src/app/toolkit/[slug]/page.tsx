@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getCandidateToolsAsync, CandidateTool } from "@/lib/candidate-tools-store";
 import { renderToolMarkdown } from "@/lib/tool-markdown";
+import { buildPageMetadata } from "@/lib/seo-store";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, ExternalLink } from "lucide-react";
@@ -31,13 +32,16 @@ export async function generateMetadata({
   const tool = tools.find((t) => t.id === slug || slugify(t.title) === slug);
 
   if (!tool) {
-    return { title: "Tool Not Found — SSCZone" };
+    return {
+      title: "Tool Not Found — SSCZone",
+      robots: { index: false, follow: true },
+    };
   }
 
-  return {
-    title: `${tool.title} — SSCZone Candidate Tools`,
+  return buildPageMetadata(`/toolkit/${getToolSlug(tool)}`, {
+    title: `${tool.title} — Candidate Tools`,
     description: tool.description,
-  };
+  });
 }
 
 // ─── Page Component ─────────────────────────────────────────────────────────

@@ -133,7 +133,8 @@ export function generateQuestionJsonLd(
   examTitle?: string,
   isPyqPaper?: boolean,
   paperTitle?: string,
-  paperId?: number
+  paperId?: number,
+  options?: { paperSlug?: string; topicSlug?: string }
 ) {
   const rawPrompt = extractCleanQuestionPrompt(question.question_text || "");
   const cleanPrompt = (rawPrompt.replace(/\s+/g, " ").trim()) || (question.image_url ? `Figure Question #${question.id}` : `SSC Question #${question.id}`);
@@ -175,7 +176,9 @@ export function generateQuestionJsonLd(
           "@type": "ListItem",
           "position": 3,
           "name": paperTitle || "Shift Paper",
-          "item": paperId ? `https://ssczone.com/take-test/${paperId}` : "https://ssczone.com/papers",
+          "item": options?.paperSlug
+            ? `https://ssczone.com/take-test/${options.paperSlug}`
+            : (paperId ? `https://ssczone.com/take-test/${paperId}` : "https://ssczone.com/papers"),
         },
         {
           "@type": "ListItem",
@@ -201,7 +204,11 @@ export function generateQuestionJsonLd(
           "@type": "ListItem",
           "position": 3,
           "name": pyqTag ? `${pyqTag} (PYQ)` : (topicTitle || "Practice"),
-          "item": pyqTag ? "https://ssczone.com/papers" : (question.topic_id ? `https://ssczone.com/practice/${question.topic_id}` : "https://ssczone.com"),
+          "item": pyqTag
+            ? "https://ssczone.com/papers"
+            : (options?.topicSlug
+              ? `https://ssczone.com/practice/${options.topicSlug}`
+              : (question.topic_id ? `https://ssczone.com/practice/${question.topic_id}` : "https://ssczone.com")),
         },
         {
           "@type": "ListItem",
@@ -224,7 +231,6 @@ export function generateQuestionJsonLd(
           "name": cleanPrompt,
           "text": question.question_text || "Solve the figure pattern in the question image.",
           "answerCount": 4,
-          "upvoteCount": 24,
           ...(resolvedQuestionImg ? { "image": [resolvedQuestionImg] } : {}),
           "suggestedAnswer": Object.entries(optionsMap).map(([key, val]) => {
             const optImg = question[`option_${key.toLowerCase()}_image_url`];
@@ -232,14 +238,12 @@ export function generateQuestionJsonLd(
             return {
               "@type": "Answer",
               "text": `(${key}) ${val || "Figure"}`,
-              "upvoteCount": key === correctLetter ? 24 : 0,
               ...(resolvedOptImg ? { "image": [resolvedOptImg] } : {}),
             };
           }),
           "acceptedAnswer": {
             "@type": "Answer",
             "text": `Correct Answer: (${correctLetter}) ${correctText || "Correct Figure"}\n\nExplanation: ${explanation}`,
-            "upvoteCount": 48,
             ...(resolvedCorrectOptImg ? { "image": [resolvedCorrectOptImg] } : {}),
           },
         },

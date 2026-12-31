@@ -144,7 +144,8 @@ export default async function QuestionPage({ params }: PageProps) {
       exam?.title,
       true,
       paper?.title,
-      paper?.id
+      paper?.id,
+      { paperSlug: paper ? getPaperSlug(paper) : undefined }
     );
 
     return (
@@ -321,7 +322,16 @@ export default async function QuestionPage({ params }: PageProps) {
   const exam = subject?.exams;
 
   // Structured Schema for Google
-  const jsonLd = generateQuestionJsonLd(question, fullUrl, topic?.title, exam?.title);
+  const jsonLd = generateQuestionJsonLd(
+    question,
+    fullUrl,
+    topic?.title,
+    exam?.title,
+    false,
+    undefined,
+    undefined,
+    { topicSlug: topic?.slug || undefined }
+  );
 
   return (
     <div className="min-h-screen bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-20">

@@ -14,19 +14,63 @@ export default function BlogContentInteractive({ content }: Props) {
   // Check if content has language sections
   const hasMultipleLangs = content.includes("lang-en") && content.includes("lang-hi");
 
-  // Split content at midpoint for mid-article ad placement
+  // Split content safely at a top-level </p> or <hr> boundary for mid-article ad placement.
+  // Never split inside bilingual .lang-en/.lang-hi wrappers, <div> cards, <table>, <svg>, or <figure>.
   const { part1, part2 } = useMemo(() => {
-    const matches = [...content.matchAll(/<\/p>|<hr\s*\/?>/gi)];
-    if (matches.length >= 3) {
-      const targetMatch = matches[Math.min(3, Math.floor(matches.length / 2))];
-      const splitIdx = targetMatch.index! + targetMatch[0].length;
+    if (hasMultipleLangs || /<div\b[^>]*class=["'][^"']*(?:lang-en|lang-hi)/i.test(content)) {
+      return { part1: content, part2: null };
+    }
+
+    const tokenRe = /<\/?(div|table|svg|figure|section|ul|ol|p)\b[^>]*>|<hr\s*\/?>/gi;
+    const depth: Record<string, number> = {
+      div: 0,
+      table: 0,
+      svg: 0,
+      figure: 0,
+      section: 0,
+      ul: 0,
+      ol: 0,
+      p: 0,
+    };
+    const safeBreaks: number[] = [];
+    let match: RegExpExecArray | null;
+
+    while ((match = tokenRe.exec(content)) !== null) {
+      const full = match[0];
+      const isHr = /^<hr/i.test(full);
+      const isClosing = full.startsWith("</");
+      const isSelfClosing = full.endsWith("/>");
+      const tag = (match[1] || "").toLowerCase();
+
+      if (!isHr && !isSelfClosing && tag in depth) {
+        depth[tag] = Math.max(0, depth[tag] + (isClosing ? -1 : 1));
+      }
+
+      const allClosed =
+        depth.div === 0 &&
+        depth.table === 0 &&
+        depth.svg === 0 &&
+        depth.figure === 0 &&
+        depth.section === 0 &&
+        depth.ul === 0 &&
+        depth.ol === 0 &&
+        depth.p === 0;
+
+      if (allClosed && (isHr || (isClosing && tag === "p"))) {
+        safeBreaks.push(match.index + full.length);
+      }
+    }
+
+    if (safeBreaks.length >= 3) {
+      const splitIdx = safeBreaks[Math.min(3, Math.floor(safeBreaks.length / 2))];
       return {
         part1: content.slice(0, splitIdx),
         part2: content.slice(splitIdx),
       };
     }
+
     return { part1: content, part2: null };
-  }, [content]);
+  }, [content, hasMultipleLangs]);
 
   useEffect(() => {
     // Interactive MCQ / Quiz option selection handler

@@ -308,23 +308,37 @@ export default function AdminReportsPage() {
     }
   }
 
-  async function updateStatus(reportId: number | string, newStatus: string, recordSource?: string) {
+  async function updateStatus(
+    reportId: number | string,
+    newStatus: string,
+    recordSource?: string,
+    adminNote?: string
+  ) {
     setReports((prev) =>
       prev.map((r: any) => (String(r.id) === String(reportId) ? { ...r, status: newStatus } : r))
     );
-    toast.success(`Report marked as ${newStatus}!`);
 
     try {
-      await fetch("/api/reports", {
+      const res = await fetch("/api/reports", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: reportId,
           status: newStatus,
           record_source: recordSource,
+          ...(adminNote ? { admin_note: adminNote } : {}),
         }),
       });
-    } catch {}
+      const json = await res.json().catch(() => null);
+      const nr = json?.notifyResult;
+      if (newStatus === "resolved" && nr && (nr.appSent > 0 || nr.webSent > 0)) {
+        toast.success(`Resolved & user notified (${nr.appSent} app, ${nr.webSent} web)!`);
+      } else {
+        toast.success(`Report marked as ${newStatus}!`);
+      }
+    } catch {
+      toast.success(`Report marked as ${newStatus}!`);
+    }
   }
 
   async function deleteReport(reportId: number | string, recordSource?: string) {
@@ -545,7 +559,18 @@ export default function AdminReportsPage() {
                       {/* Mark Resolved / Pending Toggle */}
                       {rep.status === "pending" ? (
                         <button
-                          onClick={() => updateStatus(rep.id, "resolved", rep.record_source)}
+                          onClick={() => {
+                            let note = "";
+                            if (rep.user_id) {
+                              const raw = window.prompt(
+                                "Optional reply message for the user who reported this (leave blank for default thank-you):",
+                                ""
+                              );
+                              if (raw === null) return;
+                              note = raw;
+                            }
+                            void updateStatus(rep.id, "resolved", rep.record_source, note);
+                          }}
                           className="flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-emerald-950/80 px-3.5 py-2 text-xs font-black text-emerald-300 hover:bg-emerald-900 transition-all cursor-pointer shadow-xs"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />

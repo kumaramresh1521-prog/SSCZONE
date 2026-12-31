@@ -47,19 +47,24 @@ export default function WebPushPrompt() {
         if (!mounted) return;
         setPublicKey(json.publicKey);
 
-        // If user already granted permission, ensure subscription is synced silently
+        // If user already granted permission, ensure subscription is synced silently (links logged-in userId/isAdmin too)
         if (Notification.permission === "granted") {
-          const existing = await reg.pushManager.getSubscription();
-          if (!existing) {
-            const created = await reg.pushManager.subscribe({
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            sub = await reg.pushManager.subscribe({
               userVisibleOnly: true,
               applicationServerKey: urlBase64ToUint8Array(json.publicKey) as BufferSource,
             });
+          }
+          const syncFlag = "ssczone_web_push_synced_ts";
+          const lastSync = Number(window.sessionStorage.getItem(syncFlag) || "0");
+          if (!lastSync || Date.now() - lastSync > 10 * 60 * 1000) {
+            window.sessionStorage.setItem(syncFlag, String(Date.now()));
             await fetch("/api/web-push/subscribe", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                subscription: created.toJSON(),
+                subscription: sub.toJSON(),
                 pagePath: window.location.pathname,
               }),
             });

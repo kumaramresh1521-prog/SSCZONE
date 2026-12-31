@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase-server";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import {
   removeWebPushSubscription,
   saveWebPushSubscription,
@@ -18,15 +20,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid push subscription payload" }, { status: 400 });
     }
 
+    // Derive userId & isAdmin strictly server-side from verified session (never trust client body)
+    let userId: string | null = null;
+    let isAdmin = false;
+    try {
+      const supabase = await createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user?.id) {
+        userId = user.id;
+        const { data: prof } = await supabaseAdmin
+          .from("profiles")
+          .select("is_admin")
+          .eq("id", user.id)
+          .maybeSingle();
+        isAdmin = Boolean(prof?.is_admin);
+      }
+    } catch {}
+
     const result = await saveWebPushSubscription({
       endpoint,
       expirationTime: typeof sub?.expirationTime === "number" ? sub.expirationTime : null,
       keys: { p256dh, auth },
       userAgent: req.headers.get("user-agent") || "",
       pagePath: typeof body?.pagePath === "string" ? body.pagePath : "/",
+      userId,
+      isAdmin,
     });
 
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ success: true, ...result, linkedUser: Boolean(userId) });
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message || "Failed to save subscription" },

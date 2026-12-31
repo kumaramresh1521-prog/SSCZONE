@@ -3,6 +3,10 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { getAdsConfigAsync } from "@/lib/ads-store";
 import { getWebPushStats } from "@/lib/web-push-server";
 import { requireAdmin } from "@/lib/api-auth";
+import {
+  WEB_LIVE_TELEMETRY_KEY,
+  getAdminLiveAlertsState,
+} from "@/lib/push-notify-helpers";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -42,6 +46,8 @@ export async function GET() {
       pushDevicesRes,
       cleanupStatsRes,
       webPushStatsRes,
+      webLiveRes,
+      liveAlertsStateRes,
     ] = await Promise.allSettled([
       supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
       supabaseAdmin
@@ -85,6 +91,12 @@ export async function GET() {
         .eq("key", "mobile_push_cleanup_stats")
         .maybeSingle(),
       getWebPushStats(),
+      supabaseAdmin
+        .from("site_settings")
+        .select("value, updated_at")
+        .eq("key", WEB_LIVE_TELEMETRY_KEY)
+        .maybeSingle(),
+      getAdminLiveAlertsState(),
     ]);
 
     const getCount = (res: PromiseSettledResult<any>) =>
@@ -256,6 +268,55 @@ export async function GET() {
             last24h: 0,
           };
 
+    // Website Live Presence Telemetry
+    const rawWeb =
+      webLiveRes.status === "fulfilled" && webLiveRes.value?.data?.value
+        ? webLiveRes.value.data.value
+        : {};
+    const webByDate: Record<string, { pings: number; approxUnique: number }> =
+      rawWeb?.byDate && typeof rawWeb.byDate === "object" ? rawWeb.byDate : {};
+    const webSessions: Record<string, any> =
+      rawWeb?.activeNowSessions && typeof rawWeb.activeNowSessions === "object"
+        ? rawWeb.activeNowSessions
+        : {};
+    let webOnline15m = 0;
+    let webOnline60m = 0;
+    let webLoggedIn15m = 0;
+    for (const s of Object.values(webSessions)) {
+      const ts = typeof s === "number" ? s : Number(s?.ts || 0);
+      if (!ts) continue;
+      const age = nowMs - ts;
+      if (age <= 60 * 60 * 1000) webOnline60m += 1;
+      if (age <= 15 * 60 * 1000) {
+        webOnline15m += 1;
+        if (s && typeof s === "object" && s.userId) webLoggedIn15m += 1;
+      }
+    }
+    const rawTopPaths =
+      rawWeb?.topPathsByDate?.[todayKey] && typeof rawWeb.topPathsByDate[todayKey] === "object"
+        ? (rawWeb.topPathsByDate[todayKey] as Record<string, number>)
+        : {};
+    const topPages = Object.entries(rawTopPaths)
+      .sort((a, b) => Number(b[1]) - Number(a[1]))
+      .slice(0, 5)
+      .map(([path, hits]) => ({ path, hits: Number(hits || 0) }));
+
+    const webLive = {
+      onlineNow15m: webOnline15m,
+      onlineNow60m: webOnline60m,
+      loggedInNow15m: webLoggedIn15m,
+      todayPings: Number(webByDate[todayKey]?.pings || 0),
+      todayApproxVisitors: Number(webByDate[todayKey]?.approxUnique || 0),
+      totalPings: Number(rawWeb?.totalPings || 0),
+      lastPingAt: rawWeb?.lastPingAt || null,
+      topPages,
+    };
+
+    const liveAlertsState =
+      liveAlertsStateRes.status === "fulfilled" && liveAlertsStateRes.value
+        ? liveAlertsStateRes.value
+        : { threshold: 5, cooldownMinutes: 30, lastAlertAt: null, alerts: [] };
+
     return NextResponse.json(
       {
         checkedAt: nowIso,
@@ -281,6 +342,14 @@ export async function GET() {
           slots: adSlots,
         },
         pingSummary,
+        webLive,
+        combinedLive15m: onlineNow15m + webOnline15m,
+        liveAlerts: {
+          threshold: liveAlertsState.threshold,
+          lastAlertAt: liveAlertsState.lastAlertAt,
+          unreadCount: liveAlertsState.alerts.filter((a) => !a.read).length,
+          recent: liveAlertsState.alerts.slice(0, 10),
+        },
         registeredDevices: {
           total: devList.length,
           playCount,

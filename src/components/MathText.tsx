@@ -68,9 +68,23 @@ function renderImageTag(src: string, alt: string): string {
   );
 }
 
+function normalizeCollapsedPipeTables(input: string): string {
+  if (!input.includes("|")) return input;
+  return input
+    .split(/\r?\n/)
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) return line;
+      // Only split collapsed single-line rows when an inline Markdown separator `| --- |` sits after `| |`
+      if (!/\|[ \t]*\|[ \t]*:?-{2,}:?[ \t]*\|/.test(trimmed)) return line;
+      return line.replace(/([^|\n])[ \t]*\|[ \t]*\|[ \t]*(?=[^|\s])/g, "$1 |\n| ");
+    })
+    .join("\n");
+}
+
 function renderMarkdownTable(block: string): string {
-  // Normalize any inline collapsed rows `| |` into newlines
-  const normalizedBlock = block.replace(/\|\s*\|/g, "|\n|");
+  // Normalize only truly collapsed single-line rows without breaking valid empty corner cells like `| | 0 | 1 |`
+  const normalizedBlock = normalizeCollapsedPipeTables(block);
   const rawLines = normalizedBlock.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (rawLines.length < 2) return block;
 
@@ -244,8 +258,8 @@ function formatRawMathText(plainText: string): string {
   preProcessed = preProcessed.replace(/\\(?!(?:d?frac|tfrac|sqrt)\b)[a-zA-Z]+\b/g, '');
 
   // 0. Extract and pre-render any Markdown tables
-  // Un-collapse any single-line collapsed pipe tables: e.g. `| 22 | 44 | 36 | | 16 | 28 | 24 |`
-  preProcessed = preProcessed.replace(/\|\s*\|/g, '|\n|');
+  // Un-collapse single-line collapsed pipe tables without breaking valid empty corner cells like `| | 0 | 1 |`
+  preProcessed = normalizeCollapsedPipeTables(preProcessed);
   const tablePlaceholders: string[] = [];
   const tableRegex = /(?:^[ \t]*\|[^\n]+\|[ \t]*(?:\r?\n|$)){2,}/gm;
   let textWithoutTables = preProcessed.replace(tableRegex, (block) => {

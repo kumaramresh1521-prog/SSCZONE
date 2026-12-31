@@ -11,6 +11,7 @@ import TopGovernmentDisclaimer from "@/components/TopGovernmentDisclaimer";
 import AppAnnouncementStrip from "@/components/AppAnnouncementStrip";
 import AdBannerSlot from "@/components/AdBannerSlot";
 import WebPushPrompt from "@/components/WebPushPrompt";
+import WebPresenceTracker from "@/components/WebPresenceTracker";
 import { TopDisclaimerConfig } from "@/lib/static-pages-store";
 import type { MenuItemConfig } from "@/lib/navigation-types";
 import type { FooterConfig } from "@/lib/footer-types";
@@ -64,6 +65,7 @@ export default function MainLayoutWrapper({
       <Footer initialConfig={initialFooterConfig} />
       <MobileBottomNav />
       <WebPushPrompt />
+      <WebPresenceTracker />
       <div className="fixed bottom-14 sm:bottom-4 inset-x-0 z-40 px-3 pointer-events-none">
         <div className="max-w-3xl mx-auto pointer-events-auto">
           <AdBannerSlot slotKey="global_bottom_bar" />

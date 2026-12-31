@@ -46,6 +46,7 @@ import {
   syncUserBookmarksWithSupabase,
   UserCollectedQuestion,
 } from "@/lib/user-attempts-store";
+import MyReportsCard from "@/components/MyReportsCard";
 
 export default function DashboardPage() {
   const [user, setUser] = useState<any>(null);
@@ -1552,6 +1553,9 @@ export default function DashboardPage() {
                 </div>
               </div>
             )}
+
+            {/* 2B. MY REPORTED QUESTIONS STATUS & REPLIES */}
+            <MyReportsCard />
 
             {/* 3. ASPIRANT TOOLKIT SHORTCUTS */}
             <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs text-left space-y-4">

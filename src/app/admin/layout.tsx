@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import AdminLiveAlertsBell from "@/components/AdminLiveAlertsBell";
 
 type MenuItem = {
   label: string;
@@ -217,6 +218,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="topbar-right">
+            <AdminLiveAlertsBell />
             <div
               className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-semibold"
               title="Stealth Mode: Direct /admin access returns 404 for outsiders. Secret key gate or admin auth required."

@@ -153,6 +153,33 @@ interface TelemetryData {
     desktopCount: number;
     last24h: number;
   };
+  webLive?: {
+    onlineNow15m: number;
+    onlineNow60m: number;
+    loggedInNow15m: number;
+    todayPings: number;
+    todayApproxVisitors: number;
+    totalPings: number;
+    lastPingAt: string | null;
+    topPages: Array<{ path: string; hits: number }>;
+  };
+  combinedLive15m?: number;
+  liveAlerts?: {
+    threshold: number;
+    lastAlertAt: string | null;
+    unreadCount: number;
+    recent: Array<{
+      id: string;
+      totalLive15m: number;
+      appLive15m: number;
+      webLive15m: number;
+      message: string;
+      triggeredAt: string;
+      read: boolean;
+      appPushSent: number;
+      webPushSent: number;
+    }>;
+  };
 }
 
 export default function MobileAppAdminPage() {
@@ -4342,23 +4369,80 @@ export default function MobileAppAdminPage() {
                   })}
                 </div>
 
-                {/* Realtime, Installed, Active, New Installs, Uninstalled & Web Push */}
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3.5 dark:border-emerald-800/60 dark:bg-emerald-950/30">
+                {/* Realtime Live Users — Separate App & Website Cards + 5+ Alert Status */}
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 dark:border-emerald-800/60 dark:bg-emerald-950/30">
                     <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                        Realtime Users (15m)
+                      <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                        📱 App Realtime Users (15m)
                       </p>
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
                     </div>
-                    <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                    <p className="mt-1.5 text-3xl font-black text-slate-900 dark:text-white tabular-nums">
                       {telemetry?.pingSummary?.onlineNow15m ?? 0}
                     </p>
                     <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                      Last 60 min: ~{telemetry?.pingSummary?.onlineNow60m ?? 0} devices
+                      Last 60 min: ~{telemetry?.pingSummary?.onlineNow60m ?? 0} devices · Today:{" "}
+                      {telemetry?.pingSummary?.todayApproxDevices ?? 0} approx devices
                     </p>
                   </div>
 
+                  <div className="rounded-xl border border-sky-300 bg-sky-50/70 p-4 dark:border-sky-800/60 dark:bg-sky-950/30">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-sky-800 dark:text-sky-300">
+                        🌐 Website Realtime Users (15m)
+                      </p>
+                      <span className="h-2.5 w-2.5 rounded-full bg-sky-500 animate-pulse" />
+                    </div>
+                    <p className="mt-1.5 text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                      {telemetry?.webLive?.onlineNow15m ?? 0}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                      Last 60 min: ~{telemetry?.webLive?.onlineNow60m ?? 0} visitors · Logged in:{" "}
+                      {telemetry?.webLive?.loggedInNow15m ?? 0} · Today:{" "}
+                      {telemetry?.webLive?.todayApproxVisitors ?? 0} visitors
+                    </p>
+                    {(telemetry?.webLive?.topPages || []).length > 0 && (
+                      <p className="mt-1 truncate text-[10px] text-sky-700/80 dark:text-sky-300/80">
+                        Top:{" "}
+                        {(telemetry?.webLive?.topPages || [])
+                          .slice(0, 3)
+                          .map((p) => `${p.path} (${p.hits})`)
+                          .join(" · ")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Combined 5+ Live Users Alert Summary */}
+                <div
+                  className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                    (telemetry?.combinedLive15m ?? 0) >= (telemetry?.liveAlerts?.threshold ?? 5)
+                      ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200"
+                      : "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300"
+                  }`}
+                >
+                  <span>
+                    <strong className="font-black">
+                      Combined Live (App + Web): {telemetry?.combinedLive15m ?? 0}
+                    </strong>{" "}
+                    · Auto-alert triggers at{" "}
+                    <strong className="font-black">
+                      {telemetry?.liveAlerts?.threshold ?? 5}+ active users
+                    </strong>
+                    {telemetry?.liveAlerts?.lastAlertAt
+                      ? ` · Last alert: ${new Date(telemetry.liveAlerts.lastAlertAt).toLocaleString("en-IN")}`
+                      : ""}
+                  </span>
+                  {(telemetry?.liveAlerts?.unreadCount ?? 0) > 0 && (
+                    <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">
+                      {telemetry?.liveAlerts?.unreadCount} Unread
+                    </span>
+                  )}
+                </div>
+
+                {/* Installed, Active, New Installs, Uninstalled & Web Push */}
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 dark:border-indigo-900/40 dark:bg-indigo-950/20">
                     <p className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
                       All Installed Devices

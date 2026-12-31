@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { createClient } from "@/lib/supabase-server";
+import {
+  REPORT_RESOLUTIONS_KEY,
+  notifyUserById,
+  type ReportResolutionMeta,
+} from "@/lib/push-notify-helpers";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -441,17 +446,21 @@ export async function GET(request: Request) {
   }
 }
 
-// PATCH /api/reports - Admin resolving or updating status of a report
+// PATCH /api/reports - Admin resolving or updating status of a report (+ optional user notification)
 export async function PATCH(request: Request) {
   if (!(await isUserAdmin())) {
     return NextResponse.json({ error: "Unauthorized: Admin privileges required" }, { status: 403 });
   }
 
   try {
-    const { id, status, record_source } = await request.json();
+    const { id, status, record_source, admin_note } = await request.json();
     if (!id || !status) {
       return NextResponse.json({ error: "id and status are required" }, { status: 400 });
     }
+
+    const cleanNote = typeof admin_note === "string" ? admin_note.trim().slice(0, 400) : "";
+    let reportUserId: string | null = null;
+    let reportQuestionId: number | string | null = null;
 
     if (record_source === "blogs_sys" || (typeof id === "string" && id.includes("-"))) {
       const { data: blogRow, error: fetchErr } = await supabaseAdmin.from("blogs").select("content").eq("id", id).single();
@@ -459,7 +468,10 @@ export async function PATCH(request: Request) {
       if (blogRow?.content) {
         try {
           const parsed = JSON.parse(blogRow.content);
+          reportUserId = parsed.user_id || null;
+          reportQuestionId = parsed.question_id || null;
           parsed.status = status;
+          if (cleanNote) parsed.admin_note = cleanNote;
           const { error: updErr } = await supabaseAdmin
             .from("blogs")
             .update({ content: JSON.stringify(parsed), updated_at: new Date().toISOString() })
@@ -474,6 +486,14 @@ export async function PATCH(request: Request) {
         }
       }
     } else {
+      const { data: curRow } = await supabaseAdmin
+        .from("question_reports")
+        .select("user_id, question_id")
+        .eq("id", id)
+        .maybeSingle();
+      reportUserId = curRow?.user_id || null;
+      reportQuestionId = curRow?.question_id || null;
+
       const { error: updErr } = await supabaseAdmin
         .from("question_reports")
         .update({ status })
@@ -481,7 +501,60 @@ export async function PATCH(request: Request) {
       if (updErr) return NextResponse.json({ error: updErr.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, message: `Report marked as ${status}` });
+    let notifyResult = { hasUser: Boolean(reportUserId), appSent: 0, webSent: 0 };
+
+    if (status === "resolved") {
+      const nowIso = new Date().toISOString();
+      if (reportUserId) {
+        try {
+          const msgBody = cleanNote
+            ? `Question #${reportQuestionId || id}: ${cleanNote}`
+            : `Thank you for reporting! Question #${reportQuestionId || id} has been reviewed and fixed on SSCZone.`;
+          const sent = await notifyUserById(reportUserId, {
+            title: "Your Reported Question Is Fixed",
+            body: msgBody,
+            url: "/dashboard",
+            tag: `report_fixed_${id}`,
+          });
+          notifyResult = { hasUser: true, ...sent };
+        } catch {}
+      }
+
+      try {
+        const { data: existingMeta } = await supabaseAdmin
+          .from("site_settings")
+          .select("value")
+          .eq("key", REPORT_RESOLUTIONS_KEY)
+          .maybeSingle();
+        const prevMap: Record<string, ReportResolutionMeta> =
+          existingMeta?.value && typeof existingMeta.value === "object"
+            ? { ...(existingMeta.value as Record<string, ReportResolutionMeta>) }
+            : {};
+        prevMap[String(id)] = {
+          reportId: String(id),
+          adminNote: cleanNote,
+          resolvedAt: nowIso,
+          userId: reportUserId,
+          appSent: notifyResult.appSent,
+          webSent: notifyResult.webSent,
+        };
+        const entries = Object.entries(prevMap).slice(-500);
+        await supabaseAdmin.from("site_settings").upsert(
+          {
+            key: REPORT_RESOLUTIONS_KEY,
+            value: Object.fromEntries(entries),
+            updated_at: nowIso,
+          },
+          { onConflict: "key" }
+        );
+      } catch {}
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Report marked as ${status}`,
+      notifyResult,
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Failed to update report" }, { status: 500 });
   }

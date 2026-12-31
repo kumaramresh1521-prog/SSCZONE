@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { recordAndCheckLiveUsersAlert } from "@/lib/push-notify-helpers";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -249,6 +250,10 @@ export async function POST(req: NextRequest) {
       },
       { onConflict: "key" }
     );
+
+    try {
+      await recordAndCheckLiveUsersAlert();
+    } catch {}
 
     await forwardToGa4MeasurementProtocol({
       clientId: `${dailyHash}.1`,

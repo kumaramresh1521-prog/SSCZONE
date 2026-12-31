@@ -24,6 +24,8 @@ export interface StoredWebPushSubscription {
   };
   deviceType: "mobile" | "desktop";
   pagePath?: string;
+  userId?: string | null;
+  isAdmin?: boolean;
   updatedAt: string;
 }
 
@@ -85,6 +87,8 @@ export async function saveWebPushSubscription(sub: {
   keys: { p256dh: string; auth: string };
   userAgent?: string;
   pagePath?: string;
+  userId?: string | null;
+  isAdmin?: boolean;
 }): Promise<{ id: string; totalSubscribers: number }> {
   const id = hashEndpoint(sub.endpoint);
   const ua = sub.userAgent || "";
@@ -93,6 +97,7 @@ export async function saveWebPushSubscription(sub: {
     : "desktop";
 
   const map = await readWebPushSubscriptionsMap();
+  const prev = map[id];
   const nowIso = new Date().toISOString();
 
   map[id] = {
@@ -104,6 +109,8 @@ export async function saveWebPushSubscription(sub: {
     },
     deviceType,
     pagePath: (sub.pagePath || "/").slice(0, 120),
+    userId: sub.userId !== undefined ? sub.userId : prev?.userId ?? null,
+    isAdmin: sub.isAdmin !== undefined ? sub.isAdmin : prev?.isAdmin ?? false,
     updatedAt: nowIso,
   };
 

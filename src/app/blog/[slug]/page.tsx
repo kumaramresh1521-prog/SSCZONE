@@ -107,7 +107,7 @@ export async function generateMetadata(
       tags: keywordsList,
       images: blog.image_url
         ? [{ url: blog.image_url, width: 1200, height: 630, alt: blog.title }]
-        : [{ url: "https://ssczone.com/icon-512.png", width: 512, height: 512, alt: "SSCZone Logo" }],
+        : [{ url: "https://ssczone.com/og-banner.png", width: 1200, height: 630, alt: "SSCZone — SSC Exam Prep" }],
     },
     twitter: {
       card: "summary_large_image",
@@ -115,7 +115,7 @@ export async function generateMetadata(
       description: desc,
       creator: "@ssczone",
       site: "@ssczone",
-      images: blog.image_url ? [blog.image_url] : ["https://ssczone.com/icon-512.png"],
+      images: blog.image_url ? [blog.image_url] : ["https://ssczone.com/og-banner.png"],
     },
   };
 }

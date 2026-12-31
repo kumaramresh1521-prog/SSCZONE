@@ -36,12 +36,21 @@ export const metadata: Metadata = {
     url: "https://ssczone.com/download-app",
     siteName: "SSCZone",
     type: "website",
+    images: [
+      {
+        url: "/og-banner.png",
+        width: 1200,
+        height: 630,
+        alt: "Download SSCZone Android App on Google Play",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Download SSCZone Android App on Google Play",
     description:
       "Practice 194+ SSC PYQ shift papers, 20,480+ chapter MCQs, and cloud-synced syllabus tracker on Android.",
+    images: ["/og-banner.png"],
   },
   keywords: [
     "SSCZone Google Play App",

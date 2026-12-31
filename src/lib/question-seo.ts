@@ -96,7 +96,7 @@ export function buildQuestionMetadata(
   const resolvedImg = question.image_url ? resolveAssetUrl(question.image_url) : null;
   const ogImages = resolvedImg
     ? [{ url: resolvedImg, width: 800, height: 600, alt: titleString }]
-    : [{ url: "https://ssczone.com/icon-512.png", width: 512, height: 512, alt: "SSCZone" }];
+    : [{ url: "https://ssczone.com/og-banner.png", width: 1200, height: 630, alt: "SSCZone — SSC PYQs & Practice" }];
 
   return {
     title: {
@@ -118,10 +118,10 @@ export function buildQuestionMetadata(
       images: ogImages,
     },
     twitter: {
-      card: resolvedImg ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: titleString,
       description,
-      images: resolvedImg ? [resolvedImg] : ["https://ssczone.com/icon-512.png"],
+      images: resolvedImg ? [resolvedImg] : ["https://ssczone.com/og-banner.png"],
     },
   };
 }

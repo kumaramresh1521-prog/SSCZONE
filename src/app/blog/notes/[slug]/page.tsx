@@ -51,12 +51,13 @@ export async function generateMetadata(
       url: canonicalUrl,
       siteName: "SSCZone",
       type: "article",
-      images: [{ url: "https://ssczone.com/icon-512.png" }],
+      images: [{ url: "https://ssczone.com/og-banner.png", width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description: desc,
+      images: ["https://ssczone.com/og-banner.png"],
     },
   };
 }

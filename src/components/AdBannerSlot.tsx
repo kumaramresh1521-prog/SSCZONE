@@ -156,11 +156,6 @@ export default function AdBannerSlot({
         setAdStatus("unfilled");
         return true;
       }
-      const iframe = ins.querySelector("iframe");
-      if (iframe && iframe.getBoundingClientRect().height > 10) {
-        setAdStatus("filled");
-        return true;
-      }
       return false;
     };
 

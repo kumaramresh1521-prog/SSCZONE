@@ -83,8 +83,10 @@ export function sanitizeBlogContent(content: unknown) {
     },
   });
 
-  // Restore strict SVG XML camelCase standards so browser SVG parser renders perfectly
-  return clean
+  // Restore strict SVG XML camelCase standards, normalize non-breaking spaces
+  // (React-Quill often saves \u00A0 causing whole paragraphs to overflow horizontally),
+  // and wrap tables in a horizontally scrollable container for mobile devices.
+  const normalized = clean
     .replace(/<lineargradient\b/gi, "<linearGradient")
     .replace(/<\/lineargradient>/gi, "</linearGradient>")
     .replace(/<radialgradient\b/gi, "<radialGradient")
@@ -92,5 +94,15 @@ export function sanitizeBlogContent(content: unknown) {
     .replace(/\bviewbox=/gi, "viewBox=")
     .replace(/\bpreserveaspectratio=/gi, "preserveAspectRatio=")
     .replace(/\bgradientunits=/gi, "gradientUnits=")
-    .replace(/\bgradienttransform=/gi, "gradientTransform=");
+    .replace(/\bgradienttransform=/gi, "gradientTransform=")
+    .replace(/\u00a0|&nbsp;|&#160;|&#xa0;/gi, " ");
+
+  if (!/<table\b/i.test(normalized) || normalized.includes("blog-table-scroll")) {
+    return normalized;
+  }
+
+  return normalized.replace(
+    /<table\b[\s\S]*?<\/table>/gi,
+    (tableHtml) => `<div class="blog-table-scroll">${tableHtml}</div>`
+  );
 }

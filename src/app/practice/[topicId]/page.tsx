@@ -10,14 +10,15 @@ export async function generateMetadata({ params }: { params: Promise<{ topicId: 
   const isNumeric = /^\d+$/.test(topicId);
   let topicBaseTitle = "SSC Topic";
   let canonicalSlug = topicId;
+  let shouldNoindex = false;
   try {
     const supabase = await createClient();
+    let matchedTopic: { id: number; title: string; slug: string | null; subject_id?: number } | null = null;
     if (isNumeric) {
-      const { data } = await supabase.from("topics").select("title, slug").eq("id", topicId).maybeSingle();
-      if (data?.title) topicBaseTitle = data.title;
-      if (data?.slug) canonicalSlug = data.slug;
+      const { data } = await supabase.from("topics").select("id, title, slug, subject_id").eq("id", topicId).maybeSingle();
+      matchedTopic = data;
     } else {
-      let { data } = await supabase.from("topics").select("title, slug").eq("slug", topicId).maybeSingle();
+      let { data } = await supabase.from("topics").select("id, title, slug, subject_id").eq("slug", topicId).maybeSingle();
       if (!data) {
         let baseSlug = topicId.replace(/^ssc-(cgl|cpo|chsl)-/, "").replace(/^ssc-/, "");
         if (baseSlug === "lines-and-angles" || baseSlug === "geometry-question") {
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ topicId: 
           : `slug.eq.ssc-${baseSlug},slug.eq.${baseSlug},slug.ilike.%-${baseSlug},title.ilike.${cleanTitle},title.ilike.${wildcardTitle}`;
         const { data: fallbackData } = await supabase
           .from("topics")
-          .select("title, slug")
+          .select("id, title, slug, subject_id")
           .in("subject_id", [1, 2, 3, 4])
           .or(orFilter)
           .order("id", { ascending: true })
@@ -39,16 +40,62 @@ export async function generateMetadata({ params }: { params: Promise<{ topicId: 
           .maybeSingle();
         data = fallbackData;
       }
-      if (data?.title) topicBaseTitle = data.title;
-      if (data?.slug) canonicalSlug = data.slug;
+      matchedTopic = data;
+    }
+
+    if (matchedTopic) {
+      if (matchedTopic.title) topicBaseTitle = matchedTopic.title;
+      if (matchedTopic.slug) canonicalSlug = matchedTopic.slug;
+
+      // Check direct question count: if empty, canonicalize shared CHSL/CPO topics to the master topic
+      // with questions (prevents 3x duplicate canonical conflicts), or noindex truly empty chapters.
+      const { count: directCount } = await supabase
+        .from("questions")
+        .select("id", { count: "exact", head: true })
+        .eq("topic_id", matchedTopic.id)
+        .eq("is_active", true);
+
+      if ((directCount || 0) === 0) {
+        const { data: siblingTopics } = await supabase
+          .from("topics")
+          .select("id, slug")
+          .ilike("title", matchedTopic.title.trim())
+          .neq("id", matchedTopic.id)
+          .order("id", { ascending: true });
+
+        let masterSlug: string | null = null;
+        for (const sib of siblingTopics || []) {
+          const { count: sibCount } = await supabase
+            .from("questions")
+            .select("id", { count: "exact", head: true })
+            .eq("topic_id", sib.id)
+            .eq("is_active", true);
+          if ((sibCount || 0) > 0 && sib.slug) {
+            masterSlug = sib.slug;
+            break;
+          }
+        }
+        if (masterSlug) {
+          canonicalSlug = masterSlug;
+        } else {
+          shouldNoindex = true;
+        }
+      }
     }
   } catch {}
 
   const topicHeading = topicBaseTitle === "SSC Topic" ? "Practice MCQs" : `${topicBaseTitle} MCQs Practice`;
-  return buildPageMetadata(`/practice/${canonicalSlug}`, {
+  const meta = await buildPageMetadata(`/practice/${canonicalSlug}`, {
     title: `${topicHeading} — Bilingual Test & Solutions`,
     description: `Practice ${topicBaseTitle} MCQs topic-by-topic for SSC CGL, CHSL, CPO, MTS & Railways with instant bilingual explanations, formulas, and timed tests.`,
   });
+  if (shouldNoindex) {
+    return {
+      ...meta,
+      robots: { index: false, follow: true },
+    };
+  }
+  return meta;
 }
 
 export const revalidate = 1800; // 30-minute ISR cache

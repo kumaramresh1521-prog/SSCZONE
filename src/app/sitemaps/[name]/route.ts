@@ -139,7 +139,13 @@ async function buildMainSitemap(baseUrl: string): Promise<SitemapEntry[]> {
   // Fetch exams, topics, blogs, papers, notes, and Cloudflare D1 dictionary slugs in parallel
   const [examsRes, topicsRes, blogsRes, papersRes, notesRes, cfSlugs] = await Promise.allSettled([
     supabaseAdmin.from("exams").select("slug").eq("is_active", true).order("id", { ascending: true }),
-    supabaseAdmin.from("topics").select("id, slug").eq("is_active", true).order("id", { ascending: true }).limit(1000),
+    supabaseAdmin
+      .from("topics")
+      .select("id, slug, subjects!inner(exams!inner(slug))")
+      .eq("is_active", true)
+      .eq("subjects.exams.slug", "ssc-cgl")
+      .order("id", { ascending: true })
+      .limit(1000),
     supabaseAdmin
       .from("blogs")
       .select("slug, updated_at, created_at")
@@ -187,7 +193,30 @@ async function buildMainSitemap(baseUrl: string): Promise<SitemapEntry[]> {
   }
 
   if (topicsRes.status === "fulfilled" && topicsRes.value.data) {
-    for (const t of topicsRes.value.data) {
+    const cglTopics = topicsRes.value.data as Array<{ id: number; slug: string | null }>;
+    // Include only primary SSC CGL chapters that actually have active questions (excludes 152 duplicate CHSL/CPO & empty topics).
+    const nonEmptyFlags: boolean[] = new Array(cglTopics.length).fill(false);
+    const BATCH = 15;
+    for (let i = 0; i < cglTopics.length; i += BATCH) {
+      const slice = cglTopics.slice(i, i + BATCH);
+      await Promise.all(
+        slice.map(async (t, offset) => {
+          try {
+            const { count } = await supabaseAdmin
+              .from("questions")
+              .select("id", { count: "exact", head: true })
+              .eq("topic_id", t.id)
+              .eq("is_active", true);
+            nonEmptyFlags[i + offset] = (count || 0) > 0;
+          } catch {
+            nonEmptyFlags[i + offset] = false;
+          }
+        })
+      );
+    }
+    for (let i = 0; i < cglTopics.length; i++) {
+      if (!nonEmptyFlags[i]) continue;
+      const t = cglTopics[i];
       entries.push({ url: `${baseUrl}/practice/${t.slug || t.id}`, changefreq: "daily", priority: 0.8 });
     }
   }

@@ -30,33 +30,39 @@ export async function GET() {
     });
   }
 
-  let bankCount = 0;
-  let pyqCount = 0;
-  try {
-    const [bankRes, pyqRes] = await Promise.all([
-      supabaseAdmin
-        .from("questions")
-        .select("id", { count: "exact", head: true })
-        .eq("is_active", true),
-      supabaseAdmin
-        .from("paper_questions")
-        .select("id", { count: "exact", head: true }),
-    ]);
-    bankCount = bankRes.count || 0;
-    pyqCount = pyqRes.count || 0;
-  } catch (e) {
-    console.error("Sitemap index count error:", e);
-  }
-
-  const bankPages = Math.max(0, Math.ceil(bankCount / SITEMAP_CHUNK_SIZE));
-  const pyqPages = Math.max(0, Math.ceil(pyqCount / SITEMAP_CHUNK_SIZE));
-
+  // Recovery mode: keep sitemap.xml focused on high-value pages (main.xml) by default.
+  // Set SITEMAP_INCLUDE_QUESTIONS=true to re-enable bank-1..N and pyq-1..N question sitemaps.
+  const includeQuestionSitemaps = process.env.SITEMAP_INCLUDE_QUESTIONS === "true";
   const sitemapUrls: string[] = [`${baseUrl}/sitemaps/main.xml`];
-  for (let i = 1; i <= bankPages; i++) {
-    sitemapUrls.push(`${baseUrl}/sitemaps/bank-${i}.xml`);
-  }
-  for (let i = 1; i <= pyqPages; i++) {
-    sitemapUrls.push(`${baseUrl}/sitemaps/pyq-${i}.xml`);
+
+  if (includeQuestionSitemaps) {
+    let bankCount = 0;
+    let pyqCount = 0;
+    try {
+      const [bankRes, pyqRes] = await Promise.all([
+        supabaseAdmin
+          .from("questions")
+          .select("id", { count: "exact", head: true })
+          .eq("is_active", true),
+        supabaseAdmin
+          .from("paper_questions")
+          .select("id", { count: "exact", head: true }),
+      ]);
+      bankCount = bankRes.count || 0;
+      pyqCount = pyqRes.count || 0;
+    } catch (e) {
+      console.error("Sitemap index count error:", e);
+    }
+
+    const bankPages = Math.max(0, Math.ceil(bankCount / SITEMAP_CHUNK_SIZE));
+    const pyqPages = Math.max(0, Math.ceil(pyqCount / SITEMAP_CHUNK_SIZE));
+
+    for (let i = 1; i <= bankPages; i++) {
+      sitemapUrls.push(`${baseUrl}/sitemaps/bank-${i}.xml`);
+    }
+    for (let i = 1; i <= pyqPages; i++) {
+      sitemapUrls.push(`${baseUrl}/sitemaps/pyq-${i}.xml`);
+    }
   }
 
   const body = sitemapUrls

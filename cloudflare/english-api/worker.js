@@ -260,57 +260,185 @@ function buildListUpsertStmt(db, input, nowIso) {
   );
 }
 
-async function getLetterCounts(db, includeDrafts) {
-  const sql = includeDrafts
-    ? "SELECT first_letter, COUNT(*) as count FROM dictionary_words GROUP BY first_letter ORDER BY first_letter ASC"
-    : "SELECT first_letter, COUNT(*) as count FROM dictionary_words WHERE is_published = 1 GROUP BY first_letter ORDER BY first_letter ASC";
-  const res = await db.prepare(sql).all();
-  const counts = {};
-  for (const row of res.results || []) counts[row.first_letter] = Number(row.count || 0);
-  return counts;
+const WORD_STATS_META_KEY = "word_stats";
+const WORD_STATS_TTL_MS = 60 * 60 * 1000; // 1 hour self-healing TTL
+
+function buildCacheKey(url, overridePath, overrideParams) {
+  const cacheUrl = new URL(url.origin);
+  cacheUrl.pathname = (overridePath !== undefined ? overridePath : url.pathname).replace(/\/+$/, "") || "/";
+  if (overrideParams) {
+    for (const [k, v] of Object.entries(overrideParams)) {
+      if (v !== undefined && v !== null && v !== "") cacheUrl.searchParams.set(k, String(v));
+    }
+  } else {
+    url.searchParams.forEach((v, k) => cacheUrl.searchParams.set(k, v));
+  }
+  cacheUrl.searchParams.sort();
+  return new Request(cacheUrl.toString(), { method: "GET" });
+}
+
+async function readEdgeCache(cache, cacheKey) {
+  if (!cache) return null;
+  try {
+    const hit = await cache.match(cacheKey);
+    if (!hit) return null;
+    const headers = new Headers(hit.headers);
+    headers.set("X-Cache", "HIT");
+    return new Response(hit.body, { status: hit.status, headers });
+  } catch {
+    return null;
+  }
+}
+
+function writeEdgeCache(cache, ctx, cacheKey, response) {
+  if (!cache || !response) return response;
+  const clone = response.clone();
+  const putPromise = cache.put(cacheKey, clone).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putPromise);
+  return response;
+}
+
+function purgeEdgeUrls(cache, ctx, url, entries) {
+  if (!cache || !Array.isArray(entries) || entries.length === 0) return;
+  // Keep deletions capped well under Workers Free 50-subrequest limit.
+  const tasks = entries.slice(0, 10).map((entry) => {
+    const key = buildCacheKey(url, entry.path, entry.params || {});
+    return cache.delete(key).catch(() => false);
+  });
+  const all = Promise.all(tasks).then(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(all);
+}
+
+async function computeAndStoreWordStats(db) {
+  const [pubRes, allRes] = await Promise.all([
+    db.prepare("SELECT first_letter, COUNT(*) as count FROM dictionary_words WHERE is_published = 1 GROUP BY first_letter ORDER BY first_letter ASC").all(),
+    db.prepare("SELECT first_letter, COUNT(*) as count FROM dictionary_words GROUP BY first_letter ORDER BY first_letter ASC").all(),
+  ]);
+  const publishedLetters = {};
+  let publishedTotal = 0;
+  for (const row of pubRes.results || []) {
+    const c = Number(row.count || 0);
+    publishedLetters[row.first_letter] = c;
+    publishedTotal += c;
+  }
+  const allLetters = {};
+  let allTotal = 0;
+  for (const row of allRes.results || []) {
+    const c = Number(row.count || 0);
+    allLetters[row.first_letter] = c;
+    allTotal += c;
+  }
+  const stats = {
+    publishedTotal,
+    publishedLetters,
+    allTotal,
+    allLetters,
+    updatedAt: new Date().toISOString(),
+  };
+  await db.prepare(
+    "INSERT INTO english_meta (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
+  ).bind(WORD_STATS_META_KEY, JSON.stringify(stats), stats.updatedAt).run().catch(() => {});
+  return stats;
+}
+
+async function getWordStats(db, includeDrafts, forceRefresh = false) {
+  if (!forceRefresh) {
+    try {
+      const row = await db.prepare("SELECT value, updated_at FROM english_meta WHERE key = ? LIMIT 1").bind(WORD_STATS_META_KEY).first();
+      const parsed = row ? safeParseJson(row.value, null) : null;
+      const ageMs = parsed?.updatedAt ? Date.now() - Date.parse(parsed.updatedAt) : Infinity;
+      if (
+        parsed &&
+        typeof parsed.publishedTotal === "number" &&
+        typeof parsed.allTotal === "number" &&
+        parsed.publishedLetters &&
+        parsed.allLetters &&
+        Number.isFinite(ageMs) &&
+        ageMs >= 0 &&
+        ageMs < WORD_STATS_TTL_MS
+      ) {
+        return {
+          total: includeDrafts ? parsed.allTotal : parsed.publishedTotal,
+          letterCounts: includeDrafts ? parsed.allLetters : parsed.publishedLetters,
+        };
+      }
+    } catch {
+      // Fall through to live computation
+    }
+  }
+  const stats = await computeAndStoreWordStats(db);
+  return {
+    total: includeDrafts ? stats.allTotal : stats.publishedTotal,
+    letterCounts: includeDrafts ? stats.allLetters : stats.publishedLetters,
+  };
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const method = request.method.toUpperCase();
     if (method === "OPTIONS") return new Response(null, { status: 204, headers: PUBLIC_CORS });
 
+    const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+    const hasAuthHeader = Boolean(request.headers.get("Authorization"));
+
     try {
       if (method === "GET" && (path === "/" || path === "/health")) {
-        const [wc, pc, qc, lc] = await Promise.all([
-          env.DB.prepare("SELECT COUNT(*) as c FROM dictionary_words WHERE is_published = 1").first(),
+        const noCache = url.searchParams.get("nocache") === "1" || hasAuthHeader;
+        const cacheKey = !noCache ? buildCacheKey(url, "/health", {}) : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
+        }
+        const [wordStats, pc, qc, lc] = await Promise.all([
+          getWordStats(env.DB, false, noCache),
           env.DB.prepare("SELECT COUNT(*) as c FROM editorial_passages WHERE is_published = 1").first(),
           env.DB.prepare("SELECT COUNT(*) as c FROM english_questions WHERE is_published = 1").first(),
           env.DB.prepare("SELECT COUNT(*) as c FROM english_lists WHERE is_published = 1").first(),
         ]);
-        return json({
+        const res = json({
           ok: true, service: "ssczone-english-api", database: "cloudflare-d1",
-          publishedWords: Number(wc?.c || 0), publishedPassages: Number(pc?.c || 0),
+          publishedWords: wordStats.total, publishedPassages: Number(pc?.c || 0),
           publishedQuestions: Number(qc?.c || 0), publishedLists: Number(lc?.c || 0),
-        }, 200, { ...PUBLIC_CORS, "Cache-Control": "no-store" });
+        }, 200, {
+          ...PUBLIC_CORS,
+          "Cache-Control": noCache ? "no-store" : "public, max-age=15, s-maxage=60, stale-while-revalidate=120",
+          "X-Cache": "MISS",
+        });
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, res) : res;
       }
 
       if (method === "GET" && path === "/config") {
+        const noCache = url.searchParams.get("nocache") === "1" || hasAuthHeader;
+        const cacheKey = !noCache ? buildCacheKey(url, "/config", {}) : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
+        }
         const row = await env.DB.prepare("SELECT value, updated_at FROM english_meta WHERE key = 'studio_config' LIMIT 1").first();
-        return json(
+        const res = json(
           { ok: true, config: row ? safeParseJson(row.value, null) : null, updatedAt: row?.updated_at || null },
           200,
-          { ...PUBLIC_CORS, "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300" }
+          { ...PUBLIC_CORS, "Cache-Control": noCache ? "no-store" : "public, max-age=60, s-maxage=300, stale-while-revalidate=600", "X-Cache": "MISS" }
         );
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, res) : res;
       }
 
       if (method === "GET" && path === "/studio") {
         const authed = isAdmin(request, env);
         const wordsLimit = Math.max(1, Math.min(200, parseInt(url.searchParams.get("limit") || "60", 10) || 60));
-        const noCache = url.searchParams.get("nocache") === "1" || authed;
-        const [wordsRes, passagesRes, totalWordsRow, totalPassagesRow, letterCounts, configRow, questionsRes, listsRes] = await Promise.all([
+        const noCache = url.searchParams.get("nocache") === "1" || authed || hasAuthHeader;
+        const cacheKey = !noCache ? buildCacheKey(url, "/studio", { limit: wordsLimit }) : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
+        }
+        const [wordsRes, passagesRes, wordStats, totalPassagesRow, configRow, questionsRes, listsRes] = await Promise.all([
           env.DB.prepare("SELECT * FROM dictionary_words WHERE is_published = 1 ORDER BY day_group ASC, updated_at DESC LIMIT ?").bind(wordsLimit).all(),
           env.DB.prepare("SELECT * FROM editorial_passages WHERE is_published = 1 ORDER BY sort_order ASC, created_at DESC LIMIT 50").all(),
-          env.DB.prepare("SELECT COUNT(*) as c FROM dictionary_words WHERE is_published = 1").first(),
+          getWordStats(env.DB, false, noCache),
           env.DB.prepare("SELECT COUNT(*) as c FROM editorial_passages WHERE is_published = 1").first(),
-          getLetterCounts(env.DB, false),
           env.DB.prepare("SELECT value FROM english_meta WHERE key = 'studio_config' LIMIT 1").first(),
           env.DB.prepare("SELECT * FROM english_questions WHERE is_published = 1 ORDER BY created_at DESC LIMIT 100").all(),
           env.DB.prepare("SELECT * FROM english_lists WHERE is_published = 1 ORDER BY sort_order ASC, title ASC LIMIT 500").all(),
@@ -319,114 +447,216 @@ export default {
         for (const r of listsRes.results || []) {
           if (lists[r.list_type]) lists[r.list_type].push(rowToListItem(r));
         }
-        return json({
+        const res = json({
           ok: true,
           words: (wordsRes.results || []).map(rowToWord),
           passages: (passagesRes.results || []).map(rowToPassage),
-          totalWords: Number(totalWordsRow?.c || 0),
+          totalWords: wordStats.total,
           totalPassages: Number(totalPassagesRow?.c || 0),
-          letterCounts,
+          letterCounts: wordStats.letterCounts,
           config: configRow ? safeParseJson(configRow.value, null) : null,
           customQuestions: (questionsRes.results || []).map(rowToQuestion),
           lists,
-        }, 200, { ...PUBLIC_CORS, "Cache-Control": noCache ? "no-store" : "public, max-age=30, s-maxage=60, stale-while-revalidate=300" });
+        }, 200, { ...PUBLIC_CORS, "Cache-Control": noCache ? "no-store" : "public, max-age=30, s-maxage=300, stale-while-revalidate=600", "X-Cache": "MISS" });
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, res) : res;
       }
 
       if (method === "GET" && path === "/words") {
         const includeDrafts = url.searchParams.get("includeDrafts") === "1" && isAdmin(request, env);
         const letterRaw = (url.searchParams.get("letter") || "").trim().toUpperCase();
-        const category = (url.searchParams.get("category") || "").trim().toLowerCase();
+        const validLetter = letterRaw && letterRaw !== "ALL" && (/^[A-Z]$/.test(letterRaw) || letterRaw === "#") ? letterRaw : "";
+        const categoryRaw = (url.searchParams.get("category") || "").trim().toLowerCase();
+        const validCategory = categoryRaw && categoryRaw !== "all" ? categoryRaw : "";
         const q = (url.searchParams.get("q") || "").trim().toLowerCase();
         const page = Math.max(1, parseInt(url.searchParams.get("page") || "1", 10) || 1);
         const limit = Math.max(1, Math.min(100, parseInt(url.searchParams.get("limit") || "48", 10) || 48));
         const offset = (page - 1) * limit;
+        const bypassCache = includeDrafts || Boolean(q) || url.searchParams.get("nocache") === "1" || hasAuthHeader;
+        const cacheKey = !bypassCache
+          ? buildCacheKey(url, "/words", { letter: validLetter, category: validCategory, page, limit })
+          : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
+        }
         const clauses = [];
         const binds = [];
         if (!includeDrafts) clauses.push("is_published = 1");
-        if (letterRaw && letterRaw !== "ALL" && (/^[A-Z]$/.test(letterRaw) || letterRaw === "#")) { clauses.push("first_letter = ?"); binds.push(letterRaw); }
-        if (category && category !== "all") { clauses.push("category = ?"); binds.push(category); }
+        if (validLetter) { clauses.push("first_letter = ?"); binds.push(validLetter); }
+        if (validCategory) { clauses.push("category = ?"); binds.push(validCategory); }
         if (q) {
           const like = "%" + q + "%";
           clauses.push("(lower(word) LIKE ? OR lower(hindi_meaning) LIKE ? OR lower(definition) LIKE ? OR lower(synonyms_json) LIKE ?)");
           binds.push(like, like, like, like);
         }
         const whereSql = clauses.length > 0 ? "WHERE " + clauses.join(" AND ") : "";
-        const [countRow, listRes, letterCounts] = await Promise.all([
-          env.DB.prepare("SELECT COUNT(*) as c FROM dictionary_words " + whereSql).bind(...binds).first(),
+        const needsExactCount = Boolean(q || validCategory);
+        const [countRow, listRes, wordStats] = await Promise.all([
+          needsExactCount
+            ? env.DB.prepare("SELECT COUNT(*) as c FROM dictionary_words " + whereSql).bind(...binds).first()
+            : Promise.resolve(null),
           env.DB.prepare("SELECT * FROM dictionary_words " + whereSql + " ORDER BY word COLLATE NOCASE ASC LIMIT ? OFFSET ?").bind(...binds, limit, offset).all(),
-          getLetterCounts(env.DB, includeDrafts),
+          getWordStats(env.DB, includeDrafts, false),
         ]);
-        const total = Number(countRow?.c || 0);
-        return json({ ok: true, items: (listRes.results || []).map(rowToWord), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), letterCounts }, 200, { ...PUBLIC_CORS, "Cache-Control": includeDrafts || q ? "no-store" : "public, max-age=60, s-maxage=300, stale-while-revalidate=600" });
+        const total = needsExactCount
+          ? Number(countRow?.c || 0)
+          : validLetter
+            ? Number(wordStats.letterCounts[validLetter] || 0)
+            : wordStats.total;
+        const res = json(
+          { ok: true, items: (listRes.results || []).map(rowToWord), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), letterCounts: wordStats.letterCounts },
+          200,
+          { ...PUBLIC_CORS, "Cache-Control": bypassCache ? "no-store" : "public, max-age=60, s-maxage=600, stale-while-revalidate=3600", "X-Cache": "MISS" }
+        );
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, res) : res;
       }
 
       if (method === "GET" && path.startsWith("/words/")) {
         const slug = decodeURIComponent(path.slice("/words/".length)).toLowerCase().trim();
         if (!slug) return json({ error: "Missing word slug" }, 400, PUBLIC_CORS);
         const includeDrafts = url.searchParams.get("includeDrafts") === "1" && isAdmin(request, env);
-        const row = includeDrafts
-          ? await env.DB.prepare("SELECT * FROM dictionary_words WHERE slug = ? LIMIT 1").bind(slug).first()
-          : await env.DB.prepare("SELECT * FROM dictionary_words WHERE slug = ? AND is_published = 1 LIMIT 1").bind(slug).first();
-        if (!row) return json({ error: "Word not found" }, 404, PUBLIC_CORS);
-        const wordObj = rowToWord(row);
-        const [prevRow, nextRow, relatedRes] = await Promise.all([
-          env.DB.prepare("SELECT slug, word FROM dictionary_words WHERE is_published = 1 AND lower(word) < lower(?) ORDER BY lower(word) DESC LIMIT 1").bind(wordObj.word).first(),
-          env.DB.prepare("SELECT slug, word FROM dictionary_words WHERE is_published = 1 AND lower(word) > lower(?) ORDER BY lower(word) ASC LIMIT 1").bind(wordObj.word).first(),
-          env.DB.prepare("SELECT slug, word, hindi_meaning, pos FROM dictionary_words WHERE is_published = 1 AND slug != ? AND (first_letter = ? OR category = ?) ORDER BY day_group ASC, word ASC LIMIT 8").bind(wordObj.slug, wordObj.firstLetter, wordObj.category).all(),
-        ]);
-        const candidateSlugs = Array.from(new Set([...(wordObj.synonyms || []), ...(wordObj.antonyms || [])].map(slugify).filter(Boolean))).slice(0, 16);
-        let linkedSlugs = [];
-        if (candidateSlugs.length > 0) {
-          const placeholders = candidateSlugs.map(() => "?").join(",");
-          const linkedRes = await env.DB.prepare("SELECT slug FROM dictionary_words WHERE is_published = 1 AND slug IN (" + placeholders + ")").bind(...candidateSlugs).all();
-          linkedSlugs = (linkedRes.results || []).map((r) => r.slug);
+        const bypassCache = includeDrafts || url.searchParams.get("nocache") === "1" || hasAuthHeader;
+        const cacheKey = !bypassCache ? buildCacheKey(url, `/words/${encodeURIComponent(slug)}`, {}) : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
         }
-        return json({ ok: true, word: wordObj, prevWord: prevRow ? { slug: prevRow.slug, word: prevRow.word } : null, nextWord: nextRow ? { slug: nextRow.slug, word: nextRow.word } : null, related: (relatedRes.results || []).map((r) => ({ slug: r.slug, word: r.word, hindiMeaning: r.hindi_meaning, pos: r.pos })), linkedSlugs }, 200, { ...PUBLIC_CORS, "Cache-Control": includeDrafts ? "no-store" : "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" });
+        // Query by UNIQUE(slug) only so SQLite never chooses an is_published index scan.
+        const row = await env.DB.prepare("SELECT * FROM dictionary_words WHERE slug = ? LIMIT 1").bind(slug).first();
+        const isPub = row && (row.is_published === 1 || row.is_published === true);
+        if (!row || (!includeDrafts && !isPub)) {
+          const notFoundRes = json({ error: "Word not found" }, 404, {
+            ...PUBLIC_CORS,
+            "Cache-Control": bypassCache ? "no-store" : "public, max-age=30, s-maxage=60",
+            "X-Cache": "MISS",
+          });
+          return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, notFoundRes) : notFoundRes;
+        }
+        const wordObj = rowToWord(row);
+        const wordLower = String(wordObj.word || "").toLowerCase();
+        const candidateSlugs = Array.from(new Set([...(wordObj.synonyms || []), ...(wordObj.antonyms || [])].map(slugify).filter(Boolean))).slice(0, 16);
+        const linkedPromise = candidateSlugs.length > 0
+          ? env.DB.prepare(
+              "SELECT slug, is_published FROM dictionary_words WHERE slug IN (" + candidateSlugs.map(() => "?").join(",") + ")"
+            ).bind(...candidateSlugs).all()
+          : Promise.resolve({ results: [] });
+
+        const [prevRow, nextRow, relatedLetterRes, linkedRes] = await Promise.all([
+          // Uses covering index idx_dict_pub_word_lower (1 row read instead of ~1,565).
+          env.DB.prepare("SELECT slug, word FROM dictionary_words WHERE is_published = 1 AND lower(word) < ? ORDER BY lower(word) DESC LIMIT 1").bind(wordLower).first(),
+          env.DB.prepare("SELECT slug, word FROM dictionary_words WHERE is_published = 1 AND lower(word) > ? ORDER BY lower(word) ASC LIMIT 1").bind(wordLower).first(),
+          // Uses idx_dict_pub_letter_day (8 rows read instead of 61+).
+          env.DB.prepare("SELECT slug, word, hindi_meaning, pos FROM dictionary_words WHERE is_published = 1 AND first_letter = ? AND slug != ? ORDER BY day_group ASC, word ASC LIMIT 8").bind(wordObj.firstLetter, wordObj.slug).all(),
+          linkedPromise,
+        ]);
+
+        let relatedRows = relatedLetterRes.results || [];
+        if (relatedRows.length < 8 && wordObj.category) {
+          const need = 8 - relatedRows.length;
+          const excludeSlugs = new Set([wordObj.slug, ...relatedRows.map((r) => r.slug)]);
+          const catRes = await env.DB.prepare(
+            "SELECT slug, word, hindi_meaning, pos FROM dictionary_words WHERE is_published = 1 AND category = ? AND slug != ? ORDER BY day_group ASC, word ASC LIMIT ?"
+          ).bind(wordObj.category, wordObj.slug, need + excludeSlugs.size).all();
+          for (const r of catRes.results || []) {
+            if (!excludeSlugs.has(r.slug)) {
+              relatedRows.push(r);
+              excludeSlugs.add(r.slug);
+              if (relatedRows.length >= 8) break;
+            }
+          }
+        }
+
+        const linkedSlugs = (linkedRes.results || [])
+          .filter((r) => r.is_published === 1 || r.is_published === true)
+          .map((r) => r.slug);
+
+        const res = json({
+          ok: true,
+          word: wordObj,
+          prevWord: prevRow ? { slug: prevRow.slug, word: prevRow.word } : null,
+          nextWord: nextRow ? { slug: nextRow.slug, word: nextRow.word } : null,
+          related: relatedRows.map((r) => ({ slug: r.slug, word: r.word, hindiMeaning: r.hindi_meaning, pos: r.pos })),
+          linkedSlugs,
+        }, 200, { ...PUBLIC_CORS, "Cache-Control": bypassCache ? "no-store" : "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400", "X-Cache": "MISS" });
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, res) : res;
       }
 
       if (method === "GET" && path === "/sitemap-slugs") {
         const offset = Math.max(0, parseInt(url.searchParams.get("offset") || "0", 10) || 0);
         const limit = Math.max(1, Math.min(5000, parseInt(url.searchParams.get("limit") || "1000", 10) || 1000));
-        const [totalRow, res] = await Promise.all([
-          env.DB.prepare("SELECT COUNT(*) as c FROM dictionary_words WHERE is_published = 1").first(),
+        const bypassCache = url.searchParams.get("nocache") === "1" || hasAuthHeader;
+        const cacheKey = !bypassCache ? buildCacheKey(url, "/sitemap-slugs", { offset, limit }) : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
+        }
+        const [wordStats, res] = await Promise.all([
+          getWordStats(env.DB, false, false),
           env.DB.prepare("SELECT slug, updated_at FROM dictionary_words WHERE is_published = 1 ORDER BY slug ASC LIMIT ? OFFSET ?").bind(limit, offset).all(),
         ]);
-        const total = Number(totalRow?.c || 0);
+        const total = wordStats.total;
         const slugs = (res.results || []).map((r) => ({ slug: r.slug, updatedAt: r.updated_at }));
-        return json({ ok: true, slugs, total, offset, limit, hasMore: offset + slugs.length < total }, 200, { ...PUBLIC_CORS, "Cache-Control": "public, max-age=300, s-maxage=1800" });
+        const out = json(
+          { ok: true, slugs, total, offset, limit, hasMore: offset + slugs.length < total },
+          200,
+          { ...PUBLIC_CORS, "Cache-Control": bypassCache ? "no-store" : "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600", "X-Cache": "MISS" }
+        );
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, out) : out;
       }
 
       if (method === "GET" && path === "/passages") {
         const includeDrafts = url.searchParams.get("includeDrafts") === "1" && isAdmin(request, env);
+        const bypassCache = includeDrafts || url.searchParams.get("nocache") === "1" || hasAuthHeader;
+        const cacheKey = !bypassCache ? buildCacheKey(url, "/passages", {}) : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
+        }
         const sql = includeDrafts
           ? "SELECT * FROM editorial_passages ORDER BY sort_order ASC, created_at DESC LIMIT 100"
           : "SELECT * FROM editorial_passages WHERE is_published = 1 ORDER BY sort_order ASC, created_at DESC LIMIT 100";
-        const res = await env.DB.prepare(sql).all();
-        const items = (res.results || []).map(rowToPassage);
-        return json({ ok: true, items, total: items.length }, 200, { ...PUBLIC_CORS, "Cache-Control": includeDrafts ? "no-store" : "public, max-age=60, s-maxage=300" });
+        const dbRes = await env.DB.prepare(sql).all();
+        const items = (dbRes.results || []).map(rowToPassage);
+        const out = json({ ok: true, items, total: items.length }, 200, { ...PUBLIC_CORS, "Cache-Control": bypassCache ? "no-store" : "public, max-age=60, s-maxage=300, stale-while-revalidate=600", "X-Cache": "MISS" });
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, out) : out;
       }
 
       if (method === "GET" && path === "/questions") {
         const includeDrafts = url.searchParams.get("includeDrafts") === "1" && isAdmin(request, env);
+        const bypassCache = includeDrafts || url.searchParams.get("nocache") === "1" || hasAuthHeader;
+        const cacheKey = !bypassCache ? buildCacheKey(url, "/questions", {}) : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
+        }
         const sql = includeDrafts
           ? "SELECT * FROM english_questions ORDER BY created_at DESC LIMIT 300"
           : "SELECT * FROM english_questions WHERE is_published = 1 ORDER BY created_at DESC LIMIT 100";
-        const res = await env.DB.prepare(sql).all();
-        const items = (res.results || []).map(rowToQuestion);
-        return json({ ok: true, items, total: items.length }, 200, { ...PUBLIC_CORS, "Cache-Control": includeDrafts ? "no-store" : "public, max-age=60, s-maxage=300" });
+        const dbRes = await env.DB.prepare(sql).all();
+        const items = (dbRes.results || []).map(rowToQuestion);
+        const out = json({ ok: true, items, total: items.length }, 200, { ...PUBLIC_CORS, "Cache-Control": bypassCache ? "no-store" : "public, max-age=60, s-maxage=300, stale-while-revalidate=600", "X-Cache": "MISS" });
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, out) : out;
       }
 
       if (method === "GET" && path === "/lists") {
         const includeDrafts = url.searchParams.get("includeDrafts") === "1" && isAdmin(request, env);
-        const type = (url.searchParams.get("type") || "").trim().toLowerCase();
+        const typeRaw = (url.searchParams.get("type") || "").trim().toLowerCase();
+        const validType = typeRaw && VALID_LIST_TYPES.has(typeRaw) ? typeRaw : "";
+        const bypassCache = includeDrafts || url.searchParams.get("nocache") === "1" || hasAuthHeader;
+        const cacheKey = !bypassCache ? buildCacheKey(url, "/lists", { type: validType }) : null;
+        if (cacheKey) {
+          const hit = await readEdgeCache(cache, cacheKey);
+          if (hit) return hit;
+        }
         const clauses = [];
         const binds = [];
         if (!includeDrafts) clauses.push("is_published = 1");
-        if (type && VALID_LIST_TYPES.has(type)) { clauses.push("list_type = ?"); binds.push(type); }
+        if (validType) { clauses.push("list_type = ?"); binds.push(validType); }
         const whereSql = clauses.length > 0 ? "WHERE " + clauses.join(" AND ") : "";
-        const res = await env.DB.prepare(`SELECT * FROM english_lists ${whereSql} ORDER BY sort_order ASC, title ASC LIMIT 500`).bind(...binds).all();
-        const items = (res.results || []).map(rowToListItem);
-        return json({ ok: true, items, total: items.length }, 200, { ...PUBLIC_CORS, "Cache-Control": includeDrafts ? "no-store" : "public, max-age=60, s-maxage=300" });
+        const dbRes = await env.DB.prepare(`SELECT * FROM english_lists ${whereSql} ORDER BY sort_order ASC, title ASC LIMIT 500`).bind(...binds).all();
+        const items = (dbRes.results || []).map(rowToListItem);
+        const out = json({ ok: true, items, total: items.length }, 200, { ...PUBLIC_CORS, "Cache-Control": bypassCache ? "no-store" : "public, max-age=60, s-maxage=300, stale-while-revalidate=600", "X-Cache": "MISS" });
+        return cacheKey ? writeEdgeCache(cache, ctx, cacheKey, out) : out;
       }
 
       // ─────────── ADMIN PROTECTED ENDPOINTS ───────────
@@ -434,12 +664,19 @@ export default {
         if (!isAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
         const nowIso = new Date().toISOString();
 
+        if (method === "POST" && path === "/admin/recompute-stats") {
+          const stats = await computeAndStoreWordStats(env.DB);
+          purgeEdgeUrls(cache, ctx, url, [{ path: "/health" }, { path: "/studio", params: { limit: 60 } }, { path: "/words", params: { page: 1, limit: 48 } }, { path: "/sitemap-slugs", params: { offset: 0, limit: 1000 } }]);
+          return json({ ok: true, stats });
+        }
+
         if (method === "POST" && path === "/admin/config") {
           const body = await request.json();
           const cfg = { ...(body?.config || body), updatedAt: nowIso };
           await env.DB.prepare(
             "INSERT INTO english_meta (key, value, updated_at) VALUES ('studio_config', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
           ).bind(JSON.stringify(cfg), nowIso).run();
+          purgeEdgeUrls(cache, ctx, url, [{ path: "/config" }, { path: "/studio", params: { limit: 60 } }]);
           return json({ ok: true, config: cfg, updatedAt: nowIso });
         }
 
@@ -451,7 +688,16 @@ export default {
           const stmts = [];
           let skipped = 0;
           for (const w of words) { const stmt = buildWordUpsertStmt(env.DB, w, nowIso); if (stmt) stmts.push(stmt); else skipped++; }
-          if (stmts.length > 0) await env.DB.batch(stmts);
+          if (stmts.length > 0) {
+            await env.DB.batch(stmts);
+            await computeAndStoreWordStats(env.DB).catch(() => {});
+            purgeEdgeUrls(cache, ctx, url, [
+              { path: "/health" },
+              { path: "/studio", params: { limit: 60 } },
+              { path: "/words", params: { page: 1, limit: 48 } },
+              { path: "/sitemap-slugs", params: { offset: 0, limit: 1000 } },
+            ]);
+          }
           return json({ ok: true, upserted: stmts.length, skipped });
         }
 
@@ -459,13 +705,32 @@ export default {
           const body = await request.json();
           const stmt = buildWordUpsertStmt(env.DB, body, nowIso);
           if (!stmt) return json({ error: "Invalid word payload (word required)" }, 400);
+          const slug = slugify(body.slug || body.word);
           await stmt.run();
-          return json({ ok: true, slug: slugify(body.slug || body.word) });
+          await computeAndStoreWordStats(env.DB).catch(() => {});
+          purgeEdgeUrls(cache, ctx, url, [
+            { path: `/words/${encodeURIComponent(slug)}` },
+            { path: "/health" },
+            { path: "/studio", params: { limit: 60 } },
+            { path: "/words", params: { page: 1, limit: 48 } },
+            { path: "/sitemap-slugs", params: { offset: 0, limit: 1000 } },
+          ]);
+          return json({ ok: true, slug });
         }
 
         if (method === "DELETE" && path.startsWith("/admin/words/")) {
           const slug = decodeURIComponent(path.slice("/admin/words/".length)).toLowerCase().trim();
           const res = await env.DB.prepare("DELETE FROM dictionary_words WHERE slug = ?").bind(slug).run();
+          if (Number(res.meta?.changes || 0) > 0) {
+            await computeAndStoreWordStats(env.DB).catch(() => {});
+          }
+          purgeEdgeUrls(cache, ctx, url, [
+            { path: `/words/${encodeURIComponent(slug)}` },
+            { path: "/health" },
+            { path: "/studio", params: { limit: 60 } },
+            { path: "/words", params: { page: 1, limit: 48 } },
+            { path: "/sitemap-slugs", params: { offset: 0, limit: 1000 } },
+          ]);
           return json({ ok: true, deleted: Number(res.meta?.changes || 0), slug });
         }
 
@@ -476,7 +741,10 @@ export default {
           const stmts = [];
           let skipped = 0;
           for (const p of passages) { const stmt = buildPassageUpsertStmt(env.DB, p, nowIso); if (stmt) stmts.push(stmt); else skipped++; }
-          if (stmts.length > 0) await env.DB.batch(stmts);
+          if (stmts.length > 0) {
+            await env.DB.batch(stmts);
+            purgeEdgeUrls(cache, ctx, url, [{ path: "/passages" }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
+          }
           return json({ ok: true, upserted: stmts.length, skipped });
         }
 
@@ -485,12 +753,14 @@ export default {
           const stmt = buildPassageUpsertStmt(env.DB, body, nowIso);
           if (!stmt) return json({ error: "Invalid passage payload" }, 400);
           await stmt.run();
+          purgeEdgeUrls(cache, ctx, url, [{ path: "/passages" }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
           return json({ ok: true, id: String(body.id || "ed-" + slugify(body.title).slice(0, 48)) });
         }
 
         if (method === "DELETE" && path.startsWith("/admin/passages/")) {
           const id = decodeURIComponent(path.slice("/admin/passages/".length)).trim();
           const res = await env.DB.prepare("DELETE FROM editorial_passages WHERE id = ?").bind(id).run();
+          purgeEdgeUrls(cache, ctx, url, [{ path: "/passages" }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
           return json({ ok: true, deleted: Number(res.meta?.changes || 0), id });
         }
 
@@ -501,7 +771,10 @@ export default {
           const stmts = [];
           let skipped = 0;
           for (const q of questions) { const stmt = buildQuestionUpsertStmt(env.DB, q, nowIso); if (stmt) stmts.push(stmt); else skipped++; }
-          if (stmts.length > 0) await env.DB.batch(stmts);
+          if (stmts.length > 0) {
+            await env.DB.batch(stmts);
+            purgeEdgeUrls(cache, ctx, url, [{ path: "/questions" }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
+          }
           return json({ ok: true, upserted: stmts.length, skipped });
         }
 
@@ -510,12 +783,14 @@ export default {
           const stmt = buildQuestionUpsertStmt(env.DB, body, nowIso);
           if (!stmt) return json({ error: "Question text and 4 options required" }, 400);
           await stmt.run();
+          purgeEdgeUrls(cache, ctx, url, [{ path: "/questions" }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
           return json({ ok: true });
         }
 
         if (method === "DELETE" && path.startsWith("/admin/questions/")) {
           const id = decodeURIComponent(path.slice("/admin/questions/".length)).trim();
           const res = await env.DB.prepare("DELETE FROM english_questions WHERE id = ?").bind(id).run();
+          purgeEdgeUrls(cache, ctx, url, [{ path: "/questions" }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
           return json({ ok: true, deleted: Number(res.meta?.changes || 0), id });
         }
 
@@ -526,7 +801,10 @@ export default {
           const stmts = [];
           let skipped = 0;
           for (const it of items) { const stmt = buildListUpsertStmt(env.DB, it, nowIso); if (stmt) stmts.push(stmt); else skipped++; }
-          if (stmts.length > 0) await env.DB.batch(stmts);
+          if (stmts.length > 0) {
+            await env.DB.batch(stmts);
+            purgeEdgeUrls(cache, ctx, url, [{ path: "/lists" }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
+          }
           return json({ ok: true, upserted: stmts.length, skipped });
         }
 
@@ -535,12 +813,14 @@ export default {
           const stmt = buildListUpsertStmt(env.DB, body, nowIso);
           if (!stmt) return json({ error: "Valid listType and payload required" }, 400);
           await stmt.run();
+          purgeEdgeUrls(cache, ctx, url, [{ path: "/lists" }, { path: "/lists", params: { type: String(body.listType || "").trim().toLowerCase() } }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
           return json({ ok: true });
         }
 
         if (method === "DELETE" && path.startsWith("/admin/lists/")) {
           const id = decodeURIComponent(path.slice("/admin/lists/".length)).trim();
           const res = await env.DB.prepare("DELETE FROM english_lists WHERE id = ?").bind(id).run();
+          purgeEdgeUrls(cache, ctx, url, [{ path: "/lists" }, { path: "/health" }, { path: "/studio", params: { limit: 60 } }]);
           return json({ ok: true, deleted: Number(res.meta?.changes || 0), id });
         }
       }

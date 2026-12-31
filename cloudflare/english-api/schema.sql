@@ -29,17 +29,32 @@ CREATE TABLE IF NOT EXISTS dictionary_words (
   updated_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_dict_letter_pub
-  ON dictionary_words (first_letter, is_published, word);
-
 CREATE INDEX IF NOT EXISTS idx_dict_day_pub
   ON dictionary_words (is_published, day_group, updated_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_dict_cat_pub
   ON dictionary_words (category, is_published, word);
 
-CREATE INDEX IF NOT EXISTS idx_dict_word_lower
-  ON dictionary_words (lower(word));
+-- Optimized covering indexes (prevents full-table scans on D1 Free Tier):
+-- 1. prev/next word lookup on /words/:slug (1 row instead of ~1,570)
+CREATE INDEX IF NOT EXISTS idx_dict_pub_word_lower
+  ON dictionary_words (is_published, lower(word), slug, word);
+
+-- 2. /words?letter=X browsing + GROUP BY first_letter + COUNT(*) covering index
+CREATE INDEX IF NOT EXISTS idx_dict_pub_letter_nocase
+  ON dictionary_words (is_published, first_letter, word COLLATE NOCASE);
+
+-- 3. /words (ALL) alphabetical browsing without full-table sort
+CREATE INDEX IF NOT EXISTS idx_dict_pub_word_nocase
+  ON dictionary_words (is_published, word COLLATE NOCASE);
+
+-- 4. /sitemap-slugs & linkedSlugs covering index (zero table lookups)
+CREATE INDEX IF NOT EXISTS idx_dict_pub_slug_upd
+  ON dictionary_words (is_published, slug, updated_at);
+
+-- 5. Related words by first_letter (8 rows instead of 61+)
+CREATE INDEX IF NOT EXISTS idx_dict_pub_letter_day
+  ON dictionary_words (is_published, first_letter, day_group, word);
 
 CREATE TABLE IF NOT EXISTS editorial_passages (
   id TEXT PRIMARY KEY,

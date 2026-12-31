@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/seo-store";
 import { getCaCardsAsync, getCaConfigAsync } from "@/lib/current-affairs-store";
 import CurrentAffairsClient from "./CurrentAffairsClient";
+import AdBannerSlot from "@/components/AdBannerSlot";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -88,6 +89,9 @@ export default async function CurrentAffairsPage() {
         initialCards={approved}
         initialCountsByDate={countsByDate}
       />
+      <div className="mx-auto max-w-5xl px-4 pb-8">
+        <AdBannerSlot slotKey="ca_bottom" />
+      </div>
     </>
   );
 }

@@ -77,17 +77,17 @@ export default function MobileBottomNav() {
               href={item.href}
               prefetch={true}
               aria-label="Syllabus Tracker"
-              className="flex flex-col items-center justify-end flex-1 min-w-0 -mt-5 pb-0.5 active:scale-95 transition-transform touch-manipulation cursor-pointer"
+              className="flex flex-col items-center justify-end flex-1 min-w-0 -mt-5 pb-1 active:scale-95 transition-transform touch-manipulation cursor-pointer"
             >
               <div
-                className={`flex flex-col items-center justify-center h-[54px] w-[54px] rounded-full bg-indigo-600 text-white border-[4px] border-white shadow-lg transition-all ${
+                className={`flex flex-col items-center justify-center h-[58px] w-[58px] rounded-full bg-indigo-600 text-white border-[4px] border-white shadow-lg transition-all ${
                   active
                     ? "ring-2 ring-indigo-300 shadow-indigo-600/40 scale-105 bg-indigo-700"
                     : "shadow-indigo-600/30 hover:bg-indigo-700"
                 }`}
               >
-                <Icon className="h-[19px] w-[19px] stroke-[2.3]" />
-                <span className="text-[7.5px] font-black tracking-wider leading-none mt-0.5">
+                <Icon className="h-5 w-5 stroke-[2.3]" />
+                <span className="text-[8.5px] font-black tracking-wider leading-none mt-0.5">
                   {item.label}
                 </span>
               </div>
@@ -100,7 +100,7 @@ export default function MobileBottomNav() {
             key={item.key}
             href={item.href}
             prefetch={true}
-            className={`relative flex flex-col items-center justify-center flex-1 min-w-0 min-h-[48px] py-1 px-0.5 rounded-xl transition-all duration-150 active:scale-95 touch-manipulation cursor-pointer ${
+            className={`relative flex flex-col items-center justify-center flex-1 min-w-0 min-h-[54px] py-1.5 px-1 rounded-xl transition-all duration-150 active:scale-95 touch-manipulation cursor-pointer ${
               active
                 ? "text-indigo-700 font-black"
                 : "text-slate-500 font-semibold hover:text-slate-900"
@@ -111,7 +111,7 @@ export default function MobileBottomNav() {
             )}
 
             <Icon
-              className={`h-5 w-5 transition-transform duration-150 ${
+              className={`h-[22px] w-[22px] transition-transform duration-150 ${
                 active
                   ? "text-indigo-600 stroke-[2.4] scale-105"
                   : "text-slate-400 stroke-[1.9]"
@@ -119,8 +119,8 @@ export default function MobileBottomNav() {
             />
 
             <span
-              className={`text-[10px] mt-1 leading-none tracking-tight truncate max-w-full ${
-                active ? "font-black text-indigo-700" : "text-slate-500"
+              className={`text-[11px] mt-1 leading-none tracking-tight truncate max-w-full ${
+                active ? "font-black text-indigo-700" : "text-slate-600"
               }`}
             >
               {item.label}

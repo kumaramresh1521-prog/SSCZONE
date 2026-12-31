@@ -1,4 +1,14 @@
 export type AdType = "adsense" | "affiliate" | "promo_card" | "html";
+export type AdSenseFormat = "display" | "in-article" | "in-feed" | "multiplex";
+
+export const DEFAULT_ADSENSE_PUBLISHER_ID = "ca-pub-3064744425238025";
+export const ADSENSE_UNITS = {
+  display: "4402973228",
+  inArticle: "5500432470",
+  inFeed: "2781313525",
+  inFeedLayoutKey: "-6t+ed+2i-1n-4w",
+  multiplex: "4053344232",
+} as const;
 
 export interface AffiliateBannerConfig {
   id: string;
@@ -31,6 +41,8 @@ export interface AdSlotConfig {
   type: AdType;
   pagePath?: string; // optional route matching e.g. "/practice/*", "/blog/*", or "*"
   adsenseSlotId?: string;
+  adsenseFormat?: AdSenseFormat;
+  adsenseLayoutKey?: string;
   affiliateBanner?: AffiliateBannerConfig;
   promoCard?: PromoCardConfig;
   customHtml?: string;
@@ -47,7 +59,7 @@ export interface SiteAdsConfig {
 
 export const DEFAULT_ADS_CONFIG: SiteAdsConfig = {
   enabledGlobally: true,
-  publisherId: "",
+  publisherId: DEFAULT_ADSENSE_PUBLISHER_ID,
   autoAdsEnabled: false,
   inlineInterval: 5,
   slots: {
@@ -76,7 +88,10 @@ export const DEFAULT_ADS_CONFIG: SiteAdsConfig = {
       category: "question_bank",
       description: "Appears seamlessly inside question feed every 5 questions",
       enabled: true,
-      type: "promo_card",
+      type: "adsense",
+      adsenseSlotId: ADSENSE_UNITS.inFeed,
+      adsenseFormat: "in-feed",
+      adsenseLayoutKey: ADSENSE_UNITS.inFeedLayoutKey,
       promoCard: {
         id: "promo_mock_pass",
         title: "SSC CGL 2026 VIP Mock Test Series (Tier 1 & 2)",
@@ -167,9 +182,10 @@ export const DEFAULT_ADS_CONFIG: SiteAdsConfig = {
       name: "Blog: Top Header Banner",
       category: "blog",
       description: "Appears right below article title and publish date",
-      enabled: false,
+      enabled: true,
       type: "adsense",
-      adsenseSlotId: "1234567890",
+      adsenseSlotId: ADSENSE_UNITS.display,
+      adsenseFormat: "display",
     },
     blog_bottom: {
       id: "blog_bottom",
@@ -246,6 +262,57 @@ export const DEFAULT_ADS_CONFIG: SiteAdsConfig = {
       },
     },
 
+    notes_detail_mid: {
+      id: "notes_detail_mid",
+      name: "Notes PDF Detail: In-Article Ad",
+      category: "notes",
+      description: "Appears inside individual /notes/[slug] PDF landing pages before FAQ",
+      enabled: true,
+      type: "adsense",
+      adsenseSlotId: ADSENSE_UNITS.inArticle,
+      adsenseFormat: "in-article",
+    },
+    notes_detail_bottom: {
+      id: "notes_detail_bottom",
+      name: "Notes PDF Detail: Bottom Multiplex Ad",
+      category: "notes",
+      description: "Multiplex unit at the bottom of individual /notes/[slug] PDF pages",
+      enabled: true,
+      type: "adsense",
+      adsenseSlotId: ADSENSE_UNITS.multiplex,
+      adsenseFormat: "multiplex",
+    },
+    papers_top: {
+      id: "papers_top",
+      name: "PYQ Papers: Directory Banner",
+      category: "global",
+      description: "Responsive display ad below the PYQ shift papers listing",
+      enabled: true,
+      type: "adsense",
+      adsenseSlotId: ADSENSE_UNITS.display,
+      adsenseFormat: "display",
+    },
+    ca_bottom: {
+      id: "ca_bottom",
+      name: "Current Affairs: Bottom Banner",
+      category: "global",
+      description: "Responsive display ad below the daily current affairs feed",
+      enabled: true,
+      type: "adsense",
+      adsenseSlotId: ADSENSE_UNITS.display,
+      adsenseFormat: "display",
+    },
+    english_bottom: {
+      id: "english_bottom",
+      name: "English Studio: Bottom Banner",
+      category: "global",
+      description: "Responsive display ad below English Studio modules",
+      enabled: true,
+      type: "adsense",
+      adsenseSlotId: ADSENSE_UNITS.display,
+      adsenseFormat: "display",
+    },
+
     // ── Global Slots ──
     global_top_bar: {
       id: "global_top_bar",
@@ -292,7 +359,8 @@ export const DEFAULT_ADS_CONFIG: SiteAdsConfig = {
       description: "Legacy top header leaderboard banner",
       enabled: true,
       type: "affiliate",
-      adsenseSlotId: "1234567890",
+      adsenseSlotId: ADSENSE_UNITS.display,
+      adsenseFormat: "display",
       affiliateBanner: {
         id: "aff_testbook_pass",
         title: "SSC CGL 2026 Test Pass Pro",
@@ -311,7 +379,8 @@ export const DEFAULT_ADS_CONFIG: SiteAdsConfig = {
       description: "Appears right below step-by-step solution card",
       enabled: true,
       type: "affiliate",
-      adsenseSlotId: "2345678901",
+      adsenseSlotId: ADSENSE_UNITS.inArticle,
+      adsenseFormat: "in-article",
       affiliateBanner: {
         id: "aff_pinnacle_math",
         title: "Pinnacle SSC Maths 6800+ PYQ Book",
@@ -330,7 +399,8 @@ export const DEFAULT_ADS_CONFIG: SiteAdsConfig = {
       description: "Sticky vertical ad banner on desktop study pages",
       enabled: false,
       type: "adsense",
-      adsenseSlotId: "4567890123",
+      adsenseSlotId: ADSENSE_UNITS.display,
+      adsenseFormat: "display",
     },
     footerBanner: {
       id: "footerBanner",

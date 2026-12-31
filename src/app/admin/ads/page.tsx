@@ -33,7 +33,14 @@ import {
   Check
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { SiteAdsConfig, AdSlotConfig, DEFAULT_ADS_CONFIG, AdType } from "@/lib/ads-types";
+import {
+  SiteAdsConfig,
+  AdSlotConfig,
+  DEFAULT_ADS_CONFIG,
+  AdType,
+  AdSenseFormat,
+  ADSENSE_UNITS,
+} from "@/lib/ads-types";
 import { AD_PRESETS, AdPreset } from "@/lib/ads-presets";
 import AdBannerSlot from "@/components/AdBannerSlot";
 
@@ -84,6 +91,7 @@ export default function AdminAdsPage() {
       const data = await res.json();
       if (data.success) {
         setSettings(data.config);
+        window.dispatchEvent(new Event("ssczone-ads-changed"));
         toast.success("Ad slots & presets saved & live across website! 🚀", {
           icon: "💰",
           style: { borderRadius: "12px", background: "#065f46", color: "#fff" },
@@ -760,19 +768,104 @@ export default function AdminAdsPage() {
               {/* ── Sub-Editor 3: GOOGLE ADSENSE ── */}
               {currentSlot.type === "adsense" && (
                 <div className="space-y-4 pt-3 border-t border-slate-800">
-                  <div>
-                    <label className="text-xs font-bold text-slate-300 block mb-1">Google AdSense Ad Slot ID</label>
-                    <input
-                      type="text"
-                      value={currentSlot.adsenseSlotId || ""}
-                      onChange={(e) => updateSlot(currentSlot.id, { adsenseSlotId: e.target.value })}
-                      placeholder="e.g. 1234567890"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
-                    />
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      From your Google AdSense Dashboard &gt; Ads &gt; By ad unit &gt; Display ad &gt; Copy Slot ID.
-                    </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 block mb-1">AdSense Format</label>
+                      <select
+                        value={currentSlot.adsenseFormat || "display"}
+                        onChange={(e) =>
+                          updateSlot(currentSlot.id, {
+                            adsenseFormat: e.target.value as AdSenseFormat,
+                          })
+                        }
+                        className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                      >
+                        <option value="display">Display Responsive (auto)</option>
+                        <option value="in-article">In-Article Fluid (in-article)</option>
+                        <option value="in-feed">In-Feed Fluid</option>
+                        <option value="multiplex">Multiplex (autorelaxed)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 block mb-1">Google AdSense Ad Slot ID</label>
+                      <input
+                        type="text"
+                        value={currentSlot.adsenseSlotId || ""}
+                        onChange={(e) => updateSlot(currentSlot.id, { adsenseSlotId: e.target.value })}
+                        placeholder="e.g. 4402973228"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
                   </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-bold text-slate-400">Quick Fill Unit:</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSlot(currentSlot.id, {
+                          adsenseSlotId: ADSENSE_UNITS.display,
+                          adsenseFormat: "display",
+                        })
+                      }
+                      className="rounded-lg border border-blue-500/40 bg-blue-500/10 hover:bg-blue-500/20 px-2.5 py-1 text-[10px] font-bold text-blue-300 cursor-pointer"
+                    >
+                      Display ({ADSENSE_UNITS.display})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSlot(currentSlot.id, {
+                          adsenseSlotId: ADSENSE_UNITS.inArticle,
+                          adsenseFormat: "in-article",
+                        })
+                      }
+                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-[10px] font-bold text-emerald-300 cursor-pointer"
+                    >
+                      In-Article ({ADSENSE_UNITS.inArticle})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSlot(currentSlot.id, {
+                          adsenseSlotId: ADSENSE_UNITS.inFeed,
+                          adsenseFormat: "in-feed",
+                          adsenseLayoutKey: ADSENSE_UNITS.inFeedLayoutKey,
+                        })
+                      }
+                      className="rounded-lg border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 px-2.5 py-1 text-[10px] font-bold text-indigo-300 cursor-pointer"
+                    >
+                      In-Feed ({ADSENSE_UNITS.inFeed})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSlot(currentSlot.id, {
+                          adsenseSlotId: ADSENSE_UNITS.multiplex,
+                          adsenseFormat: "multiplex",
+                        })
+                      }
+                      className="rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1 text-[10px] font-bold text-amber-300 cursor-pointer"
+                    >
+                      Multiplex ({ADSENSE_UNITS.multiplex})
+                    </button>
+                  </div>
+                  {currentSlot.adsenseFormat === "in-feed" && (
+                    <div>
+                      <label className="text-xs font-bold text-slate-300 block mb-1">
+                        In-Feed Layout Key (optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={currentSlot.adsenseLayoutKey || ""}
+                        onChange={(e) => updateSlot(currentSlot.id, { adsenseLayoutKey: e.target.value })}
+                        placeholder="e.g. -fb+5w+4e-db+86"
+                        className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                  )}
+                  <p className="text-[10px] text-emerald-400/90">
+                    Policy-safe mode: live site keeps this slot collapsed at 0px until Google AdSense approves &amp; fills it.
+                  </p>
                 </div>
               )}
 
@@ -829,7 +922,7 @@ export default function AdminAdsPage() {
                   activePreviewDevice === "mobile" ? "max-w-[360px]" : "w-full"
                 }`}
               >
-                <AdBannerSlot slotKey={currentSlot.id} />
+                <AdBannerSlot slotKey={currentSlot.id} previewMode />
               </div>
             </div>
           </div>

@@ -21,6 +21,7 @@ import {
   getResolvedNoteCategoriesAsync,
 } from "@/lib/subject-notes-store";
 import NotePdfPreview from "./NotePdfPreview";
+import AdBannerSlot from "@/components/AdBannerSlot";
 
 export const revalidate = 3600; // 1h ISR cache to keep Supabase egress low
 
@@ -423,6 +424,9 @@ export default async function NoteDetailPage({
           </div>
         </section>
 
+        {/* In-Article AdSense Slot (0px collapsed until approved/filled) */}
+        <AdBannerSlot slotKey="notes_detail_mid" />
+
         {/* Visible FAQ Section (matches FAQPage JSON-LD) */}
         <section className="rounded-3xl border border-slate-200/90 bg-white p-6 space-y-4 shadow-xs">
           <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
@@ -483,6 +487,9 @@ export default async function NoteDetailPage({
             </div>
           </section>
         )}
+
+        {/* Multiplex AdSense Slot (0px collapsed until approved/filled) */}
+        <AdBannerSlot slotKey="notes_detail_bottom" />
       </main>
     </div>
   );

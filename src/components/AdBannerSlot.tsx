@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ExternalLink,
@@ -12,28 +12,33 @@ import {
   BookOpen,
   Flame,
   Info,
-  X
 } from "lucide-react";
-import { SiteAdsConfig, AdSlotConfig } from "@/lib/ads-types";
+import { SiteAdsConfig, AdSlotConfig, AdSenseFormat } from "@/lib/ads-types";
 
 interface AdBannerSlotProps {
   slotKey: string;
   className?: string;
   /**
-   * Optional inline fallback or override
+   * Optional inline fallback or override when slot is disabled
    */
   fallback?: React.ReactNode;
+  /**
+   * Admin preview mode only: renders a visible placeholder for AdSense slots
+   * even before Google approves or fills them. Live visitor pages ALWAYS collapse
+   * to 0px until AdSense actually fills the unit.
+   */
+  previewMode?: boolean;
 }
 
 // Global cached config to prevent re-fetching across multiple slots on the same page
 let memoryCachedConfig: SiteAdsConfig | null = null;
 let isFetchingPromise: Promise<SiteAdsConfig | null> | null = null;
 
-async function fetchAdsConfig(): Promise<SiteAdsConfig | null> {
-  if (memoryCachedConfig) return memoryCachedConfig;
-  if (isFetchingPromise) return isFetchingPromise;
+async function fetchAdsConfig(forceRefresh = false): Promise<SiteAdsConfig | null> {
+  if (!forceRefresh && memoryCachedConfig) return memoryCachedConfig;
+  if (!forceRefresh && isFetchingPromise) return isFetchingPromise;
 
-  isFetchingPromise = fetch("/api/ads")
+  isFetchingPromise = fetch("/api/ads", { cache: "no-store" })
     .then((res) => res.json())
     .then((data) => {
       if (data.success && data.config) {
@@ -50,25 +55,51 @@ async function fetchAdsConfig(): Promise<SiteAdsConfig | null> {
   return isFetchingPromise;
 }
 
-export default function AdBannerSlot({ slotKey, className = "", fallback = null }: AdBannerSlotProps) {
+function normalizePublisherId(raw?: string | null): string {
+  if (!raw) return "";
+  const matched = raw.match(/ca-pub-\d{10,}/i) || raw.match(/pub-\d{10,}/i);
+  if (!matched) return "";
+  const id = matched[0].toLowerCase();
+  return id.startsWith("ca-pub-") ? id : `ca-${id}`;
+}
+
+function getFormatLabel(format: AdSenseFormat): string {
+  switch (format) {
+    case "in-article":
+      return "In-Article Fluid";
+    case "in-feed":
+      return "In-Feed Fluid";
+    case "multiplex":
+      return "Multiplex (autorelaxed)";
+    default:
+      return "Display Responsive";
+  }
+}
+
+export default function AdBannerSlot({
+  slotKey,
+  className = "",
+  fallback = null,
+  previewMode = false,
+}: AdBannerSlotProps) {
   const [config, setConfig] = useState<SiteAdsConfig | null>(memoryCachedConfig);
   const [loaded, setLoaded] = useState(!!memoryCachedConfig);
-  const [dismissed, setDismissed] = useState(false);
+  const [adStatus, setAdStatus] = useState<"pending" | "filled" | "unfilled">("pending");
+  const insRef = useRef<HTMLModElement | null>(null);
+  const pushedKeyRef = useRef<string | null>(null);
 
   let activeSlot: AdSlotConfig | undefined = config?.slots?.[slotKey];
   if (!activeSlot && slotKey === "qb_solution") {
     activeSlot = config?.slots?.inDrillSolution;
   }
-  const rawPubId = config?.publisherId || process.env.NEXT_PUBLIC_ADSENSE_ID || "";
-  const matchedPub = rawPubId.match(/ca-pub-\d{10,}/i) || rawPubId.match(/pub-\d{10,}/i);
-  const resolvedPubId = matchedPub
-    ? matchedPub[0].toLowerCase().startsWith("ca-pub-")
-      ? matchedPub[0].toLowerCase()
-      : `ca-${matchedPub[0].toLowerCase()}`
-    : "";
-  const adsenseSlotId = activeSlot?.type === "adsense" ? activeSlot.adsenseSlotId : undefined;
-  const shouldInitAdSense = Boolean(
-    !dismissed &&
+
+  const resolvedPubId = normalizePublisherId(
+    config?.publisherId || process.env.NEXT_PUBLIC_ADSENSE_ID || ""
+  );
+  const adsenseSlotId = activeSlot?.type === "adsense" ? activeSlot.adsenseSlotId?.trim() : undefined;
+  const adsenseFormat: AdSenseFormat = activeSlot?.adsenseFormat || "display";
+  const canRenderAdSense = Boolean(
+    !previewMode &&
       loaded &&
       config?.enabledGlobally &&
       activeSlot?.enabled &&
@@ -77,41 +108,103 @@ export default function AdBannerSlot({ slotKey, className = "", fallback = null 
       adsenseSlotId
   );
 
+  // Load config once per session and refresh if Admin saves changes
   useEffect(() => {
     let isMounted = true;
-    if (!memoryCachedConfig) {
-      fetchAdsConfig().then((cfg) => {
+    const syncConfig = (force = false) => {
+      fetchAdsConfig(force).then((cfg) => {
         if (isMounted) {
           if (cfg) setConfig(cfg);
           setLoaded(true);
         }
       });
+    };
+
+    if (!memoryCachedConfig) {
+      syncConfig(false);
     } else {
       setConfig(memoryCachedConfig);
       setLoaded(true);
     }
 
+    const onAdsChanged = () => {
+      memoryCachedConfig = null;
+      syncConfig(true);
+    };
+    window.addEventListener("ssczone-ads-changed", onAdsChanged);
     return () => {
       isMounted = false;
+      window.removeEventListener("ssczone-ads-changed", onAdsChanged);
     };
   }, []);
 
+  // Push AdSense request once per unit + collapse to 0px unless data-ad-status="filled"
   useEffect(() => {
-    if (!shouldInitAdSense || typeof window === "undefined") return;
-    try {
-      const w = window as unknown as { adsbygoogle?: unknown[] };
-      (w.adsbygoogle = w.adsbygoogle || []).push({});
-    } catch {
-      // Ignore duplicate push errors on re-render
-    }
-  }, [shouldInitAdSense, adsenseSlotId, resolvedPubId]);
+    if (!canRenderAdSense || !insRef.current || typeof window === "undefined") return;
 
-  if (dismissed) return null;
+    const ins = insRef.current;
+    const unitKey = `${resolvedPubId}:${adsenseSlotId}:${adsenseFormat}`;
+    setAdStatus("pending");
+
+    const evaluateStatus = () => {
+      const statusAttr = ins.getAttribute("data-ad-status");
+      if (statusAttr === "filled") {
+        setAdStatus("filled");
+        return true;
+      }
+      if (statusAttr === "unfilled") {
+        setAdStatus("unfilled");
+        return true;
+      }
+      const iframe = ins.querySelector("iframe");
+      if (iframe && iframe.getBoundingClientRect().height > 10) {
+        setAdStatus("filled");
+        return true;
+      }
+      return false;
+    };
+
+    // Observe Google's data-ad-status attribute just like the Android collapsible AdBanner
+    const observer = new MutationObserver(() => {
+      evaluateStatus();
+    });
+    observer.observe(ins, {
+      attributes: true,
+      attributeFilter: ["data-ad-status", "data-adsbygoogle-status", "style"],
+      childList: true,
+      subtree: true,
+    });
+
+    if (pushedKeyRef.current !== unitKey && !ins.getAttribute("data-adsbygoogle-status")) {
+      pushedKeyRef.current = unitKey;
+      try {
+        const w = window as unknown as { adsbygoogle?: unknown[] };
+        (w.adsbygoogle = w.adsbygoogle || []).push({});
+      } catch {
+        setAdStatus("unfilled");
+      }
+    } else {
+      evaluateStatus();
+    }
+
+    // Safety timer: keep collapsed if blocked, offline, or still pending approval
+    const timer = window.setTimeout(() => {
+      if (!evaluateStatus()) {
+        setAdStatus("unfilled");
+      }
+    }, 5000);
+
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [canRenderAdSense, resolvedPubId, adsenseSlotId, adsenseFormat]);
+
   if (!loaded || !config) return null;
-  if (!config.enabledGlobally) return null;
+  if (!config.enabledGlobally && !previewMode) return null;
 
   const slot = activeSlot;
-  if (!slot || !slot.enabled) {
+  if (!slot || (!slot.enabled && !previewMode)) {
     return <>{fallback}</>;
   }
 
@@ -256,7 +349,6 @@ export default function AdBannerSlot({ slotKey, className = "", fallback = null 
         className={`w-full overflow-hidden rounded-xl sm:rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50/80 via-orange-50/40 to-amber-100/70 p-2.5 sm:p-4 shadow-2xs transition-all hover:border-amber-300 hover:shadow-md ${className}`}
       >
         <div className="flex items-center justify-between gap-2.5 sm:gap-3.5">
-          {/* Left: Thumbnail & Content */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 flex-1 min-w-0">
             {banner.imageUrl && (
               <div className="relative h-9 w-9 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-lg sm:rounded-xl border border-amber-200 bg-white shadow-2xs">
@@ -295,7 +387,6 @@ export default function AdBannerSlot({ slotKey, className = "", fallback = null 
             </div>
           </div>
 
-          {/* Right: CTA button */}
           <div className="shrink-0">
             <a
               href={banner.targetUrl}
@@ -312,35 +403,87 @@ export default function AdBannerSlot({ slotKey, className = "", fallback = null 
     );
   }
 
-  // ── 3. GOOGLE ADSENSE UNIT ──
+  // ── 3. GOOGLE ADSENSE UNIT (Policy-safe collapsible — 0px until filled!) ──
   if (slot.type === "adsense") {
-    const pubId = resolvedPubId;
+    // Admin preview card so admins can verify unit config before approval
+    if (previewMode) {
+      return (
+        <div className={`w-full overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50/80 p-3 text-center ${className}`}>
+          <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
+            <span>Advertisement Preview</span>
+            <span className="flex items-center gap-1 text-slate-400">
+              <span>AdChoices</span>
+              <Info className="h-2.5 w-2.5 text-blue-500" />
+            </span>
+          </div>
+          <div className="min-h-[84px] flex flex-col items-center justify-center bg-white rounded-xl border border-dashed border-slate-300 p-3 text-slate-500">
+            <p className="text-xs font-bold text-slate-800">
+              Google AdSense — {getFormatLabel(adsenseFormat)}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Publisher: <code className="font-mono text-slate-700">{resolvedPubId || "Not set"}</code> • Slot ID:{" "}
+              <code className="font-mono text-blue-700">{adsenseSlotId || "Missing"}</code>
+            </p>
+            <p className="text-[10px] text-emerald-700 font-semibold mt-1">
+              Live site stays 0px collapsed until AdSense approves &amp; fills this unit.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    if (!resolvedPubId || !adsenseSlotId) {
+      return null;
+    }
+
+    const isFilled = adStatus === "filled";
+    const insProps: Record<string, string> = {};
+    let insStyle: React.CSSProperties = { display: "block" };
+
+    if (adsenseFormat === "in-article") {
+      insStyle = { display: "block", textAlign: "center" };
+      insProps["data-ad-layout"] = "in-article";
+      insProps["data-ad-format"] = "fluid";
+    } else if (adsenseFormat === "in-feed") {
+      insProps["data-ad-format"] = "fluid";
+      if (slot.adsenseLayoutKey) {
+        insProps["data-ad-layout-key"] = slot.adsenseLayoutKey;
+      }
+    } else if (adsenseFormat === "multiplex") {
+      insProps["data-ad-format"] = "autorelaxed";
+    } else {
+      insProps["data-ad-format"] = "auto";
+      insProps["data-full-width-responsive"] = "true";
+    }
+
+    // Keep full horizontal width (so AdSense can measure & fill) while collapsing
+    // vertical height to 0px until data-ad-status="filled" — matching Android AdBanner.tsx.
     return (
-      <div className={`w-full overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50/80 p-1.5 sm:p-3 text-center ${className}`}>
-        <div className="flex items-center justify-between text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-1 px-1">
-          <span>Advertisement</span>
-          <span className="flex items-center gap-1 text-[8px] text-slate-400">
-            <span>AdChoices</span>
-            <Info className="h-2 w-2 sm:h-2.5 sm:w-2.5 text-blue-500" />
-          </span>
-        </div>
-        <div className="min-h-[50px] sm:min-h-[90px] flex items-center justify-center bg-white rounded-lg sm:rounded-xl border border-slate-200/60 p-1.5 sm:p-2 text-slate-400 text-xs shadow-2xs">
-          {pubId && slot.adsenseSlotId ? (
-            <ins
-              className="adsbygoogle"
-              style={{ display: "block", width: "100%" }}
-              data-ad-client={pubId}
-              data-ad-slot={slot.adsenseSlotId}
-              data-ad-format="auto"
-              data-full-width-responsive="true"
-            />
-          ) : (
-            <div className="py-1.5 sm:py-3 text-center">
-              <p className="text-[11px] sm:text-xs font-bold text-slate-700">Google AdSense Responsive Unit</p>
-              <p className="text-[9px] sm:text-[10px] text-slate-400 mt-0.5">Slot ID: {slot.adsenseSlotId || "Configured in Admin"}</p>
-            </div>
-          )}
-        </div>
+      <div
+        aria-hidden={!isFilled}
+        className={
+          isFilled
+            ? `w-full overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200/90 bg-slate-50/80 p-2 sm:p-3 text-center transition-opacity duration-200 opacity-100 ${className}`
+            : "w-full overflow-hidden h-0 max-h-0 m-0 p-0 border-0 opacity-0 pointer-events-none"
+        }
+      >
+        {isFilled && (
+          <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
+            <span>Advertisement</span>
+            <span className="flex items-center gap-1 text-slate-400">
+              <span>AdChoices</span>
+              <Info className="h-2.5 w-2.5 text-blue-500" />
+            </span>
+          </div>
+        )}
+        <ins
+          ref={insRef}
+          className="adsbygoogle"
+          style={insStyle}
+          data-ad-client={resolvedPubId}
+          data-ad-slot={adsenseSlotId}
+          {...insProps}
+        />
       </div>
     );
   }

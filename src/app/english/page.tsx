@@ -15,6 +15,7 @@ import {
 } from "@/lib/english-studio-data";
 import { fetchEnglishStudioFromCF } from "@/lib/english-cf-client";
 import { DEFAULT_ENGLISH_UI_CONFIG } from "@/lib/english-studio-config";
+import AdBannerSlot from "@/components/AdBannerSlot";
 
 export const revalidate = 60;
 
@@ -207,6 +208,9 @@ export default async function EnglishStudioPage() {
         uiConfig={uiConfig}
         customLists={customLists}
       />
+      <div className="mx-auto max-w-6xl px-4 pb-10">
+        <AdBannerSlot slotKey="english_bottom" />
+      </div>
     </>
   );
 }

@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { getPaperPdfUrl, isPaperDownloadAllowed } from "@/lib/paper-pdf-store";
 import { getPaperSlug } from "@/lib/paper-slugs";
+import AdBannerSlot from "@/components/AdBannerSlot";
 
 function getPaperTier(title: string): "Tier 1" | "Tier 2" | null {
   const t = title.toLowerCase();
@@ -854,6 +855,8 @@ export default function PapersPage() {
           </div>
         )}
 
+        {/* Policy-safe Display Ad Slot (0px collapsed until approved/filled) */}
+        <AdBannerSlot slotKey="papers_top" className="mt-6" />
       </section>
     </div>
   );

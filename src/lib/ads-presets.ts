@@ -32,7 +32,7 @@ export const AD_PRESETS: AdPreset[] = [
   },
   {
     id: "preset_telegram",
-    name: "📢 SSCZone Telegram Community (45K+)",
+    name: "📢 SSCZone Telegram Community",
     description: "Grow your Telegram channel with daily quizzes & PDF alerts",
     category: "community",
     icon: "telegram",
@@ -40,11 +40,11 @@ export const AD_PRESETS: AdPreset[] = [
       type: "promo_card",
       promoCard: {
         id: "promo_telegram_group",
-        title: "Join 45,000+ SSC Aspirants on Telegram",
+        title: "Join SSC Aspirants on Official Telegram",
         subtitle: "Get daily free quizzes, subject PDF notes, and instant SSC exam updates.",
         badge: "Free Community",
         ctaText: "Join Telegram ➔",
-        targetUrl: "https://t.me/ssczone_official",
+        targetUrl: "https://t.me/ssczone",
         theme: "blue",
         icon: "telegram",
       },

@@ -49,11 +49,11 @@
       "type": "promo_card",
       "promoCard": {
         "id": "promo_telegram_qb",
-        "title": "Join 45,000+ SSC Aspirants on Official Telegram",
+        "title": "Join SSC Aspirants on Official Telegram",
         "subtitle": "Get daily free quiz questions, subject PDF notes & instant SSC result notifications.",
         "badge": "Free Community",
         "ctaText": "Join Telegram ➔",
-        "targetUrl": "https://t.me/ssczone_official",
+        "targetUrl": "https://t.me/ssczone",
         "theme": "blue",
         "icon": "telegram"
       }
@@ -203,10 +203,10 @@
       "promoCard": {
         "id": "promo_global_bottom",
         "title": "Join Official Telegram for Free SSC Notes & Quiz",
-        "subtitle": "Over 45,000+ SSC aspirants studying together.",
+        "subtitle": "Daily free quizzes, bilingual PDF notes & exam updates on Telegram.",
         "badge": "Free Community",
         "ctaText": "Join Telegram ➔",
-        "targetUrl": "https://t.me/ssczone_official",
+        "targetUrl": "https://t.me/ssczone",
         "theme": "blue",
         "icon": "telegram"
       }

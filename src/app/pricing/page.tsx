@@ -90,7 +90,23 @@ export default function PricingPage() {
             </div>
           ))}
           {packages.length === 0 && (
-            <p className="col-span-full text-center text-gray-500">Plans coming soon. Check back later.</p>
+            <div className="col-span-full mx-auto max-w-2xl rounded-3xl border border-blue-100 bg-white p-8 sm:p-10 text-center shadow-sm">
+              <p className="inline-block rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700">
+                Currently Free Access
+              </p>
+              <h2 className="mt-4 text-2xl font-extrabold text-slate-900">
+                All Core SSCZone Study Resources Are Free
+              </h2>
+              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                Practice syllabus-wise MCQs, previous year shift papers, bilingual notes PDFs, daily current affairs, and vocabulary tools without any paid subscription right now.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3 text-sm font-semibold">
+                <a href="/exams" className="rounded-xl bg-blue-600 px-5 py-2.5 text-white hover:bg-blue-700">Browse Exams</a>
+                <a href="/papers" className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-slate-800 hover:border-blue-300">PYQ Papers</a>
+                <a href="/notes" className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-slate-800 hover:border-blue-300">Free Notes</a>
+                <a href="/contact" className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-slate-800 hover:border-blue-300">Contact Support</a>
+              </div>
+            </div>
           )}
         </div>
       </section>

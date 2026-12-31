@@ -77,7 +77,7 @@ export const DEFAULT_STATIC_PAGES_CONFIG: StaticPagesConfig = {
     supportEmail: "support@ssczone.com",
     telegramUrl: "https://t.me/ssczone",
     telegramHandle: "@ssczone",
-    phone: "+91 98765 43210",
+    phone: "",
     workingHours: "Monday to Saturday (9:00 AM – 7:00 PM IST)",
     officeAddress: "SSCZone Educational Technologies, New Delhi, India",
     responseTime: "Within 24 Hours",
@@ -97,7 +97,8 @@ export const DEFAULT_STATIC_PAGES_CONFIG: StaticPagesConfig = {
     <li><b>Suggestions &amp; Feedback (Optional):</b> If you voluntarily use the in-app "Send Suggestion / Feedback" form, we store the email address, category, message, app version, and selected exam you submit so our team can review and respond.</li>
     <li><b>Notifications &amp; Device Push Tokens:</b> With your permission, Firebase Cloud Messaging (FCM) generates an anonymous device token to deliver exam alerts and quiz updates. Daily study reminders run locally on your device and can be turned off anytime inside Account settings.</li>
     <li><b>Analytics &amp; App Usage:</b> The Android app uses <b>Google Firebase Analytics</b> (with Analytics Ad-ID collection disabled) to understand anonymous installs, app opens, screen views, quiz completions, app version, and device model so we can improve reliability. Our website uses Google Analytics (GA4).</li>
-    <li><b>Advertising &amp; Advertising ID:</b> To keep exam preparation free, the SSCZone Android app integrates <b>Google AdMob</b> (Google Mobile Ads SDK). AdMob may collect or process the Android <b>Advertising ID (<code>AD_ID</code>)</b>, IP address, coarse diagnostics, and ad interaction data to serve, cap, and measure advertisements (including Banner, Interstitial, Rewarded Video, and App Open ads). You can reset or limit personalized ads anytime in <b>Android Settings → Google → Ads</b>.</li>
+    <li><b>Google AdSense &amp; Advertising Cookies (Website):</b> We use <b>Google AdSense</b> and third-party vendors on <b>ssczone.com</b> to serve advertisements. Third-party vendors, including Google, use cookies to serve ads based on a user&apos;s prior visits to this website or other websites. Google&apos;s use of advertising cookies enables it and its partners to serve ads to users based on their visit to <b>ssczone.com</b> and/or other sites on the Internet. Users may opt out of personalized advertising by visiting <a href="https://adssettings.google.com" class="text-blue-600 underline font-semibold" target="_blank" rel="noopener noreferrer">Google Ads Settings</a> or <a href="https://www.aboutads.info/choices/" class="text-blue-600 underline font-semibold" target="_blank" rel="noopener noreferrer">www.aboutads.info</a>.</li>
+    <li><b>Advertising &amp; Advertising ID (Android App):</b> To keep exam preparation free, the SSCZone Android app integrates <b>Google AdMob</b> (Google Mobile Ads SDK). AdMob may collect or process the Android <b>Advertising ID (<code>AD_ID</code>)</b>, IP address, coarse diagnostics, and ad interaction data to serve, cap, and measure advertisements (including Banner, Interstitial, Rewarded Video, and App Open ads). You can reset or limit personalized ads anytime in <b>Android Settings → Google → Ads</b>.</li>
     <li><b>Local Device Storage (Mobile App):</b> Cached previous year papers, offline study notes, sound/reminder preferences, and focus timer sessions stored locally using device storage (AsyncStorage) so offline study works seamlessly.</li>
     <li><b>Website Payment Information:</b> Optional web subscription transactions on ssczone.com are processed securely via Razorpay payment gateway (we never store card or UPI credentials on our servers).</li>
   </ul>
@@ -108,7 +109,7 @@ export const DEFAULT_STATIC_PAGES_CONFIG: StaticPagesConfig = {
 </div>
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">4. Data Security &amp; Third-Party Services</h2>
-  <p>All network traffic is encrypted in transit via HTTPS/TLS. We rely on trusted infrastructure providers including <b>Supabase</b> (authentication &amp; cloud database), <b>Cloudflare</b> (CDN &amp; asset delivery), <b>Google Firebase</b> (Cloud Messaging &amp; Analytics), and <b>Google AdMob</b> (advertising). Learn more about how Google handles data at <a href="https://policies.google.com/technologies/partner-sites" class="text-blue-600 underline font-semibold" target="_blank" rel="noopener noreferrer">Google Partner Sites Policy</a>.</p>
+  <p>All network traffic is encrypted in transit via HTTPS/TLS. We rely on trusted infrastructure providers including <b>Supabase</b> (authentication &amp; cloud database), <b>Cloudflare</b> (CDN &amp; asset delivery), <b>Google Firebase</b> (Cloud Messaging &amp; Analytics), <b>Google AdSense</b> (website advertising), and <b>Google AdMob</b> (Android app advertising). Learn more about how Google handles data at <a href="https://policies.google.com/technologies/partner-sites" class="text-blue-600 underline font-semibold" target="_blank" rel="noopener noreferrer">Google Partner Sites Policy</a>.</p>
 </div>
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">5. Account &amp; Data Deletion Rights</h2>
@@ -145,6 +146,10 @@ export const DEFAULT_STATIC_PAGES_CONFIG: StaticPagesConfig = {
 <div>
   <h2 class="text-lg font-bold text-gray-900 mb-2">4. User Accounts &amp; Fair Use</h2>
   <p>Users are responsible for maintaining confidentiality of account credentials. Unauthorized automated scraping or abuse of platform APIs is prohibited. You may delete your account anytime at <b>ssczone.com/delete-account</b> or inside the app.</p>
+</div>
+<div>
+  <h2 class="text-lg font-bold text-gray-900 mb-2">5. Contact</h2>
+  <p>For any questions regarding these Terms and Conditions, please email us at <a href="mailto:support@ssczone.com" class="text-blue-600 underline font-semibold">support@ssczone.com</a>.</p>
 </div>`,
   },
   refund: {
